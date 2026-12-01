@@ -186,8 +186,8 @@ defmodule Tempo.MixProject do
 
   defp deps do
     [
-      {:localize, "~> 1.6"},
-      {:calendrical, "~> 2.5"},
+      {:localize, "~> 1.12"},
+      {:calendrical, "~> 2.6"},
       {:astro, "~> 2.10"},
       {:ical, "~> 3.2 and >= 3.2.2", optional: true},
       {:jscalendar, "~> 0.1", optional: true},

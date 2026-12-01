@@ -8,7 +8,7 @@
 
 * `Tempo.from_iso8601/2` refuses a `:calendar` that is no calendar module even when the text names its own with `[u-ca=…]`, and a second argument that is neither a module nor options is a `Tempo.InvalidCalendarError`.
 
-* Requires `localize ~> 1.12`, whose `Localize.Calendar.weekdays/1` and `weekend/1` return `{:ok, days}`.
+* Requires `localize ~> 1.12`, whose `Localize.Calendar.weekdays/1` and `weekend/1` return `{:ok, days}`, and `calendrical ~> 2.6`, which works with it.
 
 ### Added
 
