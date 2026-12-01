@@ -227,8 +227,9 @@ defmodule Tempo do
 
   ### Options
 
-  * `:calendar` is the calendar a text that names none is in. A text that
-    names its calendar (`[u-ca=hebrew]`) is read in that one.
+  * `:calendar` is the calendar module a text that names none is in, never
+    a CLDR calendar type such as `:hebrew`. A text that names its calendar
+    (`[u-ca=hebrew]`) is read in that one.
 
   * `:profile` is the kind of text the caller declares it to be: `:date`,
     `:time`, `:datetime`, `:interval` or `:duration`. A text of another
@@ -276,8 +277,9 @@ defmodule Tempo do
   * `{:error, exception}` when the text cannot be read (`Tempo.ParseError`),
     names a date the calendar does not have (`Tempo.InvalidDateError`), a zone
     the database does not know or a time shift the zone does not have then
-    (`Tempo.ZoneError`), or an interval whose ends are out of order
-    (`Tempo.IntervalEndpointsError`).
+    (`Tempo.ZoneError`), an interval whose ends are out of order
+    (`Tempo.IntervalEndpointsError`), or a calendar that is not a calendar
+    module (`Tempo.InvalidCalendarError`).
 
   ### Examples
 
@@ -324,12 +326,10 @@ defmodule Tempo do
 
   def from_iso8601(text, _calendar_or_options) when not is_binary(text), do: not_text(text)
 
+  # What is neither a calendar module nor a list of options is a calendar
+  # given as something else, such as a CLDR calendar type in a string.
   def from_iso8601(_text, other) when not is_list(other),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "Tempo.from_iso8601/2 takes a calendar or a keyword list, not #{inspect(other)}"
-       )}
+    do: {:error, InvalidCalendarError.exception(calendar: other)}
 
   def from_iso8601(text, options) do
     with :ok <-
@@ -709,7 +709,8 @@ defmodule Tempo do
     with :ok <- offset_named(offset, "Tempo.new/1"),
          :ok <- disambiguation_named(disambiguation, "Tempo.new/1"),
          {:ok, units} <- units |> Enum.map(&held_as_written/1) |> Unit.ordered(),
-         {:ok, calendar} <- calendar_of(Keyword.get(frame, :calendar, Tempo.Calendar.default())),
+         {:ok, calendar} <-
+           Tempo.Calendar.validate(Keyword.get(frame, :calendar, Tempo.Calendar.default())),
          units = Select.weekdays_named(units, calendar),
          {:ok, zone} <- zone_of(Keyword.get(frame, :zone)),
          {:ok, qualifications} <- qualifications_of(Keyword.get(frame, :qualifications), units) do
@@ -2259,7 +2260,7 @@ defmodule Tempo do
   def to_calendar(%__MODULE__{calendar: calendar} = expression, calendar), do: {:ok, expression}
 
   def to_calendar(%__MODULE__{} = expression, calendar) do
-    with {:ok, calendar} <- calendar_of(calendar) do
+    with {:ok, calendar} <- Tempo.Calendar.validate(calendar) do
       cond do
         Algebra.endless?(expression) -> {:ok, read_in(expression, calendar)}
         on_a_cycle?(expression) -> cycle_in(expression, calendar)
@@ -5603,12 +5604,6 @@ defmodule Tempo do
         {:error, exception} -> raise exception
       end
     end
-  end
-
-  defp calendar_of(calendar) do
-    if Tempo.Calendar.calendar?(calendar),
-      do: {:ok, calendar},
-      else: {:error, InvalidCalendarError.exception(calendar: calendar)}
   end
 
   defp zone_of(nil), do: {:ok, nil}

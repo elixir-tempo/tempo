@@ -11,7 +11,6 @@ defmodule Tempo.Reader do
   alias Tempo.Build
   alias Tempo.Disambiguation
   alias Tempo.Duration
-  alias Tempo.InvalidCalendarError
   alias Tempo.Offset
   alias Tempo.ParseError
   alias Tempo.Reader.Implied
@@ -110,18 +109,22 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp calendar(%{calendar: nil}, options, _text) do
-    calendar = Keyword.get(options, :calendar, Tempo.Calendar.default())
+  # The `:calendar` option is a module, refused otherwise even where the
+  # text names its own calendar, which a `[u-ca=…]` suffix does by name.
+  defp calendar(suffix, options, text) do
+    given = Keyword.get(options, :calendar, Tempo.Calendar.default())
 
-    if Tempo.Calendar.calendar?(calendar),
-      do: {:ok, calendar},
-      else: {:error, InvalidCalendarError.exception(calendar: calendar)}
+    with {:ok, given} <- Tempo.Calendar.validate(given) do
+      written_calendar(suffix, given, text)
+    end
   end
 
-  defp calendar(%{calendar: type}, _options, text) do
-    case Tempo.Calendar.from_type(type) do
+  defp written_calendar(%{calendar: nil}, given, _text), do: {:ok, given}
+
+  defp written_calendar(%{calendar: name}, _given, text) do
+    case Tempo.Calendar.from_identifier(name) do
       {:ok, calendar} -> {:ok, calendar}
-      {:error, _} -> {:error, ParseError.exception(text: text, reason: {:calendar, type})}
+      {:error, _} -> {:error, ParseError.exception(text: text, reason: {:calendar, name})}
     end
   end
 

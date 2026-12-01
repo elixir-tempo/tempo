@@ -5,7 +5,7 @@ defmodule Tempo.EventTest do
 
   import Tempo.Sigils
 
-  alias Tempo.{Event, Interval, IntervalSet, InvalidDateError, ZoneError}
+  alias Tempo.{Event, Interval, IntervalSet, InvalidCalendarError, InvalidDateError, ZoneError}
 
   defmodule FiscalEvents do
     @behaviour Tempo.Event.Resolver
@@ -92,9 +92,12 @@ defmodule Tempo.EventTest do
       assert Event.date("qingming", -3000, Calendrical.Chinese) == {:ok, ~D[-3000-04-07]}
     end
 
-    test "a module that is no calendar reckons none" do
-      assert {:error, %InvalidDateError{reason: {:no_solar_terms, String}}} =
+    test "a module that is no calendar is refused, for every event" do
+      assert {:error, %InvalidCalendarError{calendar: String}} =
                Event.date("qingming", 2026, String)
+
+      assert {:error, %InvalidCalendarError{calendar: String}} =
+               Event.date("easter", 2026, String)
     end
   end
 

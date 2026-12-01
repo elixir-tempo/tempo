@@ -86,12 +86,14 @@ defmodule Tempo.Workdays do
   def new(territory, options) do
     with :ok <- Options.check(options, [:except], "Tempo.workdays/2"),
          {:ok, except} <- days_off(Keyword.get(options, :except)),
-         {:ok, territory} <- Territory.resolve(territory) do
+         {:ok, territory} <- Territory.resolve(territory),
+         {:ok, weekdays} <- Localize.Calendar.weekdays(territory),
+         {:ok, weekend} <- Localize.Calendar.weekend(territory) do
       {:ok,
        %__MODULE__{
          territory: territory,
-         weekdays: Localize.Calendar.weekdays(territory),
-         weekend: Localize.Calendar.weekend(territory),
+         weekdays: weekdays,
+         weekend: weekend,
          except: except
        }}
     end

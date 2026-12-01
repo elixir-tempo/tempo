@@ -82,19 +82,30 @@ defmodule Tempo.Calendar do
 
   @type period :: :year | :month | :week | :quarter
 
-  @doc "Whether a module is a calendar Tempo can ask: one of the implementations, or one that declares Calendrical's behaviour."
-  @spec calendar?(term()) :: boolean()
-  def calendar?(module) when is_atom(module) and not is_nil(module) do
-    is_map_key(@implementations, module) or
-      (Code.ensure_loaded?(module) and Calendrical in behaviours(module))
+  @doc """
+  A calendar a caller gives where no value holds one yet: `Calendar.ISO`,
+  kept as given, or a module `Calendrical.calendar_module?/1` says is a
+  calendar. Anything else, a CLDR calendar type among it, is an error.
+
+  `Calendrical.validate_calendar/1` answers `Calendrical.Gregorian` for
+  `Calendar.ISO`, which Tempo keeps as the caller gave it, so `Calendar.ISO`
+  is matched here and every other module is asked of Calendrical.
+  """
+  @spec validate(term()) :: {:ok, module()} | {:error, Exception.t()}
+  def validate(Calendar.ISO) do
+    {:ok, Calendar.ISO}
   end
 
-  def calendar?(_other), do: false
+  def validate(calendar) when is_atom(calendar) do
+    if Calendrical.calendar_module?(calendar) do
+      {:ok, calendar}
+    else
+      {:error, InvalidCalendarError.exception(calendar: calendar)}
+    end
+  end
 
-  defp behaviours(module) do
-    module.module_info(:attributes)
-    |> Keyword.get_values(:behaviour)
-    |> List.flatten()
+  def validate(other) do
+    {:error, InvalidCalendarError.exception(calendar: other)}
   end
 
   defp impl(calendar), do: Map.get(@implementations, calendar, calendar)
@@ -124,13 +135,12 @@ defmodule Tempo.Calendar do
   end
 
   @doc """
-  Whether a calendar is the Gregorian: the default, the one CLDR's
-  `gregorian` names, or either with its weeks begun on another day.
+  Whether a calendar is the Gregorian: the default, `Calendrical.Gregorian`,
+  or either with its weeks begun on another day.
   """
   @spec gregorian?(module()) :: boolean()
   def gregorian?(calendar) do
-    calendar == default() or from_type(:gregorian) == {:ok, calendar} or
-      is_map_key(@week_starts, calendar)
+    calendar in [default(), Calendrical.Gregorian] or is_map_key(@week_starts, calendar)
   end
 
   # ── The day a week begins on ──────────────────────────────────────────
@@ -486,7 +496,7 @@ defmodule Tempo.Calendar do
 
   # ── Names ─────────────────────────────────────────────────────────────
 
-  @doc "The calendar's CLDR type, for IXDTF and for Localize."
+  @doc "The calendar's CLDR type, from which its IXDTF `u-ca` identifier is written."
   @spec type(module()) :: atom()
   def type(calendar), do: impl(calendar).cldr_calendar_type()
 
@@ -532,15 +542,27 @@ defmodule Tempo.Calendar do
   # calendar's type is `gregorian`, which names another calendar, so it has
   # no identifier and a value in it no text.
   defp named(calendar, type) do
-    if from_type(type) == {:ok, calendar},
-      do: {:ok, type |> Atom.to_string() |> String.replace("_", "-")},
+    name = type |> Atom.to_string() |> String.replace("_", "-")
+
+    if from_identifier(name) == {:ok, calendar},
+      do: {:ok, name},
       else: {:error, InvalidCalendarError.exception(calendar: calendar)}
   end
 
-  @doc "The calendar an IXDTF `u-ca` name or a CLDR type names; `iso8601` is `Calendar.ISO`."
-  @spec from_type(atom() | String.t()) :: {:ok, module()} | {:error, Exception.t()}
-  def from_type(type) when type in [:iso8601, "iso8601"], do: {:ok, Calendar.ISO}
-  def from_type(type), do: Calendrical.calendar_from_cldr_calendar_type(type)
+  @doc """
+  The calendar a written calendar name names: an IXDTF `u-ca` value or an
+  RFC 7529 `RSCALE` (global rule 10's notations that carry a CLDR calendar
+  name by definition), resolved where the text is read. `iso8601` is
+  `Calendar.ISO`. Anything but a string is an error: a calendar a caller
+  supplies is a module, never a CLDR type.
+  """
+  @spec from_identifier(String.t()) :: {:ok, module()} | {:error, Exception.t()}
+  def from_identifier("iso8601"), do: {:ok, Calendar.ISO}
+
+  def from_identifier(name) when is_binary(name),
+    do: Calendrical.calendar_from_cldr_calendar_type(name)
+
+  def from_identifier(other), do: {:error, InvalidCalendarError.exception(calendar: other)}
 
   # ── Accessors the public API forwards ─────────────────────────────────
 

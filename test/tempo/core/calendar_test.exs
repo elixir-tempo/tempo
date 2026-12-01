@@ -168,12 +168,13 @@ defmodule Tempo.Core.CalendarTest do
   end
 
   test "Calendar.ISO is asked through its implementation and answers as itself" do
-    assert Tempo.Calendar.calendar?(Calendar.ISO)
-    assert Tempo.Calendar.calendar?(Calendrical.Hebrew)
-    refute Tempo.Calendar.calendar?(Enum)
+    assert Tempo.Calendar.validate(Calendar.ISO) == {:ok, Calendar.ISO}
+    assert Tempo.Calendar.validate(Calendrical.Hebrew) == {:ok, Calendrical.Hebrew}
+    assert {:error, %Tempo.InvalidCalendarError{}} = Tempo.Calendar.validate(Enum)
     assert Tempo.Calendar.type(Calendar.ISO) == :gregorian
-    assert Tempo.Calendar.from_type(:iso8601) == {:ok, Calendar.ISO}
-    assert {:ok, Calendrical.Hebrew} = Tempo.Calendar.from_type(:hebrew)
+    assert Tempo.Calendar.from_identifier("iso8601") == {:ok, Calendar.ISO}
+    assert {:ok, Calendrical.Hebrew} = Tempo.Calendar.from_identifier("hebrew")
+    assert {:error, %Tempo.InvalidCalendarError{}} = Tempo.Calendar.from_identifier(:hebrew)
     assert Tempo.Calendar.months_in_year_bounds(Calendar.ISO) == {12, 12}
     assert Tempo.Calendar.days_in_month_bounds(Calendar.ISO, 2) == {28, 29}
     assert Tempo.Calendar.traditional_month(Calendrical.Hebrew, 5787, 7) == 6

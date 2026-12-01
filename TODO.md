@@ -8,6 +8,10 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 * [ ] **A Rust port.** Decided 2026-10-16 ([plans/translation-assessment.md](plans/translation-assessment.md), section 8): idiomatic Rust, `#![forbid(unsafe_code)]` in its own crates, over ICU4X and `jiff`, with a calendar crate and an astronomy crate beside it, and the Elixir suite run against its core through Rustler while the engine is ported. Its fixtures are written (`census.json`, `guides.json`, beside the five before them).
 
+## In progress
+
+* [ ] **Calendars are modules, never CLDR types** — global rule 10, reviewed 2026-11-30: `Tempo.Event.date/3`, `Tempo.Duration.compare/3` and `Tempo.from_iso8601/2` refuse a calendar that is no module, guarded by `Tempo.Credo.CldrCalendarType` and `test/tempo/calendar_conformance_test.exs`. Uncommitted; the release needs `localize ~> 1.12` and Calendrical 2.6.0.
+
 ## Blocked
 
 ### Upstream

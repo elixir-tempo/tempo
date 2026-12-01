@@ -125,7 +125,7 @@ defmodule Tempo.Reader.Suffix do
     case key do
       "u-ca" ->
         # The identifier is resolved to a calendar by the reader
-        # (`Tempo.Calendar.from_type/1`), which knows CLDR's names and
+        # (`Tempo.Calendar.from_identifier/1`), which knows CLDR's names and
         # Calendrical's own.
         {:ok, %{suffix | calendar: Enum.join(values, "-")}}
 

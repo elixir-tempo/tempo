@@ -41,7 +41,7 @@
       # If you create your own checks, you must specify the source files for
       # them here, so they can be loaded by Credo before running the analysis.
       #
-      requires: [],
+      requires: ["credo/checks/*.ex"],
       #
       # If you want to enforce a style guide and need a more traditional linting
       # experience, you can change `strict` to `true` below:
@@ -185,7 +185,13 @@
             {Credo.Check.Warning.UnusedRegexOperation, []},
             {Credo.Check.Warning.UnusedStringOperation, []},
             {Credo.Check.Warning.UnusedTupleOperation, []},
-            {Credo.Check.Warning.WrongTestFilename, []}
+            {Credo.Check.Warning.WrongTestFilename, []},
+            #
+            # A calendar is a module, never a CLDR calendar type (global
+            # rule 10). The API conformance test passes CLDR types on
+            # purpose, to hold every public function to refusing them.
+            {Tempo.Credo.CldrCalendarType,
+             [files: %{excluded: ["test/tempo/calendar_conformance_test.exs"]}]}
           ] ++ Enum.map(ExSlop.recommended_checks(), &{&1, []}),
         disabled: [
           #

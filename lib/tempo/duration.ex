@@ -18,7 +18,6 @@ defmodule Tempo.Duration do
   """
 
   alias Tempo.ConversionError
-  alias Tempo.InvalidCalendarError
   alias Tempo.Options
   alias Tempo.Scale
   alias Tempo.Spans
@@ -444,11 +443,15 @@ defmodule Tempo.Duration do
     each is laid from the value's start, and the two ends compared.
 
   * `:calendar` is the calendar whose year counts the months of a year,
-    without `:relative_to`. The default is `Calendar.ISO`.
+    without `:relative_to`: a calendar module, never a CLDR calendar type
+    such as `:gregorian`. The default is `Calendar.ISO`.
 
   ### Returns
 
   * `:lt`, `:eq` or `:gt`.
+
+  A `:calendar` that is not a calendar module raises
+  `Tempo.InvalidCalendarError`.
 
   ### Examples
 
@@ -470,9 +473,10 @@ defmodule Tempo.Duration do
 
   def compare(%__MODULE__{} = a, %__MODULE__{} = b, options) do
     Options.check!(options, [:relative_to, :calendar], "Tempo.Duration.compare/3")
+    calendar = calendar_named!(options)
 
     if is_nil(options[:relative_to]) and not (exact?(a) and exact?(b)) do
-      by_parts(a, b, Keyword.get(options, :calendar, Tempo.Calendar.default()))
+      by_parts(a, b, calendar)
     else
       by_length(a, b, options)
     end
@@ -576,7 +580,8 @@ defmodule Tempo.Duration do
   ### Options
 
   * `:calendar` is the calendar whose years and weeks count the months and
-    days. The default is `Calendar.ISO`.
+    days: a calendar module, never a CLDR calendar type such as
+    `:gregorian`. The default is `Calendar.ISO`.
 
   * `:largest` is the coarsest unit the duration is written in: `:year`,
     `:month`, `:week`, `:day`, `:hour`, `:minute` or `:second`. With none,
@@ -647,14 +652,18 @@ defmodule Tempo.Duration do
     end
   end
 
-  defp calendar_named(options) do
-    calendar = Keyword.get(options, :calendar, Tempo.Calendar.default())
-
-    if Tempo.Calendar.calendar?(calendar) do
-      {:ok, calendar}
-    else
-      {:error, InvalidCalendarError.exception(calendar: calendar)}
+  # A sorter has no error to return, so a calendar that is none is raised.
+  defp calendar_named!(options) do
+    case calendar_named(options) do
+      {:ok, calendar} -> calendar
+      {:error, exception} -> raise exception
     end
+  end
+
+  defp calendar_named(options) do
+    options
+    |> Keyword.get(:calendar, Tempo.Calendar.default())
+    |> Tempo.Calendar.validate()
   end
 
   # The coarsest unit each chain is written from: the year and the week, or

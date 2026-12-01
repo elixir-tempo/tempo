@@ -100,8 +100,9 @@ defmodule Tempo.Event do
 
   * `year` is the Gregorian year.
 
-  * `calendar` is the calendar whose meridian a solar term is reckoned at:
-    one of Calendrical's lunisolar calendars, or the Gregorian, the default,
+  * `calendar` is the calendar whose meridian a solar term is reckoned at,
+    a calendar module (never a CLDR calendar type such as `:chinese`): one
+    of Calendrical's lunisolar calendars, or the Gregorian, the default,
     which reckons it at the Chinese meridian.
 
   ### Returns
@@ -116,6 +117,9 @@ defmodule Tempo.Event do
 
   * `{:error, %Tempo.ZoneError{reason: :unknown}}` for a zone after an `@`
     that is none.
+
+  * `{:error, %Tempo.InvalidCalendarError{}}` for a calendar that is not a
+    calendar module.
 
   * `{:error, %ArgumentError{}}` for a name that is no string or a year
     that is no integer.
@@ -145,10 +149,12 @@ defmodule Tempo.Event do
   def date(name, year, calendar \\ Calendars.default())
 
   def date(name, year, calendar) when is_binary(name) and is_integer(year) do
-    name
-    |> String.split("@", parts: 2)
-    |> dated_event(year, calendar)
-    |> named(name)
+    with {:ok, calendar} <- Calendars.validate(calendar) do
+      name
+      |> String.split("@", parts: 2)
+      |> dated_event(year, calendar)
+      |> named(name)
+    end
   end
 
   def date(name, year, _calendar) when is_binary(name),
@@ -250,9 +256,7 @@ defmodule Tempo.Event do
   end
 
   defp solar_term(number, year, calendar) do
-    if Calendars.calendar?(calendar),
-      do: a_solar_term(Calendars.solar_term(calendar, number, year), number, calendar),
-      else: {:error, {:no_solar_terms, calendar}}
+    a_solar_term(Calendars.solar_term(calendar, number, year), number, calendar)
   end
 
   defp a_solar_term({:ok, %Date{} = date}, number, _calendar),

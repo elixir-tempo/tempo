@@ -420,7 +420,7 @@ defmodule Tempo.RRule do
   # months, its years and their days are that calendar's, and so are its
   # occurrences. `GREGORIAN` is the calendar a rule is in with none.
   defp in_scale(%{rscale: name}, from) when name not in ["gregorian", "gregory"] do
-    case Calendars.from_type(name) do
+    case Calendars.from_identifier(name) do
       {:ok, calendar} ->
         scaled(from, calendar)
 
@@ -854,8 +854,10 @@ defmodule Tempo.RRule do
   # A recurrence of another calendar names it with RFC 7529's `RSCALE`, by
   # the name CLDR gives it; one of the Gregorian calendar names it only
   # where it has a `SKIP`, which is given with an `RSCALE` and not without.
-  defp scale_part(:gregorian, nil, _r), do: {:ok, ""}
-  defp scale_part(:gregorian, _skip, _r), do: {:ok, "RSCALE=GREGORIAN"}
+  # `:rfc5545` marks a rule counted in RFC 5545's own Gregorian calendar,
+  # which is no calendar module.
+  defp scale_part(:rfc5545, nil, _r), do: {:ok, ""}
+  defp scale_part(:rfc5545, _skip, _r), do: {:ok, "RSCALE=GREGORIAN"}
 
   defp scale_part(calendar, _skip, r) do
     case Calendars.identifier(calendar) do
@@ -864,16 +866,16 @@ defmodule Tempo.RRule do
     end
   end
 
-  # The calendar a rule counts in. A recurrence of another calendar than
-  # the Gregorian that steps by weeks, days or the clock and selects by
-  # weekday and time of day reads in the Gregorian as itself, and is
-  # written as a rule of it.
+  # The calendar a rule counts in, `:rfc5545` for RFC 5545's Gregorian. A
+  # recurrence of another calendar than the Gregorian that steps by weeks,
+  # days or the clock and selects by weekday and time of day reads in the
+  # Gregorian as itself, and is written as a rule of it.
   defp counted_in(calendar, %Duration{units: units}, parts) do
     calendar_counts? =
       Enum.any?(Keyword.keys(units), &(&1 in @calendar_cadences)) or
         Enum.any?(Keyword.keys(picked(parts)), &(&1 in @calendar_parts))
 
-    if Calendars.gregorian?(calendar) or not calendar_counts?, do: :gregorian, else: calendar
+    if Calendars.gregorian?(calendar) or not calendar_counts?, do: :rfc5545, else: calendar
   end
 
   defp skip_and_parts(selection: selected, window: %Duration{} = length) do

@@ -21,6 +21,9 @@ defmodule Tempo.CalendarSurfaceTest do
     # module where it is read, and written back (global rule 10).
     {Calendrical, :calendar_from_cldr_calendar_type, 1} => :a_named_calendar,
     {Calendrical, :additional_calendars, 0} => :a_named_calendar,
+    # Whether a module a caller gives is a calendar, asked of Calendrical
+    # where no value holds one yet (global rule 10).
+    {Calendrical, :calendar_module?, 1} => :a_given_calendar,
     # The Easter event, which Calendrical computes as it does every event.
     {Calendrical.Ecclesiastical, :easter_sunday, 1} => :an_event,
     {Calendrical.Ecclesiastical, :orthodox_easter_sunday, 1} => :an_event,

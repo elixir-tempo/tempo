@@ -9,7 +9,7 @@ defmodule Tempo.Build do
   # back. What `Tempo.new/1`, `Tempo.Interval.new/1`, `Tempo.Duration.new/1`
   # and `Tempo.IntervalSet.new/2` build are the parts these take.
 
-  alias Tempo.{ConversionError, Disambiguation, Duration, FrameError, InvalidCalendarError}
+  alias Tempo.{ConversionError, Disambiguation, Duration, FrameError}
   alias Tempo.{Options, Spans}
   alias Tempo.{Select, Unit, Validate, Workdays}
 
@@ -40,17 +40,10 @@ defmodule Tempo.Build do
   @spec selection(keyword(), keyword()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
   def selection(parts, options \\ []) do
     with :ok <- Options.check(options, [:calendar], "Tempo.selection/2"),
-         {:ok, calendar} <- a_calendar(Keyword.get(options, :calendar, Tempo.Calendar.default())),
+         {:ok, calendar} <-
+           Tempo.Calendar.validate(Keyword.get(options, :calendar, Tempo.Calendar.default())),
          {:ok, parts} <- parts(parts, calendar) do
       Validate.run(%Tempo{form: {:value, [selection: parts]}, calendar: calendar})
-    end
-  end
-
-  defp a_calendar(calendar) do
-    if Tempo.Calendar.calendar?(calendar) do
-      {:ok, calendar}
-    else
-      {:error, InvalidCalendarError.exception(calendar: calendar)}
     end
   end
 
@@ -251,16 +244,20 @@ defmodule Tempo.Build do
 
   # A recurrence with no start is in the calendar given; one with a start
   # is in its start's, which a calendar given must be.
+  # A calendar given is validated before it is compared with a start's.
   defp in_calendar(first, nil), do: {:ok, first}
   defp in_calendar(%Tempo{calendar: calendar} = first, calendar), do: {:ok, first}
 
-  defp in_calendar(%Tempo{form: {:span, :open, _cadence}} = first, calendar) do
-    if Tempo.Calendar.calendar?(calendar),
-      do: {:ok, %{first | calendar: calendar}},
-      else: {:error, InvalidCalendarError.exception(calendar: calendar)}
+  defp in_calendar(first, calendar) do
+    with {:ok, calendar} <- Tempo.Calendar.validate(calendar) do
+      calendar_of_first(first, calendar)
+    end
   end
 
-  defp in_calendar(_first, calendar),
+  defp calendar_of_first(%Tempo{form: {:span, :open, _cadence}} = first, calendar),
+    do: {:ok, %{first | calendar: calendar}}
+
+  defp calendar_of_first(_first, calendar),
     do:
       {:error,
        argument(

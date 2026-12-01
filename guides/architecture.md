@@ -376,7 +376,7 @@ Tempo asks a calendar eighteen questions and no other. It never asks what kind o
 | Arithmetic | `shift_date(year, month, day, duration)` | the date moved: years, then months with the day clamped, then days |
 | No year | `months_in_year_bounds()` | the fewest and the most months any year has |
 | No year | `days_in_month_bounds(month)` | the fewest and the most days the month has in any year |
-| Names | `cldr_calendar_type()` | the CLDR name, for IXDTF and for words |
+| Names | `cldr_calendar_type()` | the CLDR name, from which the IXDTF `u-ca` identifier is written |
 | Names | `traditional_month(year, month)` | the month as the calendar names it, `n` or `(n, leap)` |
 | Names | `month_from_traditional(year, named)` | the inverse |
 | Accessors | `leap_year?(year)`, `quarter_of_year(year, month, day)` | forwarded to the user unchanged |

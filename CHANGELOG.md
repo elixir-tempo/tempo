@@ -1,5 +1,23 @@
 # Changelog
 
+## [v2.7.0] — Unreleased
+
+### Breaking changes
+
+* A calendar is a calendar module, never a CLDR calendar type (`:gregorian`, `"gregorian"`, `:hebrew`): `Tempo.Event.date/3` refuses one for every event, where it ignored it for all but a solar term.
+
+* `Tempo.from_iso8601/2` refuses a `:calendar` that is no calendar module even when the text names its own with `[u-ca=…]`, and a second argument that is neither a module nor options is a `Tempo.InvalidCalendarError`.
+
+* Requires `localize ~> 1.12`, whose `Localize.Calendar.weekdays/1` and `weekend/1` return `{:ok, days}`.
+
+### Added
+
+* A `Tempo.Credo.CldrCalendarType` check, run by `mix credo --strict`, and an API conformance test that holds every public function taking a calendar to refusing CLDR types.
+
+### Fixed
+
+* `Tempo.Duration.compare/3` raises `Tempo.InvalidCalendarError` for a `:calendar` that is no calendar module, where it raised an `UndefinedFunctionError`.
+
 ## [v2.6.0] — 2026-11-18
 
 ### Added

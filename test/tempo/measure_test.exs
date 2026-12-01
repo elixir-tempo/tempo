@@ -296,7 +296,7 @@ defmodule Tempo.MeasureTest do
       assert {:error, %ArgumentError{}} = Duration.canonical(~o"P1D", bogus: 1)
 
       assert {:error, %Tempo.InvalidCalendarError{}} =
-               Duration.canonical(~o"P1D", calendar: :hebrew)
+               Duration.canonical(~o"P1D", calendar: Enum)
 
       assert_raise ArgumentError, fn -> Duration.canonical!(~o"P1D", bogus: 1) end
     end

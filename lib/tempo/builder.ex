@@ -51,7 +51,7 @@ defmodule Tempo.Builder do
 
   """
 
-  alias Tempo.{Build, Duration, Interval, IntervalSet, InvalidCalendarError, Options, Select}
+  alias Tempo.{Build, Duration, Interval, IntervalSet, Options, Select}
 
   @weekdays [monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7]
   @weekday_names Keyword.keys(@weekdays)
@@ -676,18 +676,12 @@ defmodule Tempo.Builder do
   def in_calendar(step, calendar) do
     with {:ok, expression} <- Build.expression(step),
          {:ok, recurrence} <- a_recurrence(expression, calendar: calendar),
-         {:ok, calendar} <- a_calendar(calendar) do
+         {:ok, calendar} <- Tempo.Calendar.validate(calendar) do
       {cadence, options} = Build.every_options(recurrence)
 
       with {:ok, change} <- domain_in(Keyword.get(options, :from), calendar),
            do: remade(recurrence, cadence, Keyword.merge(options, change))
     end
-  end
-
-  defp a_calendar(calendar) do
-    if Tempo.Calendar.calendar?(calendar),
-      do: {:ok, calendar},
-      else: {:error, InvalidCalendarError.exception(calendar: calendar)}
   end
 
   # A domain's years are numbers of the rule's calendar; a start is a value
