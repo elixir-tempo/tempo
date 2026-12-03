@@ -82,12 +82,12 @@ defmodule Tempo.Interval do
     end
   end
 
-  def new(other),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "an interval is built from a keyword list of :from and :to, not #{inspect(other)}"
-       )}
+  def new(other) do
+    {:error,
+     ArgumentError.exception(
+       "an interval is built from a keyword list of :from and :to, not #{inspect(other)}"
+     )}
+  end
 
   @doc """
   Builds an interval from its two ends, as `new/1` does.
@@ -115,11 +115,13 @@ defmodule Tempo.Interval do
   @spec new(endpoint(), endpoint(), map()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
   def new(from, to, metadata \\ %{})
 
-  def new(%Duration{} = from, %Duration{} = to, _metadata),
-    do: {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :duration)}
+  def new(%Duration{} = from, %Duration{} = to, _metadata) do
+    {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :duration)}
+  end
 
-  def new(:open, :open, _metadata),
-    do: {:error, IntervalEndpointsError.exception(from: :open, to: :open, reason: :open)}
+  def new(:open, :open, _metadata) do
+    {:error, IntervalEndpointsError.exception(from: :open, to: :open, reason: :open)}
+  end
 
   def new(%Tempo{form: {:value, _}} = from, %Tempo{form: {:value, _}} = to, metadata) do
     cond do
@@ -135,21 +137,23 @@ defmodule Tempo.Interval do
   end
 
   def new(%Tempo{form: {:value, _}} = from, to, metadata)
-      when is_struct(to, Duration) or to == :open,
-      do: validated(from, to, from, metadata)
+      when is_struct(to, Duration) or to == :open do
+    validated(from, to, from, metadata)
+  end
 
   def new(from, %Tempo{form: {:value, _}} = to, metadata)
-      when is_struct(from, Duration) or from == :open,
-      do: validated(from, to, to, metadata)
+      when is_struct(from, Duration) or from == :open do
+    validated(from, to, to, metadata)
+  end
 
-  def new(from, to, _metadata),
-    do:
-      {:error,
-       IntervalEndpointsError.exception(
-         from: from,
-         to: to,
-         reason: "has an end that is not a value, a duration or :open"
-       )}
+  def new(from, to, _metadata) do
+    {:error,
+     IntervalEndpointsError.exception(
+       from: from,
+       to: to,
+       reason: "has an end that is not a value, a duration or :open"
+     )}
+  end
 
   @doc """
   Builds an interval as `new/1` does, returning it or raising.
@@ -202,8 +206,13 @@ defmodule Tempo.Interval do
 
   """
   @spec from(Tempo.t()) :: endpoint()
-  def from(%Tempo{form: {:span, from, _to}}), do: from
-  def from(other), do: no_interval!(other)
+  def from(%Tempo{form: {:span, from, _to}}) do
+    from
+  end
+
+  def from(other) do
+    no_interval!(other)
+  end
 
   @doc """
   The end of an interval, as written: a date end is the date the interval
@@ -228,8 +237,13 @@ defmodule Tempo.Interval do
 
   """
   @spec to(Tempo.t()) :: endpoint()
-  def to(%Tempo{form: {:span, _from, to}}), do: to
-  def to(other), do: no_interval!(other)
+  def to(%Tempo{form: {:span, _from, to}}) do
+    to
+  end
+
+  def to(other) do
+    no_interval!(other)
+  end
 
   @doc """
   Both ends of an interval.
@@ -250,17 +264,24 @@ defmodule Tempo.Interval do
 
   """
   @spec endpoints(Tempo.t()) :: {endpoint(), endpoint()}
-  def endpoints(%Tempo{form: {:span, from, to}}), do: {from, to}
-  def endpoints(other), do: no_interval!(other)
+  def endpoints(%Tempo{form: {:span, from, to}}) do
+    {from, to}
+  end
+
+  def endpoints(other) do
+    no_interval!(other)
+  end
 
   # An accessor of an interval's ends raises, as decision 39 has the
   # functions that answer a bare value do.
   @spec no_interval!(term()) :: no_return()
-  defp no_interval!(%Tempo{} = other),
-    do: raise(ConversionError.exception(value: other, reason: :not_an_interval))
+  defp no_interval!(%Tempo{} = other) do
+    raise(ConversionError.exception(value: other, reason: :not_an_interval))
+  end
 
-  defp no_interval!(other),
-    do: raise(ConversionError.exception(value: other, reason: :not_an_expression))
+  defp no_interval!(other) do
+    raise(ConversionError.exception(value: other, reason: :not_an_expression))
+  end
 
   @doc """
   The instants an interval runs between: the one it begins at and the one
@@ -298,7 +319,9 @@ defmodule Tempo.Interval do
   @spec instants(Tempo.t()) ::
           {:ok, {NaiveDateTime.t() | DateTime.t() | nil, NaiveDateTime.t() | DateTime.t() | nil}}
           | {:error, Exception.t()}
-  def instants(%Tempo{form: {:span, :open, :open}}), do: {:ok, {nil, nil}}
+  def instants(%Tempo{form: {:span, :open, :open}}) do
+    {:ok, {nil, nil}}
+  end
 
   def instants(%Tempo{form: {:span, _from, _to}} = interval) do
     with :ok <- with_a_year(interval),
@@ -310,21 +333,27 @@ defmodule Tempo.Interval do
     end
   end
 
-  def instants(%Tempo{} = other),
-    do: {:error, ConversionError.exception(value: other, reason: :several)}
+  def instants(%Tempo{} = other) do
+    {:error, ConversionError.exception(value: other, reason: :several)}
+  end
 
-  def instants(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  def instants(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  end
 
   defp with_a_year(interval) do
-    if Tempo.anchored?(interval),
-      do: :ok,
-      else: {:error, ConversionError.exception(value: interval, reason: :needs_a_year)}
+    if Tempo.anchored?(interval) do
+      :ok
+    else
+      {:error, ConversionError.exception(value: interval, reason: :needs_a_year)}
+    end
   end
 
   # A position as the instant it is: a reading of the interval's clock, at
   # UTC where it was written at a shift and has no zone to read it in.
-  defp instant(nil, _interval), do: {:ok, nil}
+  defp instant(nil, _interval) do
+    {:ok, nil}
+  end
 
   defp instant(position, %Tempo{calendar: calendar, zone: zone} = interval) do
     shift =
@@ -341,15 +370,20 @@ defmodule Tempo.Interval do
     }
 
     with {:ok, instant} <-
-           position |> Spans.at_position(model, :start, calendar, zone) |> Interop.to(),
+           position
+           |> Spans.at_position(model, :start, calendar, zone)
+           |> Interop.to(),
          do: {:ok, whole_seconds(instant)}
   end
 
   # A whole second is written with no fraction, as Elixir writes one.
-  defp whole_seconds(%{microsecond: {0, _precision}} = instant),
-    do: %{instant | microsecond: {0, 0}}
+  defp whole_seconds(%{microsecond: {0, _precision}} = instant) do
+    %{instant | microsecond: {0, 0}}
+  end
 
-  defp whole_seconds(instant), do: instant
+  defp whole_seconds(instant) do
+    instant
+  end
 
   defp validated(from, to, frame, metadata) do
     interval = %Tempo{
@@ -363,6 +397,11 @@ defmodule Tempo.Interval do
     Validate.run(interval)
   end
 
-  defp zone_name(%Tempo{zone: nil}), do: nil
-  defp zone_name(%Tempo{zone: %{name: name, offset: offset}}), do: name || offset
+  defp zone_name(%Tempo{zone: nil}) do
+    nil
+  end
+
+  defp zone_name(%Tempo{zone: %{name: name, offset: offset}}) do
+    name || offset
+  end
 end

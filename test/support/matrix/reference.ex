@@ -659,8 +659,13 @@ defmodule Tempo.Matrix.Reference do
     end
   end
 
-  defp one_moment({:ok, datetime}), do: {:ok, datetime}
-  defp one_moment(_no_one_moment), do: :none
+  defp one_moment({:ok, datetime}) do
+    {:ok, datetime}
+  end
+
+  defp one_moment(_no_one_moment) do
+    :none
+  end
 
   defp offset_seconds(:utc) do
     0

@@ -132,8 +132,9 @@ defmodule Tempo.Recurrence do
   # there or later selects only from there, and the first is filtered. Each
   # occurrence goes on with its extent, reckoned once as its span is made.
   defp picked_in(period, {start, _stop} = extent, %{begins: begins} = walk)
-       when start >= begins,
-       do: in_rule_period(Placed.new(period, extent), walk)
+       when start >= begins do
+    in_rule_period(Placed.new(period, extent), walk)
+  end
 
   defp picked_in(period, extent, %{begins: begins} = walk) do
     period
@@ -143,8 +144,13 @@ defmodule Tempo.Recurrence do
   end
 
   # A period with the extent the walk reckoned for it, where it did.
-  defp placed_period(period, nil), do: period
-  defp placed_period(period, extent), do: Placed.new(period, extent)
+  defp placed_period(period, nil) do
+    period
+  end
+
+  defp placed_period(period, extent) do
+    Placed.new(period, extent)
+  end
 
   defp period_extent(period) do
     case Spans.extent(period) do
@@ -153,8 +159,9 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp step([_ | _] = picked, _period, k, _quiet_since, carried, _walk),
-    do: {picked, {k + 1, nil, carried}}
+  defp step([_ | _] = picked, _period, k, _quiet_since, carried, _walk) do
+    {picked, {k + 1, nil, carried}}
+  end
 
   # A day or a finer period that selects nothing is followed by the next,
   # for a few: a weekend in a daily rule of weekdays is passed over a day at
@@ -182,13 +189,21 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp stepped_on(nil, _k, _quiet_since, _carried, _walk), do: nil
+  defp stepped_on(nil, _k, _quiet_since, _carried, _walk) do
+    nil
+  end
 
-  defp stepped_on(tick, k, quiet_since, carried, walk),
-    do: {[], {index_at(tick, walk.period_at, k, k + 1), quiet_since, carried}}
+  defp stepped_on(tick, k, quiet_since, carried, walk) do
+    {[], {index_at(tick, walk.period_at, k, k + 1), quiet_since, carried}}
+  end
 
-  defp quiet_periods(first),
-    do: if(cadence_unit(first) in [:day, :hour, :minute, :second], do: @quiet_periods, else: 0)
+  defp quiet_periods(first) do
+    if cadence_unit(first) in [:day, :hour, :minute, :second] do
+      @quiet_periods
+    else
+      0
+    end
+  end
 
   defp ends_of(period) do
     case Spans.extent(period) do
@@ -206,14 +221,21 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp first_step(_periods, _bound, _options), do: 0
+  defp first_step(_periods, _bound, _options) do
+    0
+  end
 
   # The period a rule's occurrences are looked for from: the window's, or
   # the one before it where an occurrence may run on into the window, and
   # never one before a domain's first.
   defp first_period(periods, bound, parts, from, options) do
     first = first_step(periods, bound, options) - carried_back(bound, parts)
-    if range_start(from), do: max(first, 0), else: first
+
+    if range_start(from) do
+      max(first, 0)
+    else
+      first
+    end
   end
 
   # A selection that opens a window (a day observed on the Monday after, a
@@ -221,10 +243,16 @@ defmodule Tempo.Recurrence do
   # the next period: a window's occurrences are looked for from the period
   # before it, and those before it dropped. A count counts from the rule's
   # start, which no period before reaches.
-  defp carried_back(count, _parts) when is_integer(count), do: 0
+  defp carried_back(count, _parts) when is_integer(count) do
+    0
+  end
 
   defp carried_back(_bound, parts) do
-    if Keyword.has_key?(with_nested(parts), :window), do: 1, else: 0
+    if Keyword.has_key?(with_nested(parts), :window) do
+      1
+    else
+      0
+    end
   end
 
   # The number of the last period that begins by a position, no less than a
@@ -240,15 +268,23 @@ defmodule Tempo.Recurrence do
   end
 
   defp back_to(n, tick, period_at, least) when n > least do
-    if Spans.start_position(period_at.(n)) > tick,
-      do: back_to(n - 1, tick, period_at, least),
-      else: n
+    if Spans.start_position(period_at.(n)) > tick do
+      back_to(n - 1, tick, period_at, least)
+    else
+      n
+    end
   end
 
-  defp back_to(n, _tick, _period_at, _least), do: n
+  defp back_to(n, _tick, _period_at, _least) do
+    n
+  end
 
   defp on_to(n, tick, period_at) do
-    if Spans.start_position(period_at.(n + 1)) <= tick, do: on_to(n + 1, tick, period_at), else: n
+    if Spans.start_position(period_at.(n + 1)) <= tick do
+      on_to(n + 1, tick, period_at)
+    else
+      n
+    end
   end
 
   # Where the rule's parts next name a value from a position on, whatever
@@ -504,16 +540,33 @@ defmodule Tempo.Recurrence do
   end
 
   defp days_in_cycle(years, %Tempo{form: {:value, units}}, calendar) do
-    with year when is_integer(year) <- Keyword.get(units, :year),
-         {:ok, first_day} <- Calendar.first_day(calendar, year: year),
-         {:ok, next_first_day} <- Calendar.first_day(calendar, year: year + years) do
-      next_first_day - first_day
-    else
-      _no_year -> nil
-    end
+    units
+    |> Keyword.get(:year)
+    |> days_in_years(years, calendar)
   end
 
   defp days_in_cycle(_years, _from, _calendar) do
+    nil
+  end
+
+  # The days in the years from a year, nil for a value with no year or a
+  # year the calendar has no first day for.
+  defp days_in_years(year, years, calendar) when is_integer(year) do
+    days_between(
+      Calendar.first_day(calendar, year: year),
+      Calendar.first_day(calendar, year: year + years)
+    )
+  end
+
+  defp days_in_years(_no_year, _years, _calendar) do
+    nil
+  end
+
+  defp days_between({:ok, first_day}, {:ok, next_first_day}) do
+    next_first_day - first_day
+  end
+
+  defp days_between(_first, _next) do
     nil
   end
 
@@ -567,7 +620,9 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp aligned(first), do: first
+  defp aligned(first) do
+    first
+  end
 
   # Of a repeating interval of several units (every second week), the first
   # unit is the one the rule selects in, as RFC 5545's INTERVAL has it.
@@ -575,10 +630,13 @@ defmodule Tempo.Recurrence do
          %Tempo{form: {:span, %Tempo{} = from, _}} = period,
          %Tempo{form: {:span, %Tempo{form: {:value, _}}, %Duration{units: [{unit, n}]}}}
        )
-       when n > 1,
-       do: %{period | form: {:span, from, %Duration{units: [{unit, 1}]}}}
+       when n > 1 do
+    %{period | form: {:span, from, %Duration{units: [{unit, 1}]}}}
+  end
 
-  defp eligible(period, _first), do: period
+  defp eligible(period, _first) do
+    period
+  end
 
   # Whether a rule repeats by an interval of several units, selecting in the
   # first unit of each (`eligible/2`).
@@ -610,19 +668,31 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp start_of_rule(_from), do: 0
+  defp start_of_rule(_from) do
+    0
+  end
 
   # The start's finer units join the parts that pick the occurrences: the
   # rule's own, or those of a selection whose windows are the occurrences.
-  defp with_inherited(rule, []), do: rule
+  defp with_inherited(rule, []) do
+    rule
+  end
 
-  defp with_inherited([selection: parts, window: window], inherited),
-    do: [selection: with_inherited(parts, inherited), window: window]
+  defp with_inherited([selection: parts, window: window], inherited) do
+    [selection: with_inherited(parts, inherited), window: window]
+  end
 
-  defp with_inherited(rule, inherited), do: rule ++ inherited
+  defp with_inherited(rule, inherited) do
+    rule ++ inherited
+  end
 
-  defp picking(selection: parts, window: _window), do: picking(parts)
-  defp picking(rule), do: rule
+  defp picking(selection: parts, window: _window) do
+    picking(parts)
+  end
+
+  defp picking(rule) do
+    rule
+  end
 
   # A domain (a set in the start's place) gives its members as the periods;
   # a start gives the cadence's repeating intervals.
@@ -660,19 +730,32 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp rule_periods(first, _from, recurrence, _options), do: steps(first, recurrence)
+  defp rule_periods(first, _from, recurrence, _options) do
+    steps(first, recurrence)
+  end
 
   # A domain that is one range (`{1848Y..}`) is stepped through from its
   # start by the cadence, to its end.
-  defp stepped_first(first, nil), do: first
-  defp stepped_first(first, %Tempo{} = start), do: %{first | form: put_elem(first.form, 1, start)}
+  defp stepped_first(first, nil) do
+    first
+  end
 
-  defp range_start(%Tempo{form: {:all, [%Tempo{form: {:span, %Tempo{} = from, _to}}]}}), do: from
+  defp stepped_first(first, %Tempo{} = start) do
+    %{first | form: put_elem(first.form, 1, start)}
+  end
+
+  defp range_start(%Tempo{form: {:all, [%Tempo{form: {:span, %Tempo{} = from, _to}}]}}) do
+    from
+  end
+
   # A filter of years on a range (`{2000Y..}e`) is of the range's periods.
-  defp range_start(%Tempo{form: {:when, %Tempo{} = inner, [years: _filter]}}),
-    do: range_start(inner)
+  defp range_start(%Tempo{form: {:when, %Tempo{} = inner, [years: _filter]}}) do
+    range_start(inner)
+  end
 
-  defp range_start(_domain), do: nil
+  defp range_start(_domain) do
+    nil
+  end
 
   defp in_range_years(stream, %Tempo{form: {:when, %Tempo{} = inner, [years: filter]}}, calendar) do
     if not is_nil(range_start(inner)) or Exclusions.every_year?(inner) do
@@ -682,7 +765,9 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp in_range_years(stream, _from, _calendar), do: stream
+  defp in_range_years(stream, _from, _calendar) do
+    stream
+  end
 
   defp to_range_end(
          stream,
@@ -697,10 +782,13 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp to_range_end(stream, %Tempo{form: {:when, %Tempo{} = inner, [years: _filter]}}),
-    do: to_range_end(stream, inner)
+  defp to_range_end(stream, %Tempo{form: {:when, %Tempo{} = inner, [years: _filter]}}) do
+    to_range_end(stream, inner)
+  end
 
-  defp to_range_end(stream, _from), do: stream
+  defp to_range_end(stream, _from) do
+    stream
+  end
 
   # A count counts from the domain's first member, so a counted recurrence
   # takes all of a domain that has an end, and the window the occurrences.
@@ -727,9 +815,13 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp cadence_periods(member, _first, _options), do: [member]
+  defp cadence_periods(member, _first, _options) do
+    [member]
+  end
 
-  defp from_window(periods, nil), do: periods
+  defp from_window(periods, nil) do
+    periods
+  end
 
   defp from_window(periods, window) do
     case Spans.window_extent(window) do
@@ -756,18 +848,25 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp on_steps(members, _start, _first, _recurrence), do: members
+  defp on_steps(members, _start, _first, _recurrence) do
+    members
+  end
 
   # The domain's members a window reaches: every one where the rule is
   # counted, as the count counts from the first; and the year before the
   # window too where an occurrence may run on into it from the period before
   # (a holiday from 19 December into January).
   defp domain_window(options, %Tempo{form: {:every, _first, count, _rule}})
-       when is_integer(count),
-       do: Keyword.delete(options, :within)
+       when is_integer(count) do
+    Keyword.delete(options, :within)
+  end
 
   defp domain_window(options, %Tempo{form: {:every, _first, bound, rule}}) do
-    if carried_back(bound, rule) == 1, do: Spans.widened(options), else: options
+    if carried_back(bound, rule) == 1 do
+      Spans.widened(options)
+    else
+      options
+    end
   end
 
   defp on_step?(member, period_at) do
@@ -776,19 +875,34 @@ defmodule Tempo.Recurrence do
   end
 
   # Where a domain's first period begins, if it has a first.
-  defp domain_start(%Tempo{form: {:all, [first | _]}}), do: first_start(first)
-  defp domain_start(_domain), do: nil
+  defp domain_start(%Tempo{form: {:all, [first | _]}}) do
+    first_start(first)
+  end
 
-  defp first_start(%Tempo{form: {:span, %Tempo{} = from, _to}}), do: from
+  defp domain_start(_domain) do
+    nil
+  end
+
+  defp first_start(%Tempo{form: {:span, %Tempo{} = from, _to}}) do
+    from
+  end
 
   defp first_start(%Tempo{form: {:value, _}} = value) do
     case Spans.spans(value, []) do
-      {:ok, spans} -> spans |> Enum.take(1) |> Enum.map(&elem(&1.form, 1)) |> List.first()
-      {:error, _} -> nil
+      {:ok, spans} ->
+        spans
+        |> Enum.take(1)
+        |> Enum.map(&elem(&1.form, 1))
+        |> List.first()
+
+      {:error, _} ->
+        nil
     end
   end
 
-  defp first_start(_member), do: nil
+  defp first_start(_member) do
+    nil
+  end
 
   # A domain of exclusions alone (`R/^2022Y/P1Y/F…`) names no period of its
   # own: the window gives the periods, and what the exclusions name is left out.
@@ -836,10 +950,21 @@ defmodule Tempo.Recurrence do
   defp inherited_units(%Tempo{form: {:value, units}} = from, rule, first) do
     rule = picking(rule)
 
+    rule_parts =
+      rule
+      |> with_nested()
+      |> Keyword.take(@rule_units)
+
     finest =
-      case rule |> with_nested() |> Keyword.take(@rule_units) do
-        [] -> :day
-        parts -> parts |> Unit.resolution() |> Unit.grain() |> finer_of(cadence_unit(first))
+      case rule_parts do
+        [] ->
+          :day
+
+        parts ->
+          parts
+          |> Unit.resolution()
+          |> Unit.grain()
+          |> finer_of(cadence_unit(first))
       end
 
     units
@@ -849,7 +974,9 @@ defmodule Tempo.Recurrence do
     |> weekday_of_week(rule, from)
   end
 
-  defp inherited_units(_from, _rule, _first), do: []
+  defp inherited_units(_from, _rule, _first) do
+    []
+  end
 
   # What a rule names includes what a selection within it names: the last
   # Sunday of October names a day, and takes no day from the start.
@@ -864,20 +991,35 @@ defmodule Tempo.Recurrence do
   # A rule whose parts are coarser than its cadence keeps the periods they
   # name (`FREQ=DAILY;BYMONTH=1` is each day of January), so its start gives
   # it only what is finer than a period.
-  defp finer_of(unit, nil), do: unit
+  defp finer_of(unit, nil) do
+    unit
+  end
 
-  defp finer_of(unit, cadence),
-    do: if(Unit.compare(cadence, unit) == :gt, do: cadence, else: unit)
+  defp finer_of(unit, cadence) do
+    if Unit.compare(cadence, unit) == :gt do
+      cadence
+    else
+      unit
+    end
+  end
 
   # The unit of a rule's periods: that of its cadence, written as one unit.
-  defp period_unit(%Tempo{form: {:span, _from, %Duration{units: [{unit, _}]}}}), do: unit
-  defp period_unit(_first), do: nil
+  defp period_unit(%Tempo{form: {:span, _from, %Duration{units: [{unit, _}]}}}) do
+    unit
+  end
+
+  defp period_unit(_first) do
+    nil
+  end
 
   defp cadence_unit(%Tempo{form: {:span, _from, %Duration{units: [{unit, _}]}}})
-       when unit in [:year, :month, :day, :hour, :minute, :second],
-       do: unit
+       when unit in [:year, :month, :day, :hour, :minute, :second] do
+    unit
+  end
 
-  defp cadence_unit(_first), do: nil
+  defp cadence_unit(_first) do
+    nil
+  end
 
   # A rule that names a week and no day of it takes the day of the week its
   # start falls on, where a rule of months takes the start's day of the month.
@@ -885,9 +1027,11 @@ defmodule Tempo.Recurrence do
     weekday = Tempo.day_of_week(from)
 
     if Keyword.has_key?(rule, :week) and not Keyword.has_key?(rule, :day_of_week) and
-         is_integer(weekday),
-       do: [{:day_of_week, weekday} | Keyword.delete(inherited, :day)],
-       else: inherited
+         is_integer(weekday) do
+      [{:day_of_week, weekday} | Keyword.delete(inherited, :day)]
+    else
+      inherited
+    end
   end
 
   # The matcher picks in a placed period where the rule is plain and the
@@ -910,10 +1054,13 @@ defmodule Tempo.Recurrence do
   defp with_extent(
          %Tempo{form: {:span, %Tempo{}, %Tempo{}}} = period,
          %Placed{span: period} = placed
-       ),
-       do: [placed]
+       ) do
+    [placed]
+  end
 
-  defp with_extent(picked, _period), do: with_extent(picked)
+  defp with_extent(picked, _period) do
+    with_extent(picked)
+  end
 
   # An occurrence with its place: a value picked is the span it covers.
   defp with_extent(%Tempo{form: {:value, _}} = value) do
@@ -946,7 +1093,9 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp as_span_or_self(other), do: other
+  defp as_span_or_self(other) do
+    other
+  end
 
   # ── Recurrences ───────────────────────────────────────────────────────
 
@@ -969,8 +1118,9 @@ defmodule Tempo.Recurrence do
   # A first span that names one span is the series; one that names several
   # (a set or a mask in an end, `R3/2026Y6M{1,15}D/P1M`) is each span's
   # series, merged in the order of time.
-  defp each_base([%Placed{span: base}], from, to, bound, recurrence, options),
-    do: series(base, from, to, bound, recurrence, options)
+  defp each_base([%Placed{span: base}], from, to, bound, recurrence, options) do
+    series(base, from, to, bound, recurrence, options)
+  end
 
   defp each_base(bases, _from, to, bound, recurrence, options) do
     bases
@@ -982,8 +1132,14 @@ defmodule Tempo.Recurrence do
       end
     end)
     |> case do
-      {:ok, streams} -> {:ok, streams |> Enum.reverse() |> Spans.merged()}
-      error -> error
+      {:ok, streams} ->
+        {:ok,
+         streams
+         |> Enum.reverse()
+         |> Spans.merged()}
+
+      error ->
+        error
     end
   end
 
@@ -1020,7 +1176,9 @@ defmodule Tempo.Recurrence do
 
   # An occurrence at the extent its building gave, or placed once where it
   # gave none: an extent on a line, and on a cycle; none where an end is open.
-  defp placed_occurrence(occurrence, {_, _} = extent), do: Placed.new(occurrence, extent)
+  defp placed_occurrence(occurrence, {_, _} = extent) do
+    Placed.new(occurrence, extent)
+  end
 
   defp placed_occurrence(occurrence, nil) do
     case Spans.extent(occurrence) do
@@ -1035,8 +1193,13 @@ defmodule Tempo.Recurrence do
   # Where an occurrence starts. Two steps that land on one start (the second
   # having stepped over a day the clock left out) are one occurrence; one
   # with no start is its own.
-  defp landing(%Placed{start: start}) when is_integer(start), do: start
-  defp landing(%Placed{}), do: make_ref()
+  defp landing(%Placed{start: start}) when is_integer(start) do
+    start
+  end
+
+  defp landing(%Placed{}) do
+    make_ref()
+  end
 
   # The position occurrences start before to be kept. An until value bounds a
   # recurrence in an inclusive manner (RFC 5545 section 3.3.10): written to a
@@ -1045,11 +1208,17 @@ defmodule Tempo.Recurrence do
   # or none has no position.
   defp until_position(%Tempo{} = until) do
     with {:ok, position} <- Spans.end_position(until) do
-      if Spans.clock_resolution?(until), do: {:ok, position + 1}, else: {:ok, position}
+      if Spans.clock_resolution?(until) do
+        {:ok, position + 1}
+      else
+        {:ok, position}
+      end
     end
   end
 
-  defp until_position(_count_or_infinity), do: {:ok, nil}
+  defp until_position(_count_or_infinity) do
+    {:ok, nil}
+  end
 
   # Forward from the start, or, when the start is a duration, back from the end in order.
   defp indexes(%Duration{}, bound, recurrence) do
@@ -1057,18 +1226,23 @@ defmodule Tempo.Recurrence do
          do: {:ok, Enum.map(backwards, &(-&1))}
   end
 
-  defp indexes(_from, _bound, _recurrence), do: {:ok, Stream.iterate(0, &(&1 + 1))}
+  defp indexes(_from, _bound, _recurrence) do
+    {:ok, Stream.iterate(0, &(&1 + 1))}
+  end
 
   # The cadence scaled to the nth occurrence, to the one after it and to the one before.
-  defp cadences(cadence, n),
-    do: {Spans.scaled(cadence, n), Spans.scaled(cadence, n + 1), Spans.scaled(cadence, n - 1)}
+  defp cadences(cadence, n) do
+    {Spans.scaled(cadence, n), Spans.scaled(cadence, n + 1), Spans.scaled(cadence, n - 1)}
+  end
 
   # The nth occurrence. A first span written with a length is one of a series
   # of consecutive spans (ISO 8601-1 3.1.1.11), each ending where the next
   # starts: both of its ends are the first's moved by whole cadences, so a
   # month from 31 January ends on 28 February and the next on 31 March. A
   # first span of two values is moved whole.
-  defp occurrence(base, _ends, {%Duration{units: []}, _next, _previous}, _recurrence), do: base
+  defp occurrence(base, _ends, {%Duration{units: []}, _next, _previous}, _recurrence) do
+    base
+  end
 
   defp occurrence(
          %Tempo{form: {:span, from, to}} = base,
@@ -1135,16 +1309,27 @@ defmodule Tempo.Recurrence do
      {k + 1, moved_next, next_start}}
   end
 
-  defp occurrence_at(base, ends, cadences, {recurrence, _k, _first_start, _carried}),
-    do: {occurrence(base, ends, cadences, recurrence), nil, nil}
+  defp occurrence_at(base, ends, cadences, {recurrence, _k, _first_start, _carried}) do
+    {occurrence(base, ends, cadences, recurrence), nil, nil}
+  end
 
-  defp start_extent(%Tempo{form: {:span, %Tempo{} = from, _to}}), do: Spans.extent(from)
-  defp start_extent(_base), do: nil
+  defp start_extent(%Tempo{form: {:span, %Tempo{} = from, _to}}) do
+    Spans.extent(from)
+  end
+
+  defp start_extent(_base) do
+    nil
+  end
 
   # The start of the kth period and where it starts: the one the period
   # before it reckoned and carried, where it is the kth, or reckoned now.
-  defp start_at({k, value, start}, k, _moved), do: {value, start}
-  defp start_at(_other_or_none, _k, moved), do: reckoned(moved)
+  defp start_at({k, value, start}, k, _moved) do
+    {value, start}
+  end
+
+  defp start_at(_other_or_none, _k, moved) do
+    reckoned(moved)
+  end
 
   defp reckoned(moved) do
     value = moved.()
@@ -1155,22 +1340,30 @@ defmodule Tempo.Recurrence do
   # Where the next occurrence starts, when that is later; where it is not (the
   # next step lands on the same start past a day a clock left out, or a cycle
   # comes round), the occurrence's own length from its start.
-  defp later(stop, start, _duration, _base, _recurrence) when stop > start, do: stop
+  defp later(stop, start, _duration, _base, _recurrence) when stop > start do
+    stop
+  end
 
   defp later(_stop, start, duration, base, recurrence) do
     {:ok, stop} = Spans.shifted(start, duration, Spans.frame_of(base), recurrence)
     stop
   end
 
-  defp backward_indexes(count, _recurrence) when is_integer(count),
-    do: {:ok, Enum.to_list((count - 1)..0//-1)}
+  defp backward_indexes(count, _recurrence) when is_integer(count) do
+    {:ok, Enum.to_list((count - 1)..0//-1)}
+  end
 
-  defp backward_indexes(_bound, recurrence), do: {:error, conversion(recurrence, :unbounded)}
+  defp backward_indexes(_bound, recurrence) do
+    {:error, conversion(recurrence, :unbounded)}
+  end
 
   # A count counts from the sequence's start and an until ends it; of the
   # occurrences either leaves, a window keeps those that overlap it.
-  defp bounded(stream, count, _until, options) when is_integer(count),
-    do: stream |> Stream.take(count) |> Spans.windowed(options)
+  defp bounded(stream, count, _until, options) when is_integer(count) do
+    stream
+    |> Stream.take(count)
+    |> Spans.windowed(options)
+  end
 
   defp bounded(stream, %Tempo{}, until, options) do
     stream
@@ -1179,11 +1372,18 @@ defmodule Tempo.Recurrence do
   end
 
   # With no end of its own a sequence is its occurrences that overlap the window.
-  defp bounded(stream, :infinity, _until, options), do: Spans.windowed(stream, options)
+  defp bounded(stream, :infinity, _until, options) do
+    Spans.windowed(stream, options)
+  end
 
   # The cadence of a recurrence: its written duration, else the length of its first span in days or ticks.
-  defp cadence(%Duration{} = duration, _to, _base, _recurrence), do: {:ok, duration}
-  defp cadence(_from, %Duration{} = duration, _base, _recurrence), do: {:ok, duration}
+  defp cadence(%Duration{} = duration, _to, _base, _recurrence) do
+    {:ok, duration}
+  end
+
+  defp cadence(_from, %Duration{} = duration, _base, _recurrence) do
+    {:ok, duration}
+  end
 
   defp cadence(from, to, base, recurrence) do
     with {:ok, {start, stop}} <- Spans.extent(base) do
@@ -1203,16 +1403,24 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp moved_value(%Tempo{} = value, duration, kind, span, recurrence),
-    do: moved_from(Spans.extent(value), value, duration, kind, span, recurrence)
+  defp moved_value(%Tempo{} = value, duration, kind, span, recurrence) do
+    moved_from(Spans.extent(value), value, duration, kind, span, recurrence)
+  end
 
   # A value moved by a duration from where it is, its extent given.
   defp moved_from({:ok, {start, stop}}, value, duration, kind, span, recurrence) do
-    position = if kind == :end and not Spans.clock_resolution?(value), do: stop, else: start
+    position =
+      if kind == :end and not Spans.clock_resolution?(value) do
+        stop
+      else
+        start
+      end
+
     {:ok, moved} = Spans.shifted(position, duration, Spans.frame_of(span), recurrence)
     Spans.value_at(moved, value, kind, span)
   end
 
-  defp conversion(expression, reason),
-    do: ConversionError.exception(value: expression, reason: reason)
+  defp conversion(expression, reason) do
+    ConversionError.exception(value: expression, reason: reason)
+  end
 end

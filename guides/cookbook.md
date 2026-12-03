@@ -127,7 +127,8 @@ The full rule — group / individual / complete, the explicit `2004~Y6~M11D` for
 ### How do I see what a value represents?
 
 ```elixir
-iex> Tempo.explain(~o"2026-06") |> String.split("\n")
+iex> Tempo.explain(~o"2026-06")
+...> |> String.split("\n")
 ["A value written to the month: Jun 1 – 30, 2026.", "It covers 2026Y6M through 2026Y6M.", "It is floating: a reading of a clock in no zone.", "Walking it gives its days."]
 ```
 
@@ -946,7 +947,9 @@ iex> grace = Tempo.IntervalSet.new!([~o"2026-06-15T09:30/2026-06-15T10:30", ~o"2
 iex> {:ok, ada_free} = Tempo.difference(work, ada)
 iex> {:ok, grace_free} = Tempo.difference(work, grace)
 iex> {:ok, mutual} = Tempo.intersection(ada_free, grace_free)
-iex> mutual |> Tempo.IntervalSet.members() |> Enum.filter(&Tempo.at_least?(&1, ~o"PT1H"))
+iex> mutual
+...> |> Tempo.IntervalSet.members()
+...> |> Enum.filter(&Tempo.at_least?(&1, ~o"PT1H"))
 [~o"2026Y6M15DT11H/T14H", ~o"2026Y6M15DT15H/T16H"]
 ```
 
@@ -1119,7 +1122,9 @@ iex> spring_forward = ~o"2026-03-07T21/2026-03-08T05[America/New_York]"
 iex> {Tempo.duration(normal), Tempo.duration(fall_back), Tempo.duration(spring_forward)}
 {~o"PT8H", ~o"PT9H", ~o"PT7H"}
 
-iex> fall_back |> Enum.to_list() |> Enum.slice(4, 2)
+iex> fall_back
+...> |> Enum.to_list()
+...> |> Enum.slice(4, 2)
 [~o"2026Y11M1DT1HZ-4H0M[America/New_York]", ~o"2026Y11M1DT1HZ-5H0M[America/New_York]"]
 ```
 
@@ -1171,7 +1176,10 @@ iex> workable_daylight = fn december, territory, location, zone ->
 ...>       Tempo.duration(workable)
 ...>     end
 ...>
-...>   {:ok, hours} = lengths |> Tempo.Duration.sum() |> Tempo.Duration.to_unit(:hour)
+...>   {:ok, hours} =
+...>     lengths
+...>     |> Tempo.Duration.sum()
+...>     |> Tempo.Duration.to_unit(:hour)
 ...>   Float.round(hours, 1)
 ...> end
 iex> workable_daylight.(~o"2026-12[Europe/Helsinki]", :FI, {24.9384, 60.1699}, "Europe/Helsinki")

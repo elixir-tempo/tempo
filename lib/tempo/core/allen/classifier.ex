@@ -35,17 +35,55 @@ defmodule Tempo.Allen.Classifier do
     )
   end
 
-  defp classify(_, _, :lt, _), do: :precedes
-  defp classify(_, _, :eq, _), do: :meets
-  defp classify(_, _, _, :gt), do: :preceded_by
-  defp classify(_, _, _, :eq), do: :met_by
-  defp classify(:lt, :lt, _, _), do: :overlaps
-  defp classify(:lt, :eq, _, _), do: :finished_by
-  defp classify(:lt, :gt, _, _), do: :contains
-  defp classify(:eq, :lt, _, _), do: :starts
-  defp classify(:eq, :eq, _, _), do: :equals
-  defp classify(:eq, :gt, _, _), do: :started_by
-  defp classify(:gt, :lt, _, _), do: :during
-  defp classify(:gt, :eq, _, _), do: :finishes
-  defp classify(:gt, :gt, _, _), do: :overlapped_by
+  defp classify(_, _, :lt, _) do
+    :precedes
+  end
+
+  defp classify(_, _, :eq, _) do
+    :meets
+  end
+
+  defp classify(_, _, _, :gt) do
+    :preceded_by
+  end
+
+  defp classify(_, _, _, :eq) do
+    :met_by
+  end
+
+  defp classify(:lt, :lt, _, _) do
+    :overlaps
+  end
+
+  defp classify(:lt, :eq, _, _) do
+    :finished_by
+  end
+
+  defp classify(:lt, :gt, _, _) do
+    :contains
+  end
+
+  defp classify(:eq, :lt, _, _) do
+    :starts
+  end
+
+  defp classify(:eq, :eq, _, _) do
+    :equals
+  end
+
+  defp classify(:eq, :gt, _, _) do
+    :started_by
+  end
+
+  defp classify(:gt, :lt, _, _) do
+    :during
+  end
+
+  defp classify(:gt, :eq, _, _) do
+    :finishes
+  end
+
+  defp classify(:gt, :gt, _, _) do
+    :overlapped_by
+  end
 end

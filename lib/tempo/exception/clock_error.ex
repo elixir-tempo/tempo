@@ -14,7 +14,9 @@ defmodule Tempo.ClockError do
   @type t :: %__MODULE__{clock: module(), reason: :not_pinned}
 
   @impl true
-  def exception(bindings) when is_list(bindings), do: struct!(__MODULE__, bindings)
+  def exception(bindings) when is_list(bindings) do
+    struct!(__MODULE__, bindings)
+  end
 
   @impl true
   def message(%__MODULE__{clock: clock, reason: :not_pinned}) do

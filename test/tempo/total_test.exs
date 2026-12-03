@@ -27,9 +27,17 @@ defmodule Tempo.TotalTest do
 
   # A duration is no expression: a function of an expression has no clause
   # for one, which is Elixir's own way of saying so.
-  defp not_an_expression?(%{input: "P" <> _}, "FunctionClauseError"), do: true
-  defp not_an_expression?(%{input: "-P" <> _}, "FunctionClauseError"), do: true
-  defp not_an_expression?(_cell, _module), do: false
+  defp not_an_expression?(%{input: "P" <> _}, "FunctionClauseError") do
+    true
+  end
+
+  defp not_an_expression?(%{input: "-P" <> _}, "FunctionClauseError") do
+    true
+  end
+
+  defp not_an_expression?(_cell, _module) do
+    false
+  end
 
   for group <- @groups do
     test "#{group}: an answer or a named error, for every value" do
@@ -78,12 +86,27 @@ defmodule Tempo.TotalTest do
              Enum.join(Enum.take(differing, 40), "\n")
   end
 
-  defp key(%{op: op, arg: nil}), do: op
-  defp key(%{op: op, arg: arg}), do: op <> " @ " <> arg
+  defp key(%{op: op, arg: nil}) do
+    op
+  end
 
-  defp calendar(%{calendar: nil}), do: ""
-  defp calendar(%{calendar: calendar}), do: " [#{calendar}]"
+  defp key(%{op: op, arg: arg}) do
+    op <> " @ " <> arg
+  end
 
-  defp arg(%{arg: nil}), do: ""
-  defp arg(%{arg: arg}), do: " with #{arg}"
+  defp calendar(%{calendar: nil}) do
+    ""
+  end
+
+  defp calendar(%{calendar: calendar}) do
+    " [#{calendar}]"
+  end
+
+  defp arg(%{arg: nil}) do
+    ""
+  end
+
+  defp arg(%{arg: arg}) do
+    " with #{arg}"
+  end
 end

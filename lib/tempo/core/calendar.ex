@@ -108,11 +108,15 @@ defmodule Tempo.Calendar do
     {:error, InvalidCalendarError.exception(calendar: other)}
   end
 
-  defp impl(calendar), do: Map.get(@implementations, calendar, calendar)
+  defp impl(calendar) do
+    Map.get(@implementations, calendar, calendar)
+  end
 
   @doc "The calendar of a value that names none."
   @spec default() :: Calendar.ISO
-  def default, do: Calendar.ISO
+  def default do
+    Calendar.ISO
+  end
 
   @doc "The calendar a word of the date rule grammar names: `:error` for a word that names none."
   @spec date_rule_calendar(String.t()) :: {:ok, module()} | :error
@@ -161,12 +165,12 @@ defmodule Tempo.Calendar do
     end
   end
 
-  def with_week_start(_calendar, day),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "a week begins on a day 1 (Monday) to 7 (Sunday), not #{inspect(day)}"
-       )}
+  def with_week_start(_calendar, day) do
+    {:error,
+     ArgumentError.exception(
+       "a week begins on a day 1 (Monday) to 7 (Sunday), not #{inspect(day)}"
+     )}
+  end
 
   defp no_other_weeks(calendar) do
     ArgumentError.exception(
@@ -176,7 +180,9 @@ defmodule Tempo.Calendar do
 
   @doc "The day an expression's weeks are written to begin on, 2 to 7, or nil for a calendar's own weeks."
   @spec week_start(module()) :: 2..7 | nil
-  def week_start(calendar), do: Map.get(@week_starts, calendar)
+  def week_start(calendar) do
+    Map.get(@week_starts, calendar)
+  end
 
   @doc "The day BCP 47's `fw` names: `sun` is 7."
   @spec week_start_named(String.t()) :: {:ok, 1..7} | :error
@@ -189,13 +195,16 @@ defmodule Tempo.Calendar do
 
   @doc "BCP 47's name for a day a week begins on: 7 is `sun`."
   @spec week_start_name(1..7) :: String.t()
-  def week_start_name(day) when day in 1..7, do: Enum.at(@week_day_names, day - 1)
+  def week_start_name(day) when day in 1..7 do
+    Enum.at(@week_day_names, day - 1)
+  end
 
   @doc "The fields a locale's words for a date name, read by Localize's parser in the default calendar unless one is given."
   @spec words(String.t(), keyword()) ::
           {:ok, map() | {map(), map()}} | {:error, Exception.t()}
-  def words(text, options),
-    do: Parser.parse(text, Keyword.put_new(options, :calendar, default()))
+  def words(text, options) do
+    Parser.parse(text, Keyword.put_new(options, :calendar, default()))
+  end
 
   # ── Days a calendar or the sky fixes ──────────────────────────────────
 
@@ -219,16 +228,25 @@ defmodule Tempo.Calendar do
   # `Localize.Calendar.ISO` answers no solar term, as Localize has no
   # astronomy, so the default calendar is asked as the Gregorian, which
   # reckons the terms at the traditional reference (decided 2026-10-14).
-  def solar_term(Calendar.ISO, number, year), do: solar_term(Calendrical.Gregorian, number, year)
-  def solar_term(calendar, number, year), do: impl(calendar).solar_term(number, year)
+  def solar_term(Calendar.ISO, number, year) do
+    solar_term(Calendrical.Gregorian, number, year)
+  end
+
+  def solar_term(calendar, number, year) do
+    impl(calendar).solar_term(number, year)
+  end
 
   @doc "Easter Sunday of a Gregorian year, as the Western churches reckon it."
-  @spec easter(Calendar.year()) :: Date.t()
-  def easter(year), do: Ecclesiastical.easter_sunday(year)
+  @spec easter(Calendar.year()) :: {:ok, Date.t()} | {:error, Exception.t()}
+  def easter(year) do
+    Ecclesiastical.easter_sunday(year)
+  end
 
   @doc "Easter Sunday of a Gregorian year, as the Orthodox churches reckon it."
-  @spec orthodox_easter(Calendar.year()) :: Date.t()
-  def orthodox_easter(year), do: Ecclesiastical.orthodox_easter_sunday(year)
+  @spec orthodox_easter(Calendar.year()) :: {:ok, Date.t()} | {:error, Exception.t()}
+  def orthodox_easter(year) do
+    Ecclesiastical.orthodox_easter_sunday(year)
+  end
 
   # ── The day scale ─────────────────────────────────────────────────────
 
@@ -238,23 +256,35 @@ defmodule Tempo.Calendar do
   cycle.
   """
   @spec years_in_cycle(module()) :: pos_integer() | nil
-  def years_in_cycle(calendar), do: cycle_or_none(impl(calendar).years_in_cycle())
+  def years_in_cycle(calendar) do
+    cycle_or_none(impl(calendar).years_in_cycle())
+  end
 
-  defp cycle_or_none(years) when is_integer(years), do: years
-  defp cycle_or_none(_none), do: nil
+  defp cycle_or_none(years) when is_integer(years) do
+    years
+  end
+
+  defp cycle_or_none(_none) do
+    nil
+  end
 
   @doc "The day number of a date."
   @spec iso_days(module(), Calendar.year(), Calendar.month(), Calendar.day()) :: integer()
   # The default calendar's day numbers are its own, as Elixir reckons them:
   # what its module in Localize answers, more directly.
-  def iso_days(Calendar.ISO, year, month, day),
-    do: Calendar.ISO.date_to_iso_days(year, month, day)
+  def iso_days(Calendar.ISO, year, month, day) do
+    Calendar.ISO.date_to_iso_days(year, month, day)
+  end
 
-  def iso_days(calendar, year, month, day), do: impl(calendar).date_to_iso_days(year, month, day)
+  def iso_days(calendar, year, month, day) do
+    impl(calendar).date_to_iso_days(year, month, day)
+  end
 
   @doc "The date of a day number."
   @spec date(module(), integer()) :: date()
-  def date(Calendar.ISO, days), do: Calendar.ISO.date_from_iso_days(days)
+  def date(Calendar.ISO, days) do
+    Calendar.ISO.date_from_iso_days(days)
+  end
 
   def date(calendar, days) do
     case impl(calendar).date_from_iso_days(days) do
@@ -265,8 +295,13 @@ defmodule Tempo.Calendar do
 
   @doc "Whether a date exists."
   @spec valid_date?(module(), Calendar.year(), Calendar.month(), Calendar.day()) :: boolean()
-  def valid_date?(Calendar.ISO, year, month, day), do: Calendar.ISO.valid_date?(year, month, day)
-  def valid_date?(calendar, year, month, day), do: impl(calendar).valid_date?(year, month, day)
+  def valid_date?(Calendar.ISO, year, month, day) do
+    Calendar.ISO.valid_date?(year, month, day)
+  end
+
+  def valid_date?(calendar, year, month, day) do
+    impl(calendar).valid_date?(year, month, day)
+  end
 
   # ── Periods as spans of days ──────────────────────────────────────────
 
@@ -276,12 +311,21 @@ defmodule Tempo.Calendar do
   not have.
   """
   @spec period(module(), period(), integer(), integer() | nil) :: {:ok, span()} | {:error, term()}
-  def period(calendar, :year, year, nil), do: span(calendar, impl(calendar).year(year))
-  def period(calendar, :month, year, month), do: span(calendar, impl(calendar).month(year, month))
-  def period(calendar, :week, year, week), do: span(calendar, impl(calendar).week(year, week))
+  def period(calendar, :year, year, nil) do
+    span(calendar, impl(calendar).year(year))
+  end
 
-  def period(calendar, :quarter, year, quarter),
-    do: span(calendar, impl(calendar).quarter(year, quarter))
+  def period(calendar, :month, year, month) do
+    span(calendar, impl(calendar).month(year, month))
+  end
+
+  def period(calendar, :week, year, week) do
+    span(calendar, impl(calendar).week(year, week))
+  end
+
+  def period(calendar, :quarter, year, quarter) do
+    span(calendar, impl(calendar).quarter(year, quarter))
+  end
 
   @doc "The spans of the weeks a month has, in order; a week may begin before the month or end after it."
   @spec weeks_of_month(module(), Calendar.year(), Calendar.month()) ::
@@ -306,7 +350,9 @@ defmodule Tempo.Calendar do
       iso_days(calendar, last.year, last.month, last.day) + 1}}
   end
 
-  defp span(_calendar, {:error, _} = error), do: error
+  defp span(_calendar, {:error, _} = error) do
+    error
+  end
 
   # ── Labels of a date ──────────────────────────────────────────────────
 
@@ -426,7 +472,9 @@ defmodule Tempo.Calendar do
   @doc "A month as the calendar names it: its traditional number, or `{month, :leap}`."
   @spec traditional_month(module(), Calendar.year(), Calendar.month()) ::
           Calendar.month() | {Calendar.month(), :leap} | {:error, term()}
-  def traditional_month(calendar, year, month), do: impl(calendar).traditional_month(year, month)
+  def traditional_month(calendar, year, month) do
+    impl(calendar).traditional_month(year, month)
+  end
 
   @doc "The ordinal month a traditional month names."
   @spec month_from_traditional(
@@ -434,8 +482,9 @@ defmodule Tempo.Calendar do
           Calendar.year(),
           Calendar.month() | {Calendar.month(), :leap}
         ) :: Calendar.month() | {:error, term()}
-  def month_from_traditional(calendar, year, named),
-    do: impl(calendar).month_from_traditional(year, named)
+  def month_from_traditional(calendar, year, named) do
+    impl(calendar).month_from_traditional(year, named)
+  end
 
   # ── When a day begins ─────────────────────────────────────────────────
 
@@ -487,18 +536,24 @@ defmodule Tempo.Calendar do
 
   @doc "The fewest and the most months a year has."
   @spec months_in_year_bounds(module()) :: {pos_integer(), pos_integer()} | {:error, term()}
-  def months_in_year_bounds(calendar), do: impl(calendar).months_in_year_bounds()
+  def months_in_year_bounds(calendar) do
+    impl(calendar).months_in_year_bounds()
+  end
 
   @doc "The fewest and the most days a month has in any year."
   @spec days_in_month_bounds(module(), Calendar.month()) ::
           {pos_integer(), pos_integer()} | {:error, term()}
-  def days_in_month_bounds(calendar, month), do: impl(calendar).days_in_month_bounds(month)
+  def days_in_month_bounds(calendar, month) do
+    impl(calendar).days_in_month_bounds(month)
+  end
 
   # ── Names ─────────────────────────────────────────────────────────────
 
   @doc "The calendar's CLDR type, from which its IXDTF `u-ca` identifier is written."
   @spec type(module()) :: atom()
-  def type(calendar), do: impl(calendar).cldr_calendar_type()
+  def type(calendar) do
+    impl(calendar).cldr_calendar_type()
+  end
 
   @doc """
   The IXDTF `u-ca` identifier that names a calendar: Calendrical's own name
@@ -519,16 +574,24 @@ defmodule Tempo.Calendar do
 
   """
   @spec identifier(module()) :: {:ok, String.t() | nil} | {:error, Exception.t()}
-  def identifier(Calendar.ISO), do: {:ok, nil}
+  def identifier(Calendar.ISO) do
+    {:ok, nil}
+  end
 
   # The Gregorian calendar with its weeks begun on another day is named by
   # that day (`[u-fw=sun]`), and needs no name as a calendar.
-  def identifier(calendar) when is_map_key(@week_starts, calendar), do: {:ok, nil}
+  def identifier(calendar) when is_map_key(@week_starts, calendar) do
+    {:ok, nil}
+  end
 
   def identifier(calendar) do
     additional =
       Enum.find_value(Calendrical.additional_calendars(), fn {name, module} ->
-        if module == calendar, do: name |> Atom.to_string() |> String.replace("_", "-")
+        if module == calendar do
+          name
+          |> Atom.to_string()
+          |> String.replace("_", "-")
+        end
       end)
 
     case {additional, type(calendar)} do
@@ -542,11 +605,16 @@ defmodule Tempo.Calendar do
   # calendar's type is `gregorian`, which names another calendar, so it has
   # no identifier and a value in it no text.
   defp named(calendar, type) do
-    name = type |> Atom.to_string() |> String.replace("_", "-")
+    name =
+      type
+      |> Atom.to_string()
+      |> String.replace("_", "-")
 
-    if from_identifier(name) == {:ok, calendar},
-      do: {:ok, name},
-      else: {:error, InvalidCalendarError.exception(calendar: calendar)}
+    if from_identifier(name) == {:ok, calendar} do
+      {:ok, name}
+    else
+      {:error, InvalidCalendarError.exception(calendar: calendar)}
+    end
   end
 
   @doc """
@@ -557,31 +625,43 @@ defmodule Tempo.Calendar do
   supplies is a module, never a CLDR type.
   """
   @spec from_identifier(String.t()) :: {:ok, module()} | {:error, Exception.t()}
-  def from_identifier("iso8601"), do: {:ok, Calendar.ISO}
+  def from_identifier("iso8601") do
+    {:ok, Calendar.ISO}
+  end
 
-  def from_identifier(name) when is_binary(name),
-    do: Calendrical.calendar_from_cldr_calendar_type(name)
+  def from_identifier(name) when is_binary(name) do
+    Calendrical.calendar_from_cldr_calendar_type(name)
+  end
 
-  def from_identifier(other), do: {:error, InvalidCalendarError.exception(calendar: other)}
+  def from_identifier(other) do
+    {:error, InvalidCalendarError.exception(calendar: other)}
+  end
 
   # ── Accessors the public API forwards ─────────────────────────────────
 
   @doc "Whether a year is a leap year, as the calendar counts them."
   @spec leap_year?(module(), Calendar.year()) :: boolean()
-  def leap_year?(calendar, year), do: impl(calendar).leap_year?(year)
+  def leap_year?(calendar, year) do
+    impl(calendar).leap_year?(year)
+  end
 
   @doc "The quarter of a date."
   @spec quarter_of_year(module(), Calendar.year(), Calendar.month(), Calendar.day()) :: 1..4
-  def quarter_of_year(calendar, year, month, day),
-    do: impl(calendar).quarter_of_year(year, month, day)
+  def quarter_of_year(calendar, year, month, day) do
+    impl(calendar).quarter_of_year(year, month, day)
+  end
 
   @doc "The days a month has."
   @spec days_in_month(module(), Calendar.year(), Calendar.month()) :: Calendar.day()
-  def days_in_month(calendar, year, month), do: impl(calendar).days_in_month(year, month)
+  def days_in_month(calendar, year, month) do
+    impl(calendar).days_in_month(year, month)
+  end
 
   @doc "The months a year has."
   @spec months_in_year(module(), Calendar.year()) :: Calendar.month()
-  def months_in_year(calendar, year), do: impl(calendar).months_in_year(year)
+  def months_in_year(calendar, year) do
+    impl(calendar).months_in_year(year)
+  end
 
   @doc "The weeks in a year of the calendar's own week system."
   @spec weeks_in_year(module(), Calendar.year()) :: pos_integer() | {:error, term()}
@@ -595,11 +675,15 @@ defmodule Tempo.Calendar do
 
   @doc "The days in a year."
   @spec days_in_year(module(), Calendar.year()) :: pos_integer() | {:error, term()}
-  def days_in_year(calendar, year), do: impl(calendar).days_in_year(year)
+  def days_in_year(calendar, year) do
+    impl(calendar).days_in_year(year)
+  end
 
   @doc "The days in a week of the calendar."
   @spec days_in_week(module()) :: pos_integer()
-  def days_in_week(calendar), do: impl(calendar).days_in_week()
+  def days_in_week(calendar) do
+    impl(calendar).days_in_week()
+  end
 
   # ── Derived here, never asked ─────────────────────────────────────────
 
@@ -610,36 +694,47 @@ defmodule Tempo.Calendar do
   """
   @spec first_day(module(), Tempo.Unit.units()) :: {:ok, integer()} | {:error, term()}
   def first_day(calendar, year: year, month: month, day: day) do
-    if valid_date?(calendar, year, month, day),
-      do: {:ok, iso_days(calendar, year, month, day)},
-      else: {:error, :invalid_date}
+    if valid_date?(calendar, year, month, day) do
+      {:ok, iso_days(calendar, year, month, day)}
+    else
+      {:error, :invalid_date}
+    end
   end
 
-  def first_day(calendar, year: year, month: month),
-    do: first_of(period(calendar, :month, year, month))
+  def first_day(calendar, year: year, month: month) do
+    first_of(period(calendar, :month, year, month))
+  end
 
-  def first_day(calendar, year: year), do: first_of(period(calendar, :year, year, nil))
+  def first_day(calendar, year: year) do
+    first_of(period(calendar, :year, year, nil))
+  end
 
-  def first_day(calendar, year: year, week: week),
-    do: first_of(period(calendar, :week, year, week))
+  def first_day(calendar, year: year, week: week) do
+    first_of(period(calendar, :week, year, week))
+  end
 
   # The nth day of the week's own days, whatever day the calendar's week begins on.
   def first_day(calendar, year: year, week: week, day_of_week: day_of_week) do
     with {:ok, {first, after_last}} <- period(calendar, :week, year, week) do
-      if day_of_week in 1..(after_last - first)//1,
-        do: {:ok, first + day_of_week - 1},
-        else: {:error, :invalid_date}
+      if day_of_week in 1..(after_last - first)//1 do
+        {:ok, first + day_of_week - 1}
+      else
+        {:error, :invalid_date}
+      end
     end
   end
 
-  def first_day(calendar, year: year, month: month, week: week),
-    do: first_of(month_week(calendar, year, month, week))
+  def first_day(calendar, year: year, month: month, week: week) do
+    first_of(month_week(calendar, year, month, week))
+  end
 
   def first_day(calendar, year: year, month: month, week: week, day_of_week: day_of_week) do
     with {:ok, {first, after_last}} <- month_week(calendar, year, month, week) do
-      if day_of_week in 1..(after_last - first)//1,
-        do: {:ok, first + day_of_week - 1},
-        else: {:error, :invalid_date}
+      if day_of_week in 1..(after_last - first)//1 do
+        {:ok, first + day_of_week - 1}
+      else
+        {:error, :invalid_date}
+      end
     end
   end
 
@@ -656,7 +751,9 @@ defmodule Tempo.Calendar do
     end
   end
 
-  def first_day(_calendar, _units), do: {:error, :no_date}
+  def first_day(_calendar, _units) do
+    {:error, :no_date}
+  end
 
   @doc """
   The month a day number falls in: the span of its days, its year and month,
@@ -678,7 +775,11 @@ defmodule Tempo.Calendar do
     {:ok, {first, after_last}} = period(calendar, :month, year, month)
 
     {_year, _month, first_label} =
-      if day == first, do: {year, month, label}, else: date(calendar, first)
+      if day == first do
+        {year, month, label}
+      else
+        date(calendar, first)
+      end
 
     {_year, _month, last_label} = date(calendar, after_last - 1)
 
@@ -702,12 +803,21 @@ defmodule Tempo.Calendar do
 
   @doc "The span of days a value's date units name, by the same reading as `first_day/2`; a date is one day."
   @spec span_of(module(), Tempo.Unit.units()) :: {:ok, span()} | {:error, term()}
-  def span_of(calendar, year: year), do: period(calendar, :year, year, nil)
-  def span_of(calendar, year: year, month: month), do: period(calendar, :month, year, month)
-  def span_of(calendar, year: year, week: week), do: period(calendar, :week, year, week)
+  def span_of(calendar, year: year) do
+    period(calendar, :year, year, nil)
+  end
 
-  def span_of(calendar, year: year, month: month, week: week),
-    do: month_week(calendar, year, month, week)
+  def span_of(calendar, year: year, month: month) do
+    period(calendar, :month, year, month)
+  end
+
+  def span_of(calendar, year: year, week: week) do
+    period(calendar, :week, year, week)
+  end
+
+  def span_of(calendar, year: year, month: month, week: week) do
+    month_week(calendar, year, month, week)
+  end
 
   def span_of(calendar, units) do
     with {:ok, first} <- first_day(calendar, units), do: {:ok, {first, first + 1}}
@@ -724,6 +834,11 @@ defmodule Tempo.Calendar do
     end
   end
 
-  defp first_of({:ok, {first, _after_last}}), do: {:ok, first}
-  defp first_of({:error, _} = error), do: error
+  defp first_of({:ok, {first, _after_last}}) do
+    {:ok, first}
+  end
+
+  defp first_of({:error, _} = error) do
+    error
+  end
 end

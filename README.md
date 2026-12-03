@@ -39,7 +39,7 @@ Tempo supports **Elixir 1.17** and later on **Erlang/OTP 27** and later; OTP 26 
 ```elixir
 def deps do
   [
-    {:ex_tempo, "~> 2.6"},
+    {:ex_tempo, "~> 2.7"},
     # Optional but recommended - needed for iCalendar import.
     {:ical, "~> 3.2"}
   ]
@@ -109,7 +109,11 @@ A rule, or anything said a piece at a time, is built a step at a time with `Temp
 
 ```elixir
 iex> import Tempo.Builder
-iex> every(:week) |> on(:monday) |> at(hour: 9) |> starting(~o"2026-06-01") |> times(10)
+iex> every(:week)
+...> |> on(:monday)
+...> |> at(hour: 9)
+...> |> starting(~o"2026-06-01")
+...> |> times(10)
 {:ok, ~o"R10/2026Y6M1D/P1W/FL1KT9HN"}
 ```
 
@@ -228,7 +232,7 @@ Tempo's application starts its supervision tree, [`Tempo.Supervisor`](https://he
 
 ```elixir
 def deps do
-  [{:ex_tempo, "~> 2.6", runtime: false}]
+  [{:ex_tempo, "~> 2.7", runtime: false}]
 end
 
 def application do
@@ -385,4 +389,4 @@ The full documentation, every module and function with the guides above, is on [
 
 ## License
 
-Tempo is licensed under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-tempo/tempo/blob/v2.6.0/LICENSE.md). Copyright © Kip Cole.
+Tempo is licensed under the Apache License 2.0, and the date rule parser test fixtures it carries in its repository under the ISC License; see [LICENSE.md](https://github.com/elixir-tempo/tempo/blob/v2.7.0/LICENSE.md). Copyright © Kip Cole.

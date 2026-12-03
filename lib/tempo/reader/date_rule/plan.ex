@@ -538,7 +538,13 @@ defmodule Tempo.Reader.DateRule.Plan do
   end
 
   defp part(%{rule: "weekday", not: negated, if: weekdays}, plan, state) do
-    gate = if negated, do: :except, else: :only
+    gate =
+      if negated do
+        :except
+      else
+        :only
+      end
+
     {:ok, Map.put(plan, :weekday_gate, {gate, weekday_numbers(weekdays)}), state}
   end
 

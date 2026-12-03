@@ -6,11 +6,11 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 ## Open
 
+* [ ] **Struct literals outside patterns** — global rule 15: 133 `%Module{…}` constructions in `lib` (37 files) and 10 in `test`, and 272 `%{x | …}` updates in `lib`, found by the 2026-12-02 release review. Needs a decision on `struct!/2` in the engine's hot paths before the rewrite.
+
+* [ ] **Two-branch `case` written as `if`** — 41 two-branch `case`s in `lib` and 3 in `test` set a constant (`nil`, `:ok`) against a variable or another constant, which the code-style rule makes an `if`; found by the 2026-12-02 release review. Each needs a function clause or `with` where binding first would lose dialyzer's narrowing.
+
 * [ ] **A Rust port.** Decided 2026-10-16 ([plans/translation-assessment.md](plans/translation-assessment.md), section 8): idiomatic Rust, `#![forbid(unsafe_code)]` in its own crates, over ICU4X and `jiff`, with a calendar crate and an astronomy crate beside it, and the Elixir suite run against its core through Rustler while the engine is ported. Its fixtures are written (`census.json`, `guides.json`, beside the five before them).
-
-## In progress
-
-* [ ] **Calendars are modules, never CLDR types** — global rule 10, reviewed 2026-11-30: `Tempo.Event.date/3`, `Tempo.Duration.compare/3` and `Tempo.from_iso8601/2` refuse a calendar that is no module, guarded by `Tempo.Credo.CldrCalendarType` and `test/tempo/calendar_conformance_test.exs`. Uncommitted; the release needs `localize ~> 1.12` and Calendrical 2.6.0.
 
 ## Blocked
 
@@ -61,6 +61,8 @@ The engine's cost is in the placing of values. A `%Tempo{}` holds its units as w
 * [ ] **Revisit the calendar adapter.** Every calendar question goes through `Tempo.Calendar`, and `test/tempo/calendar_surface_test.exs` holds the library to it; what the adapter itself still knows (the `Calendar.ISO` table, the Gregorian for a solar term, Easter and the registry lookup by name) is left as it is for now (2026-10-14).
 
 ## Done
+
+* [x] **Calendars are modules, never CLDR types** — global rule 10: `Tempo.Event.date/3`, `Tempo.Duration.compare/3` and `Tempo.from_iso8601/2` refuse a calendar that is no module, guarded by `Tempo.Credo.CldrCalendarType` and `test/tempo/calendar_conformance_test.exs`. 2026-12-02, v2.7.0.
 
 * [x] **A largest unit for a difference.** `Tempo.duration/3` takes `:largest` and `:smallest`, counting the calendar's units by stepping it and the clock's as elapsed time, and `Tempo.Duration.canonical/2` takes `:largest` (decision 111). 2026-11-16.
 

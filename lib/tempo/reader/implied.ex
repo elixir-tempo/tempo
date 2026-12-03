@@ -20,7 +20,9 @@ defmodule Tempo.Reader.Implied do
 
   @doc "A value in an implied format, and what follows it."
   @spec read(String.t()) :: {:ok, read(), String.t()} | :error
-  def read(<<"T", _::binary>> = text), do: time_only(text)
+  def read(<<"T", _::binary>> = text) do
+    time_only(text)
+  end
 
   def read(text) do
     case dated(text) do
@@ -32,8 +34,13 @@ defmodule Tempo.Reader.Implied do
 
   # `09.5` and `093455+10` are times, not a century and a year with text after
   # them (ISO 8601-1 §5.3.1.3: `T` may be omitted where no ambiguity arises).
-  defp furthest(_dated, {:ok, read, ""}), do: {:ok, read, ""}
-  defp furthest(dated, _time), do: dated
+  defp furthest(_dated, {:ok, read, ""}) do
+    {:ok, read, ""}
+  end
+
+  defp furthest(dated, _time) do
+    dated
+  end
 
   defp dated(text) do
     case date(text) do
@@ -43,7 +50,9 @@ defmodule Tempo.Reader.Implied do
   end
 
   # A colon after a run of digits is a time of day with no `T`, not a century.
-  defp dated(_date, <<":", _::binary>>), do: :error
+  defp dated(_date, <<":", _::binary>>) do
+    :error
+  end
 
   # A shift follows a time of day; a date alone takes none in the implied form.
   defp dated(date, rest) do
@@ -68,9 +77,11 @@ defmodule Tempo.Reader.Implied do
     {whole, rest} = Value.qualifier(rest)
 
     components =
-      if whole,
-        do: List.update_at(components, -1, fn {u, h, i, _} -> {u, h, i, whole} end),
-        else: components
+      if whole do
+        List.update_at(components, -1, fn {u, h, i, _} -> {u, h, i, whole} end)
+      else
+        components
+      end
 
     units = Enum.map(components, fn {unit, held, _, _} -> {unit, held} end)
 
@@ -91,8 +102,13 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp shifted(components, {:ok, shift, rest}), do: finish(components, shift, rest)
-  defp shifted(_components, :error), do: :error
+  defp shifted(components, {:ok, shift, rest}) do
+    finish(components, shift, rest)
+  end
+
+  defp shifted(_components, :error) do
+    :error
+  end
 
   # ── The date ──────────────────────────────────────────────────────────
 
@@ -182,10 +198,17 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp annotated_year(unit, held, rest), do: {:ok, {unit, held}, rest}
+  defp annotated_year(unit, held, rest) do
+    {:ok, {unit, held}, rest}
+  end
 
-  defp split_sign(<<sign, rest::binary>>) when sign in [?+, ?-], do: {sign, rest}
-  defp split_sign(rest), do: {nil, rest}
+  defp split_sign(<<sign, rest::binary>>) when sign in [?+, ?-] do
+    {sign, rest}
+  end
+
+  defp split_sign(rest) do
+    {nil, rest}
+  end
 
   # `Y17E8`: an exponent or significant digits make a year of any run.
   defp annotated?(digits, run) do
@@ -201,8 +224,13 @@ defmodule Tempo.Reader.Implied do
   # §4.3.2): a run of five or more with a `-` after it is a year whatever
   # its length, where a run alone of five is a decade by the six-digit
   # agreement of the standard's own example (`+00198`), and is not read.
-  defp signed_run("0000", ?-, _rest), do: :error
-  defp signed_run(run, ?+, _rest) when byte_size(run) <= 4, do: :error
+  defp signed_run("0000", ?-, _rest) do
+    :error
+  end
+
+  defp signed_run(run, ?+, _rest) when byte_size(run) <= 4 do
+    :error
+  end
 
   defp signed_run(run, sign, <<"-", _::binary>>) when byte_size(run) >= 5 do
     {:ok, {:year, signed_held(mask_or_integer(run), sign)}}
@@ -234,8 +262,13 @@ defmodule Tempo.Reader.Implied do
 
   # After the year: the extended format's `-`, the basic format's run (marked
   # with `!` by `year/1`, which split it off), or a week.
-  defp after_year(<<"-W", rest::binary>>, acc), do: week(rest, acc, :extended)
-  defp after_year(<<"W", rest::binary>>, acc), do: week(rest, acc, :basic)
+  defp after_year(<<"-W", rest::binary>>, acc) do
+    week(rest, acc, :extended)
+  end
+
+  defp after_year(<<"W", rest::binary>>, acc) do
+    week(rest, acc, :basic)
+  end
 
   defp after_year(<<"-", rest::binary>>, acc) do
     {mark, rest} = Value.qualifier(rest)
@@ -255,8 +288,9 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp after_year(<<run::binary-size(3), "!", rest::binary>>, acc),
-    do: {:ok, Enum.reverse([{:day_of_year, mask_or_integer(run), nil, nil} | acc]), rest}
+  defp after_year(<<run::binary-size(3), "!", rest::binary>>, acc) do
+    {:ok, Enum.reverse([{:day_of_year, mask_or_integer(run), nil, nil} | acc]), rest}
+  end
 
   defp after_year(<<month::binary-size(2), day::binary-size(2), "!", rest::binary>>, acc) do
     {unit, held} = month_slot(mask_or_integer(month))
@@ -265,7 +299,9 @@ defmodule Tempo.Reader.Implied do
      rest}
   end
 
-  defp after_year(rest, acc), do: {:ok, Enum.reverse(acc), rest}
+  defp after_year(rest, acc) do
+    {:ok, Enum.reverse(acc), rest}
+  end
 
   defp after_month(<<"-", rest::binary>>, acc) do
     {mark, rest} = Value.qualifier(rest)
@@ -284,7 +320,9 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp after_month(rest, acc), do: {:ok, Enum.reverse(acc), rest}
+  defp after_month(rest, acc) do
+    {:ok, Enum.reverse(acc), rest}
+  end
 
   # `2018-02-2G14DU`: a group in the day's place.
   defp group(run, <<"G", rest::binary>>, acc) do
@@ -298,11 +336,25 @@ defmodule Tempo.Reader.Implied do
   end
 
   # A season or a division of the year in the month's place (ISO 8601-2 §4.8.3).
-  defp month_slot(n) when is_integer(n) and n in 21..32, do: {:season, n}
-  defp month_slot(n) when is_integer(n) and n in 33..36, do: {:quarter, n - 32}
-  defp month_slot(n) when is_integer(n) and n in 37..39, do: {:group, {n - 36, [month: 4]}}
-  defp month_slot(n) when is_integer(n) and n in 40..41, do: {:group, {n - 39, [month: 6]}}
-  defp month_slot(held), do: {:month, held}
+  defp month_slot(n) when is_integer(n) and n in 21..32 do
+    {:season, n}
+  end
+
+  defp month_slot(n) when is_integer(n) and n in 33..36 do
+    {:quarter, n - 32}
+  end
+
+  defp month_slot(n) when is_integer(n) and n in 37..39 do
+    {:group, {n - 36, [month: 4]}}
+  end
+
+  defp month_slot(n) when is_integer(n) and n in 40..41 do
+    {:group, {n - 39, [month: 6]}}
+  end
+
+  defp month_slot(held) do
+    {:month, held}
+  end
 
   defp week(rest, acc, format) do
     {mark, rest} = Value.qualifier(rest)
@@ -345,13 +397,13 @@ defmodule Tempo.Reader.Implied do
   end
 
   # An abbreviated end: `02-20` a month and day, `20` a day, `W15-5` a week date, `T…` a time.
-  defp abbreviated_date(<<"W", rest::binary>>, _start),
-    do:
-      week(rest, [], :extended)
-      |> then(fn
-        {:ok, c, r} -> {:ok, c, r}
-        e -> e
-      end)
+  defp abbreviated_date(<<"W", rest::binary>>, _start) do
+    week(rest, [], :extended)
+    |> then(fn
+      {:ok, c, r} -> {:ok, c, r}
+      e -> e
+    end)
+  end
 
   defp abbreviated_date(text, start) do
     has_day = :day in start
@@ -378,9 +430,17 @@ defmodule Tempo.Reader.Implied do
 
   # `T` then `hh[mm[ss]]` or `hh:mm[:ss]`, a fraction on the last; a time with
   # no `T` is read alone where it has a `:`.
-  defp time(<<"T", rest::binary>>, _context), do: clock(rest, true)
-  defp time(text, :alone), do: clock(text, false)
-  defp time(rest, :after_date), do: {:ok, [], rest}
+  defp time(<<"T", rest::binary>>, _context) do
+    clock(rest, true)
+  end
+
+  defp time(text, :alone) do
+    clock(text, false)
+  end
+
+  defp time(rest, :after_date) do
+    {:ok, [], rest}
+  end
 
   defp clock(text, _designated?) do
     {mark, text} = Value.qualifier(text)
@@ -423,7 +483,13 @@ defmodule Tempo.Reader.Implied do
 
     case masked_run(text) do
       {run, rest} when byte_size(run) == 2 ->
-        unit = if match?([_], acc), do: :minute, else: :second
+        unit =
+          if match?([_], acc) do
+            :minute
+          else
+            :second
+          end
+
         acc = [{unit, mask_or_integer(run), mark, nil} | acc]
         extended_clock(unit, acc, rest)
 
@@ -432,14 +498,21 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp extended_clock(:minute, acc, <<":", rest::binary>>), do: extended_clock(rest, acc)
-  defp extended_clock(_unit, acc, rest), do: fractioned(acc, rest)
+  defp extended_clock(:minute, acc, <<":", rest::binary>>) do
+    extended_clock(rest, acc)
+  end
+
+  defp extended_clock(_unit, acc, rest) do
+    fractioned(acc, rest)
+  end
 
   defp month_and_day(month, {run, rest}) when byte_size(run) == 2 do
     {:ok, [{:month, month, nil, nil}, {:day, mask_or_integer(run), nil, nil}], rest}
   end
 
-  defp month_and_day(_month, _run), do: :error
+  defp month_and_day(_month, _run) do
+    :error
+  end
 
   # A fraction belongs to the last unit written, and nothing follows it.
   defp fractioned([{unit, whole, mark, _} | acc], rest) when is_integer(whole) do
@@ -449,11 +522,13 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp fractioned(acc, rest), do: finish_clock(acc, rest)
+  defp fractioned(acc, rest) do
+    finish_clock(acc, rest)
+  end
 
-  defp lifted(:second, whole, fraction, mark, acc, rest),
-    do:
-      finish_clock([{:microsecond, fraction, nil, nil}, {:second, whole, mark, nil} | acc], rest)
+  defp lifted(:second, whole, fraction, mark, acc, rest) do
+    finish_clock([{:microsecond, fraction, nil, nil}, {:second, whole, mark, nil} | acc], rest)
+  end
 
   defp lifted(:minute, whole, {microseconds, _}, mark, acc, rest) do
     finish_clock(
@@ -464,7 +539,13 @@ defmodule Tempo.Reader.Implied do
 
   defp lifted(:hour, whole, {microseconds, _}, mark, acc, rest) do
     total = div(microseconds * 3600, 1_000_000)
-    seconds = if rem(total, 60) == 0, do: [], else: [{:second, rem(total, 60), nil, nil}]
+
+    seconds =
+      if rem(total, 60) == 0 do
+        []
+      else
+        [{:second, rem(total, 60), nil, nil}]
+      end
 
     finish_clock(
       seconds ++ [{:minute, div(total, 60), nil, nil}, {:hour, whole, mark, nil} | acc],
@@ -481,7 +562,9 @@ defmodule Tempo.Reader.Implied do
 
   # ── The shift ─────────────────────────────────────────────────────────
 
-  defp shift(<<"Z", rest::binary>>), do: {:ok, [hour: 0], rest}
+  defp shift(<<"Z", rest::binary>>) do
+    {:ok, [hour: 0], rest}
+  end
 
   defp shift(<<sign, rest::binary>>) when sign in [?+, ?-] do
     behind? = sign == ?-
@@ -503,7 +586,9 @@ defmodule Tempo.Reader.Implied do
     end
   end
 
-  defp shift(rest), do: {:ok, nil, rest}
+  defp shift(rest) do
+    {:ok, nil, rest}
+  end
 
   # ── Helpers ───────────────────────────────────────────────────────────
 
@@ -515,16 +600,27 @@ defmodule Tempo.Reader.Implied do
     components
     |> Enum.with_index()
     |> Enum.flat_map(fn {{unit, _, individual, _}, index} ->
-      case individual || groups |> Enum.drop(index) |> Enum.find(&(not is_nil(&1))) do
+      case individual ||
+             groups
+             |> Enum.drop(index)
+             |> Enum.find(&(not is_nil(&1))) do
         nil -> []
         mark -> [{unit, mark}]
       end
     end)
     |> Map.new()
-    |> then(fn map -> if map == %{}, do: nil, else: map end)
+    |> then(fn map ->
+      if map == %{} do
+        nil
+      else
+        map
+      end
+    end)
   end
 
-  defp masked_run(text), do: Number.split_while(text, fn char -> char in ?0..?9 or char == ?X end)
+  defp masked_run(text) do
+    Number.split_while(text, fn char -> char in ?0..?9 or char == ?X end)
+  end
 
   defp mask_or_integer(run) do
     if String.contains?(run, "X") do

@@ -88,7 +88,9 @@ defmodule Tempo.Credo.CldrCalendarType do
     state.ctx.issues
   end
 
-  defp issues({:error, _reason}, ctx), do: ctx.issues
+  defp issues({:error, _reason}, ctx) do
+    ctx.issues
+  end
 
   # ── Aliases, so a call is known by its module's full name ─────────────
 
@@ -123,7 +125,9 @@ defmodule Tempo.Credo.CldrCalendarType do
     {ast, Map.put(acc, List.last(parts), parts)}
   end
 
-  defp collect_alias(ast, acc), do: {ast, acc}
+  defp collect_alias(ast, acc) do
+    {ast, acc}
+  end
 
   defp unwrapped(options) when is_list(options) do
     Enum.map(options, fn
@@ -132,8 +136,13 @@ defmodule Tempo.Credo.CldrCalendarType do
     end)
   end
 
-  defp unwrapped({:__block__, _, [options]}) when is_list(options), do: unwrapped(options)
-  defp unwrapped(_other), do: []
+  defp unwrapped({:__block__, _, [options]}) when is_list(options) do
+    unwrapped(options)
+  end
+
+  defp unwrapped(_other) do
+    []
+  end
 
   defp module_name({:__aliases__, _, [first | rest]}, aliases) do
     aliases
@@ -142,7 +151,9 @@ defmodule Tempo.Credo.CldrCalendarType do
     |> Enum.map_join(".", &Atom.to_string/1)
   end
 
-  defp module_name(_other, _aliases), do: nil
+  defp module_name(_other, _aliases) do
+    nil
+  end
 
   # ── The walk ──────────────────────────────────────────────────────────
 
@@ -177,16 +188,20 @@ defmodule Tempo.Credo.CldrCalendarType do
          state
        )
        when function in [:get, :put, :put_new] do
-    if literal(key) == {:ok, :calendar},
-      do: {ast, report_literal(state, value, "the :calendar option")},
-      else: {ast, state}
+    if literal(key) == {:ok, :calendar} do
+      {ast, report_literal(state, value, "the :calendar option")}
+    else
+      {ast, state}
+    end
   end
 
   # `options[:calendar] || literal`.
   defp walk({:||, _, [{{:., _, [Access, :get]}, _, [_options, key]}, value]} = ast, state) do
-    if literal(key) == {:ok, :calendar},
-      do: {ast, report_literal(state, value, "the default of the :calendar option")},
-      else: {ast, state}
+    if literal(key) == {:ok, :calendar} do
+      {ast, report_literal(state, value, "the default of the :calendar option")}
+    else
+      {ast, state}
+    end
   end
 
   # A call, written or piped into.
@@ -200,7 +215,9 @@ defmodule Tempo.Credo.CldrCalendarType do
     {ast, called(state, module, function, arguments)}
   end
 
-  defp walk(ast, state), do: {ast, state}
+  defp walk(ast, state) do
+    {ast, state}
+  end
 
   defp resolver_or_head(ast, head, meta, function, state) do
     if {state.module, function} in Params.get(state.ctx.params, :resolvers, __MODULE__) do
@@ -239,13 +256,23 @@ defmodule Tempo.Credo.CldrCalendarType do
     end
   end
 
-  defp names?({module, :all}, name, _function), do: module == name
-  defp names?({module, functions}, name, function), do: module == name and function in functions
+  defp names?({module, :all}, name, _function) do
+    module == name
+  end
+
+  defp names?({module, functions}, name, function) do
+    module == name and function in functions
+  end
 
   # ── Literals ──────────────────────────────────────────────────────────
 
-  defp literal({:__block__, _, [value]}) when is_atom(value) or is_binary(value), do: {:ok, value}
-  defp literal(_other), do: :error
+  defp literal({:__block__, _, [value]}) when is_atom(value) or is_binary(value) do
+    {:ok, value}
+  end
+
+  defp literal(_other) do
+    :error
+  end
 
   # Any atom (but nil and the booleans) or string where a calendar goes:
   # a calendar is a module, written as an alias.
@@ -260,16 +287,20 @@ defmodule Tempo.Credo.CldrCalendarType do
   defp report_cldr_type(state, argument, where) do
     case literal(argument) do
       {:ok, value} when is_atom(value) or is_binary(value) ->
-        if to_string(value) in @cldr_names,
-          do: add_issue(state, value, "an argument of #{where}", meta(argument)),
-          else: state
+        if to_string(value) in @cldr_names do
+          add_issue(state, value, "an argument of #{where}", meta(argument))
+        else
+          state
+        end
 
       :error ->
         state
     end
   end
 
-  defp meta({_, meta, _}), do: meta
+  defp meta({_, meta, _}) do
+    meta
+  end
 
   defp add_issue(state, value, where, meta) do
     issue =

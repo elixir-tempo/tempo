@@ -114,8 +114,9 @@ defmodule Tempo.IntervalSet do
     end
   end
 
-  def new(other, _options),
-    do: {:error, ArgumentError.exception("a set has a list of members, not #{inspect(other)}")}
+  def new(other, _options) do
+    {:error, ArgumentError.exception("a set has a list of members, not #{inspect(other)}")}
+  end
 
   # Each member as an expression: a value that implements
   # `Tempo.Intervallic` as the one it stands for (decision 102).
@@ -142,17 +143,17 @@ defmodule Tempo.IntervalSet do
   end
 
   defp excluded(excluded) when is_list(excluded) do
-    if Enum.all?(excluded, &is_struct(&1, Tempo)),
-      do: {:ok, excluded},
-      else:
-        {:error,
-         ArgumentError.exception(":except is a list of Tempo values, not #{inspect(excluded)}")}
+    if Enum.all?(excluded, &is_struct(&1, Tempo)) do
+      {:ok, excluded}
+    else
+      {:error,
+       ArgumentError.exception(":except is a list of Tempo values, not #{inspect(excluded)}")}
+    end
   end
 
-  defp excluded(other),
-    do:
-      {:error,
-       ArgumentError.exception(":except is a list of Tempo values, not #{inspect(other)}")}
+  defp excluded(other) do
+    {:error, ArgumentError.exception(":except is a list of Tempo values, not #{inspect(other)}")}
+  end
 
   @doc """
   Builds a set as `new/2` does, returning it or raising.
@@ -234,11 +235,13 @@ defmodule Tempo.IntervalSet do
           {:ok, Tempo.t()} | {:error, Exception.t()}
   def slots(expression, duration, options \\ [])
 
-  def slots(expression, _duration, _options) when not is_struct(expression, Tempo),
-    do: {:error, ConversionError.exception(value: expression, reason: :not_an_expression)}
+  def slots(expression, _duration, _options) when not is_struct(expression, Tempo) do
+    {:error, ConversionError.exception(value: expression, reason: :not_an_expression)}
+  end
 
-  def slots(_expression, duration, _options) when not is_struct(duration, Duration),
-    do: {:error, ConversionError.exception(value: duration, reason: :not_a_duration)}
+  def slots(_expression, duration, _options) when not is_struct(duration, Duration) do
+    {:error, ConversionError.exception(value: duration, reason: :not_a_duration)}
+  end
 
   def slots(%Tempo{} = expression, %Duration{} = duration, options) do
     with :ok <- Options.check(options, [:every], "Tempo.IntervalSet.slots/3"),
@@ -273,7 +276,9 @@ defmodule Tempo.IntervalSet do
 
   ### Examples
 
-      iex> ~o"2026-06-15T09:00/2026-06-15T12:00" |> Tempo.IntervalSet.slots!(~o"PT1H") |> Tempo.IntervalSet.count()
+      iex> ~o"2026-06-15T09:00/2026-06-15T12:00"
+      ...> |> Tempo.IntervalSet.slots!(~o"PT1H")
+      ...> |> Tempo.IntervalSet.count()
       3
 
   """
@@ -287,17 +292,21 @@ defmodule Tempo.IntervalSet do
 
   # Every slot of what has no end cannot be listed.
   defp ended(expression) do
-    if Tempo.bounded?(expression),
-      do: :ok,
-      else: {:error, ConversionError.exception(value: expression, reason: :unbounded)}
+    if Tempo.bounded?(expression) do
+      :ok
+    else
+      {:error, ConversionError.exception(value: expression, reason: :unbounded)}
+    end
   end
 
-  defp positive(step, _duration) when step > 0, do: :ok
+  defp positive(step, _duration) when step > 0 do
+    :ok
+  end
 
-  defp positive(_step, duration),
-    do:
-      {:error,
-       ArgumentError.exception("the spacing of slots must be positive, not #{inspect(duration)}")}
+  defp positive(_step, duration) do
+    {:error,
+     ArgumentError.exception("the spacing of slots must be positive, not #{inspect(duration)}")}
+  end
 
   defp cut(%Tempo{form: {:span, from, _to}} = span, length, step, duration) do
     case Spans.extent(span) do
@@ -365,11 +374,13 @@ defmodule Tempo.IntervalSet do
   @spec coalesce(Tempo.t(), keyword()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
   def coalesce(set, options \\ [])
 
-  def coalesce(set, options) when is_list(options),
-    do: covered(set, Keyword.put_new(options, :at_least, 1))
+  def coalesce(set, options) when is_list(options) do
+    covered(set, Keyword.put_new(options, :at_least, 1))
+  end
 
-  def coalesce(_set, options),
-    do: {:error, ArgumentError.exception("options are a keyword list, not #{inspect(options)}")}
+  def coalesce(_set, options) do
+    {:error, ArgumentError.exception("options are a keyword list, not #{inspect(options)}")}
+  end
 
   @doc """
   `coalesce/2`, returning its answer or raising the error.
@@ -389,7 +400,8 @@ defmodule Tempo.IntervalSet do
 
   ### Examples
 
-      iex> Tempo.union!(~o"2026-01", ~o"2026-02") |> Tempo.IntervalSet.coalesce!()
+      iex> Tempo.union!(~o"2026-01", ~o"2026-02")
+      ...> |> Tempo.IntervalSet.coalesce!()
       ~o"{2026-01/2026-02}"
 
   """
@@ -504,7 +516,9 @@ defmodule Tempo.IntervalSet do
 
   """
   @spec covered?(Tempo.t(), Tempo.t()) :: boolean()
-  def covered?(set, value), do: Tempo.within?(value, set)
+  def covered?(set, value) do
+    Tempo.within?(value, set)
+  end
 
   @doc """
   Allen's relation of every member of one set to every member of another.
@@ -561,19 +575,25 @@ defmodule Tempo.IntervalSet do
       ~o"{2026-01}"
 
       iex> {:ok, fifteenths} = Tempo.select(~o"2026-06-01/..", ~o"15D")
-      iex> fifteenths |> Tempo.IntervalSet.filter(&(Tempo.month(&1) == 12)) |> Enum.take(2)
+      iex> fifteenths
+      ...> |> Tempo.IntervalSet.filter(&(Tempo.month(&1) == 12))
+      ...> |> Enum.take(2)
       [~o"2026-12-15", ~o"2027-12-15"]
 
   """
   @spec filter(Tempo.t(), (Tempo.t() -> as_boolean(term()))) :: Tempo.t()
   def filter(%Tempo{form: {:all, members}} = set, fun)
-      when is_function(fun, 1) and not is_list(members),
-      do: %{set | form: {:all, Stream.filter(members, fun)}}
+      when is_function(fun, 1) and not is_list(members) do
+    %{set | form: {:all, Stream.filter(members, fun)}}
+  end
 
-  def filter(%Tempo{} = set, fun) when is_function(fun, 1),
-    do: %{set | form: {:all, Enum.filter(members(set), fun)}}
+  def filter(%Tempo{} = set, fun) when is_function(fun, 1) do
+    %{set | form: {:all, Enum.filter(members(set), fun)}}
+  end
 
-  def filter(set, fun), do: refused!(set, fun)
+  def filter(set, fun) do
+    refused!(set, fun)
+  end
 
   @doc """
   A function applied to each member, giving its answers.
@@ -598,27 +618,39 @@ defmodule Tempo.IntervalSet do
       ["2026Y1M", "2026Y3M"]
 
       iex> {:ok, fifteenths} = Tempo.select(~o"2026-06-01/..", ~o"15D")
-      iex> fifteenths |> Tempo.IntervalSet.map(&Tempo.month/1) |> Enum.take(3)
+      iex> fifteenths
+      ...> |> Tempo.IntervalSet.map(&Tempo.month/1)
+      ...> |> Enum.take(3)
       [6, 7, 8]
 
   """
   @spec map(Tempo.t(), (Tempo.t() -> term())) :: [term()] | Enumerable.t()
-  def map(%Tempo{form: {:all, members}}, fun) when is_function(fun, 1) and not is_list(members),
-    do: Stream.map(members, fun)
+  def map(%Tempo{form: {:all, members}}, fun) when is_function(fun, 1) and not is_list(members) do
+    Stream.map(members, fun)
+  end
 
-  def map(%Tempo{} = set, fun) when is_function(fun, 1), do: Enum.map(members(set), fun)
-  def map(set, fun), do: refused!(set, fun)
+  def map(%Tempo{} = set, fun) when is_function(fun, 1) do
+    Enum.map(members(set), fun)
+  end
+
+  def map(set, fun) do
+    refused!(set, fun)
+  end
 
   # A function that answers a bare value raises what it is given wrongly.
   @spec refused!(term(), term()) :: no_return()
-  defp refused!(%Tempo{}, fun),
-    do: raise(ArgumentError, "a function of one member is given, not #{inspect(fun)}")
+  defp refused!(%Tempo{}, fun) do
+    raise(ArgumentError, "a function of one member is given, not #{inspect(fun)}")
+  end
 
-  defp refused!(other, _fun), do: not_an_expression!(other)
+  defp refused!(other, _fun) do
+    not_an_expression!(other)
+  end
 
   @spec not_an_expression!(term()) :: no_return()
-  defp not_an_expression!(other),
-    do: raise(ConversionError.exception(value: other, reason: :not_an_expression))
+  defp not_an_expression!(other) do
+    raise(ConversionError.exception(value: other, reason: :not_an_expression))
+  end
 
   @doc """
   The spans of a set's members, lazily and in order: what the set covers,
@@ -636,7 +668,9 @@ defmodule Tempo.IntervalSet do
   ### Examples
 
       iex> {:ok, set} = Tempo.IntervalSet.new([~o"2026-01", ~o"2026-03"])
-      iex> set |> Tempo.IntervalSet.walk() |> Enum.map(&Tempo.to_iso8601!/1)
+      iex> set
+      ...> |> Tempo.IntervalSet.walk()
+      ...> |> Enum.map(&Tempo.to_iso8601!/1)
       ["2026Y1M/2026Y1M", "2026Y3M/2026Y3M"]
 
   """
@@ -648,7 +682,9 @@ defmodule Tempo.IntervalSet do
     end
   end
 
-  def walk(other), do: not_an_expression!(other)
+  def walk(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   A set whose members are read from an enumerable as they are asked for, so
@@ -734,10 +770,16 @@ defmodule Tempo.IntervalSet do
   end
 
   def members(%Tempo{} = expression) do
-    if Spans.singular?(expression), do: [expression], else: plural_members(expression)
+    if Spans.singular?(expression) do
+      [expression]
+    else
+      plural_members(expression)
+    end
   end
 
-  def members(other), do: not_an_expression!(other)
+  def members(other) do
+    not_an_expression!(other)
+  end
 
   defp plural_members(expression) do
     case taken_members(expression) do
@@ -770,7 +812,11 @@ defmodule Tempo.IntervalSet do
 
   """
   @spec count(Tempo.t()) :: non_neg_integer()
-  def count(expression), do: expression |> members() |> length()
+  def count(expression) do
+    expression
+    |> members()
+    |> length()
+  end
 
   @doc """
   The first member of a set. A recurrence with no end has a first
@@ -802,18 +848,33 @@ defmodule Tempo.IntervalSet do
     |> List.first()
   end
 
-  def first(%Tempo{form: {:all, members}}), do: members |> Enum.take(1) |> List.first()
-
-  def first(%Tempo{} = expression) do
-    if Spans.singular?(expression), do: expression, else: first_member(expression)
+  def first(%Tempo{form: {:all, members}}) do
+    members
+    |> Enum.take(1)
+    |> List.first()
   end
 
-  def first(other), do: not_an_expression!(other)
+  def first(%Tempo{} = expression) do
+    if Spans.singular?(expression) do
+      expression
+    else
+      first_member(expression)
+    end
+  end
+
+  def first(other) do
+    not_an_expression!(other)
+  end
 
   defp first_member(expression) do
     case Spans.members(expression, []) do
-      {:ok, members} -> members |> Enum.take(1) |> List.first()
-      {:error, exception} -> raise exception
+      {:ok, members} ->
+        members
+        |> Enum.take(1)
+        |> List.first()
+
+      {:error, exception} ->
+        raise exception
     end
   end
 
@@ -836,5 +897,9 @@ defmodule Tempo.IntervalSet do
 
   """
   @spec last(Tempo.t()) :: Tempo.t() | nil
-  def last(expression), do: expression |> members() |> List.last()
+  def last(expression) do
+    expression
+    |> members()
+    |> List.last()
+  end
 end

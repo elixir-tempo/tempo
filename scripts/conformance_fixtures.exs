@@ -14,6 +14,140 @@ defmodule Tempo.ConformanceFixtures do
 
   @dir Path.expand("../test/fixtures/conformance", __DIR__)
 
+  # The relation of two half-open spans from four comparisons of their ends,
+  # written here apart from the library.
+  @relations ~w(precedes meets overlaps finished_by contains starts equals started_by during finishes overlapped_by met_by preceded_by)
+
+  @examples [
+    {"precedes", {1, 2}, {3, 4}},
+    {"meets", {1, 3}, {3, 5}},
+    {"overlaps", {1, 4}, {3, 6}},
+    {"finished_by", {1, 5}, {3, 5}},
+    {"contains", {1, 5}, {2, 3}},
+    {"starts", {1, 3}, {1, 5}},
+    {"equals", {1, 3}, {1, 3}},
+    {"started_by", {1, 5}, {1, 3}},
+    {"during", {2, 3}, {1, 5}},
+    {"finishes", {3, 5}, {1, 5}},
+    {"overlapped_by", {3, 6}, {1, 4}},
+    {"met_by", {3, 5}, {1, 3}},
+    {"preceded_by", {3, 4}, {1, 2}}
+  ]
+
+  @points 0..4
+
+  @spans for from <- @points, to <- @points, from < to, do: {from, to}
+
+  @sets [[]] ++
+          for(span <- @spans, do: [span]) ++
+          for(first <- @spans, second <- @spans, first <= second, do: [first, second])
+
+  @first_day ~D[2026-06-01]
+
+  @first_hour ~N[2026-06-01 09:00:00]
+
+  @cycle_points [0, 6, 12, 18]
+
+  @cycle_spans for from <- @cycle_points, to <- @cycle_points, from != to, do: {from, to}
+
+  @cycle_sets for(span <- @cycle_spans, do: [span]) ++
+                for(
+                  first <- @cycle_spans,
+                  second <- @cycle_spans,
+                  first < second,
+                  do: [first, second]
+                )
+
+  @starts [~N[2025-01-31 09:00:00], ~N[2024-02-29 09:00:00], ~N[2026-06-15 10:30:00]]
+
+  @count 12
+
+  @days_tried 366 * 200
+
+  @any [
+    [],
+    [bymonth: [1, 6]],
+    [byday: [{nil, 1}, {nil, 3}, {nil, 5}]],
+    [bymonthday: [1, 15, -1]],
+    [bymonth: [2], bymonthday: [29]],
+    [byhour: [9, 17]],
+    [byhour: [9], byminute: [0, 30]],
+    [byday: [{nil, 2}], byhour: [8, 12]],
+    [bymonth: [3, 9], byday: [{nil, 6}, {nil, 7}]]
+  ]
+
+  @parts [
+    day: @any,
+    week: [
+      [],
+      [byday: [{nil, 2}, {nil, 4}]],
+      [byday: [{nil, 7}, {nil, 1}]],
+      [bymonth: [1, 6]],
+      [byday: [{nil, 1}, {nil, 3}, {nil, 5}], byhour: [9, 17]],
+      [bymonth: [6], byday: [{nil, 5}]]
+    ],
+    month:
+      @any ++
+        [
+          [byday: [{1, 1}]],
+          [byday: [{-1, 5}]],
+          [byday: [{2, 2}, {4, 2}]],
+          [byday: [{nil, 1}, {nil, 2}, {nil, 3}, {nil, 4}, {nil, 5}], bysetpos: [1]],
+          [byday: [{nil, 1}, {nil, 2}, {nil, 3}, {nil, 4}, {nil, 5}], bysetpos: [-1]],
+          [bymonthday: [13], byday: [{nil, 5}]],
+          [bymonthday: [-1]],
+          [bymonthday: [31]],
+          [byday: [{nil, 6}], bymonthday: [7, 8, 9, 10, 11, 12, 13]],
+          [byday: [{nil, 2}, {nil, 3}, {nil, 4}], bysetpos: [3]],
+          [byday: [{2, 1}, {2, 3}]],
+          [byday: [{1, 1}, {-1, 5}]],
+          [byday: [{nil, 1}, {1, 2}]],
+          [byday: [{1, 1}, {3, 1}], bysetpos: [-1]],
+          [byday: [{2, 1}, {2, 3}], byhour: [9, 17], bysetpos: [1, -1]],
+          [byday: [{1, 2}, {-1, 4}], bymonth: [2, 8]]
+        ],
+    year:
+      @any ++
+        [
+          [byyearday: [1, 100, -1]],
+          [byweekno: [20], byday: [{nil, 1}]],
+          [byweekno: [20]],
+          [byday: [{20, 1}]],
+          [byday: [{-1, 7}], bymonth: [10]],
+          [bymonth: [3], byday: [{nil, 4}]],
+          [bymonth: [11], byday: [{nil, 2}], bymonthday: [2, 3, 4, 5, 6, 7, 8]],
+          [byday: [{nil, 1}]],
+          [bymonth: [1, 7], byday: [{1, 1}]],
+          [byday: [{1, 7}, {-1, 7}], bymonth: [4, 10]],
+          [bymonth: [6, 7], bymonthday: [1, -1], byhour: [8, 20]],
+          [byday: [{1, 7}, {-1, 1}]],
+          [byday: [{1, 1}, {1, 2}], bymonth: [6, 7]],
+          [byday: [{10, 1}, {-10, 5}]],
+          [byday: [{2, 1}, {-1, 6}], bymonth: [3], byhour: [9, 17]]
+        ]
+  ]
+
+  @frequencies %{day: "DAILY", week: "WEEKLY", month: "MONTHLY", year: "YEARLY"}
+
+  @weekdays %{1 => "MO", 2 => "TU", 3 => "WE", 4 => "TH", 5 => "FR", 6 => "SA", 7 => "SU"}
+
+  @part_keys [
+    bymonth: "BYMONTH",
+    byweekno: "BYWEEKNO",
+    byyearday: "BYYEARDAY",
+    bymonthday: "BYMONTHDAY",
+    byday: "BYDAY",
+    byhour: "BYHOUR",
+    byminute: "BYMINUTE",
+    bysetpos: "BYSETPOS"
+  ]
+
+  # The cells of the expressions written by hand (the levels core, extended
+  # and open); the generated expressions are Tempo's own. Most cells answer
+  # with a value, so the file lists the operations, the partners and the
+  # refusals, and the rule that every other cell answers.
+  @written_levels [:core, :extended, :open]
+
   def run do
     File.mkdir_p!(@dir)
     write("allen.json", allen())
@@ -32,10 +166,19 @@ defmodule Tempo.ConformanceFixtures do
   end
 
   # Elixir's nil is JSON's null; Erlang's encoder would write it as "nil".
-  defp json(term), do: term |> :json.encode(&encode/2) |> IO.iodata_to_binary()
+  defp json(term) do
+    term
+    |> :json.encode(&encode/2)
+    |> IO.iodata_to_binary()
+  end
 
-  defp encode(nil, _encoder), do: "null"
-  defp encode(term, encoder), do: :json.encode_value(term, encoder)
+  defp encode(nil, _encoder) do
+    "null"
+  end
+
+  defp encode(term, encoder) do
+    :json.encode_value(term, encoder)
+  end
 
   # A JSON object written one member per line, a member that is a list of
   # cases written one case per line.
@@ -54,10 +197,6 @@ defmodule Tempo.ConformanceFixtures do
 
   # ── Allen's relations ─────────────────────────────────────────────────
 
-  # The relation of two half-open spans from four comparisons of their ends,
-  # written here apart from the library.
-  @relations ~w(precedes meets overlaps finished_by contains starts equals started_by during finishes overlapped_by met_by preceded_by)
-
   defp relation({a_from, a_to}, {b_from, b_to}) do
     cond do
       a_to < b_from -> "precedes"
@@ -68,35 +207,53 @@ defmodule Tempo.ConformanceFixtures do
     end
   end
 
-  defp compare(a, b) when a < b, do: :lt
-  defp compare(a, b) when a > b, do: :gt
-  defp compare(_, _), do: :eq
+  defp compare(a, b) when a < b do
+    :lt
+  end
 
-  defp inner(:lt, :lt), do: "overlaps"
-  defp inner(:lt, :eq), do: "finished_by"
-  defp inner(:lt, :gt), do: "contains"
-  defp inner(:eq, :lt), do: "starts"
-  defp inner(:eq, :eq), do: "equals"
-  defp inner(:eq, :gt), do: "started_by"
-  defp inner(:gt, :lt), do: "during"
-  defp inner(:gt, :eq), do: "finishes"
-  defp inner(:gt, :gt), do: "overlapped_by"
+  defp compare(a, b) when a > b do
+    :gt
+  end
 
-  @examples [
-    {"precedes", {1, 2}, {3, 4}},
-    {"meets", {1, 3}, {3, 5}},
-    {"overlaps", {1, 4}, {3, 6}},
-    {"finished_by", {1, 5}, {3, 5}},
-    {"contains", {1, 5}, {2, 3}},
-    {"starts", {1, 3}, {1, 5}},
-    {"equals", {1, 3}, {1, 3}},
-    {"started_by", {1, 5}, {1, 3}},
-    {"during", {2, 3}, {1, 5}},
-    {"finishes", {3, 5}, {1, 5}},
-    {"overlapped_by", {3, 6}, {1, 4}},
-    {"met_by", {3, 5}, {1, 3}},
-    {"preceded_by", {3, 4}, {1, 2}}
-  ]
+  defp compare(_, _) do
+    :eq
+  end
+
+  defp inner(:lt, :lt) do
+    "overlaps"
+  end
+
+  defp inner(:lt, :eq) do
+    "finished_by"
+  end
+
+  defp inner(:lt, :gt) do
+    "contains"
+  end
+
+  defp inner(:eq, :lt) do
+    "starts"
+  end
+
+  defp inner(:eq, :eq) do
+    "equals"
+  end
+
+  defp inner(:eq, :gt) do
+    "started_by"
+  end
+
+  defp inner(:gt, :lt) do
+    "during"
+  end
+
+  defp inner(:gt, :eq) do
+    "finishes"
+  end
+
+  defp inner(:gt, :gt) do
+    "overlapped_by"
+  end
 
   defp allen do
     spans = for from <- 0..6, to <- (from + 1)..7, do: {from, to}
@@ -125,7 +282,10 @@ defmodule Tempo.ConformanceFixtures do
         %{
           "first" => first,
           "second" => second,
-          "composed" => composed |> Map.fetch!({first, second}) |> Enum.sort_by(&index/1)
+          "composed" =>
+            composed
+            |> Map.fetch!({first, second})
+            |> Enum.sort_by(&index/1)
         }
       end
 
@@ -136,21 +296,15 @@ defmodule Tempo.ConformanceFixtures do
     )
   end
 
-  defp index(relation), do: Enum.find_index(@relations, &(&1 == relation))
+  defp index(relation) do
+    Enum.find_index(@relations, &(&1 == relation))
+  end
 
   # ── Set operations ────────────────────────────────────────────────────
 
-  @points 0..4
-  @spans for from <- @points, to <- @points, from < to, do: {from, to}
-  @sets [[]] ++
-          for(span <- @spans, do: [span]) ++
-          for(first <- @spans, second <- @spans, first <= second, do: [first, second])
-
-  @first_day ~D[2026-06-01]
-  @first_hour ~N[2026-06-01 09:00:00]
-
-  defp cells(spans),
-    do: for({from, to} <- spans, cell <- from..(to - 1), into: MapSet.new(), do: cell)
+  defp cells(spans) do
+    for({from, to} <- spans, cell <- from..(to - 1), into: MapSet.new(), do: cell)
+  end
 
   # Cells as the coalesced spans that cover them.
   defp spans_of(cells) do
@@ -161,16 +315,33 @@ defmodule Tempo.ConformanceFixtures do
     |> Enum.map(fn run -> [List.first(run), List.last(run) + 1] end)
   end
 
-  defp chunk_run(cell, []), do: {:cont, [cell]}
-  defp chunk_run(cell, [last | _] = run) when cell == last + 1, do: {:cont, run ++ [cell]}
-  defp chunk_run(cell, run), do: {:cont, run, [cell]}
+  defp chunk_run(cell, []) do
+    {:cont, [cell]}
+  end
 
-  defp expected(:union, a, b), do: MapSet.union(cells(a), cells(b))
-  defp expected(:intersection, a, b), do: MapSet.intersection(cells(a), cells(b))
-  defp expected(:difference, a, b), do: MapSet.difference(cells(a), cells(b))
+  defp chunk_run(cell, [last | _] = run) when cell == last + 1 do
+    {:cont, run ++ [cell]}
+  end
 
-  defp expected(:symmetric_difference, a, b),
-    do: MapSet.union(MapSet.difference(cells(a), cells(b)), MapSet.difference(cells(b), cells(a)))
+  defp chunk_run(cell, run) do
+    {:cont, run, [cell]}
+  end
+
+  defp expected(:union, a, b) do
+    MapSet.union(cells(a), cells(b))
+  end
+
+  defp expected(:intersection, a, b) do
+    MapSet.intersection(cells(a), cells(b))
+  end
+
+  defp expected(:difference, a, b) do
+    MapSet.difference(cells(a), cells(b))
+  end
+
+  defp expected(:symmetric_difference, a, b) do
+    MapSet.union(MapSet.difference(cells(a), cells(b)), MapSet.difference(cells(b), cells(a)))
+  end
 
   defp day(slot, calendar \\ Calendar.ISO) do
     %Date{year: year, month: month, day: day} =
@@ -195,18 +366,25 @@ defmodule Tempo.ConformanceFixtures do
   end
 
   # A span of days is written through its last day; a span of hours ends as its last hour begins.
-  defp span(:days, {from, to}), do: Interval.new!(from: day(from), to: day(to - 1))
+  defp span(:days, {from, to}) do
+    Interval.new!(from: day(from), to: day(to - 1))
+  end
 
-  defp span(:hebrew_days, {from, to}),
-    do: Interval.new!(from: day(from, Calendrical.Hebrew), to: day(to - 1, Calendrical.Hebrew))
+  defp span(:hebrew_days, {from, to}) do
+    Interval.new!(from: day(from, Calendrical.Hebrew), to: day(to - 1, Calendrical.Hebrew))
+  end
 
-  defp span(:hours, {from, to}), do: Interval.new!(from: hour(from), to: hour(to))
+  defp span(:hours, {from, to}) do
+    Interval.new!(from: hour(from), to: hour(to))
+  end
 
-  defp span(:utc_hours, {from, to}),
-    do: Interval.new!(from: hour(from, shift: [hour: 0]), to: hour(to, shift: [hour: 0]))
+  defp span(:utc_hours, {from, to}) do
+    Interval.new!(from: hour(from, shift: [hour: 0]), to: hour(to, shift: [hour: 0]))
+  end
 
-  defp span(:paris_hours, {from, to}),
-    do: Interval.new!(from: paris_hour(from), to: paris_hour(to))
+  defp span(:paris_hours, {from, to}) do
+    Interval.new!(from: paris_hour(from), to: paris_hour(to))
+  end
 
   defp line(name, cell) do
     %{
@@ -218,21 +396,17 @@ defmodule Tempo.ConformanceFixtures do
     }
   end
 
-  @cycle_points [0, 6, 12, 18]
-  @cycle_spans for from <- @cycle_points, to <- @cycle_points, from != to, do: {from, to}
-  @cycle_sets for(span <- @cycle_spans, do: [span]) ++
-                for(
-                  first <- @cycle_spans,
-                  second <- @cycle_spans,
-                  first < second,
-                  do: [first, second]
-                )
+  defp hours_of(from, to) when from < to do
+    Enum.to_list(from..(to - 1))
+  end
 
-  defp hours_of(from, to) when from < to, do: Enum.to_list(from..(to - 1))
-  defp hours_of(from, to), do: Enum.to_list(from..23) ++ Enum.to_list(0..(to - 1)//1)
+  defp hours_of(from, to) do
+    Enum.to_list(from..23) ++ Enum.to_list(0..(to - 1)//1)
+  end
 
-  defp cycle_cells(spans),
-    do: for({from, to} <- spans, cell <- hours_of(from, to), into: MapSet.new(), do: cell)
+  defp cycle_cells(spans) do
+    for({from, to} <- spans, cell <- hours_of(from, to), into: MapSet.new(), do: cell)
+  end
 
   defp set_operations do
     cases =
@@ -327,90 +501,16 @@ defmodule Tempo.ConformanceFixtures do
 
   # ── Recurrence rules ──────────────────────────────────────────────────
 
-  @starts [~N[2025-01-31 09:00:00], ~N[2024-02-29 09:00:00], ~N[2026-06-15 10:30:00]]
-  @count 12
-  @days_tried 366 * 200
-
-  @any [
-    [],
-    [bymonth: [1, 6]],
-    [byday: [{nil, 1}, {nil, 3}, {nil, 5}]],
-    [bymonthday: [1, 15, -1]],
-    [bymonth: [2], bymonthday: [29]],
-    [byhour: [9, 17]],
-    [byhour: [9], byminute: [0, 30]],
-    [byday: [{nil, 2}], byhour: [8, 12]],
-    [bymonth: [3, 9], byday: [{nil, 6}, {nil, 7}]]
-  ]
-
-  @parts [
-    day: @any,
-    week: [
-      [],
-      [byday: [{nil, 2}, {nil, 4}]],
-      [byday: [{nil, 7}, {nil, 1}]],
-      [bymonth: [1, 6]],
-      [byday: [{nil, 1}, {nil, 3}, {nil, 5}], byhour: [9, 17]],
-      [bymonth: [6], byday: [{nil, 5}]]
-    ],
-    month:
-      @any ++
-        [
-          [byday: [{1, 1}]],
-          [byday: [{-1, 5}]],
-          [byday: [{2, 2}, {4, 2}]],
-          [byday: [{nil, 1}, {nil, 2}, {nil, 3}, {nil, 4}, {nil, 5}], bysetpos: [1]],
-          [byday: [{nil, 1}, {nil, 2}, {nil, 3}, {nil, 4}, {nil, 5}], bysetpos: [-1]],
-          [bymonthday: [13], byday: [{nil, 5}]],
-          [bymonthday: [-1]],
-          [bymonthday: [31]],
-          [byday: [{nil, 6}], bymonthday: [7, 8, 9, 10, 11, 12, 13]],
-          [byday: [{nil, 2}, {nil, 3}, {nil, 4}], bysetpos: [3]],
-          [byday: [{2, 1}, {2, 3}]],
-          [byday: [{1, 1}, {-1, 5}]],
-          [byday: [{nil, 1}, {1, 2}]],
-          [byday: [{1, 1}, {3, 1}], bysetpos: [-1]],
-          [byday: [{2, 1}, {2, 3}], byhour: [9, 17], bysetpos: [1, -1]],
-          [byday: [{1, 2}, {-1, 4}], bymonth: [2, 8]]
-        ],
-    year:
-      @any ++
-        [
-          [byyearday: [1, 100, -1]],
-          [byweekno: [20], byday: [{nil, 1}]],
-          [byweekno: [20]],
-          [byday: [{20, 1}]],
-          [byday: [{-1, 7}], bymonth: [10]],
-          [bymonth: [3], byday: [{nil, 4}]],
-          [bymonth: [11], byday: [{nil, 2}], bymonthday: [2, 3, 4, 5, 6, 7, 8]],
-          [byday: [{nil, 1}]],
-          [bymonth: [1, 7], byday: [{1, 1}]],
-          [byday: [{1, 7}, {-1, 7}], bymonth: [4, 10]],
-          [bymonth: [6, 7], bymonthday: [1, -1], byhour: [8, 20]],
-          [byday: [{1, 7}, {-1, 1}]],
-          [byday: [{1, 1}, {1, 2}], bymonth: [6, 7]],
-          [byday: [{10, 1}, {-10, 5}]],
-          [byday: [{2, 1}, {-1, 6}], bymonth: [3], byhour: [9, 17]]
-        ]
-  ]
-
-  @frequencies %{day: "DAILY", week: "WEEKLY", month: "MONTHLY", year: "YEARLY"}
-  @weekdays %{1 => "MO", 2 => "TU", 3 => "WE", 4 => "TH", 5 => "FR", 6 => "SA", 7 => "SU"}
-  @part_keys [
-    bymonth: "BYMONTH",
-    byweekno: "BYWEEKNO",
-    byyearday: "BYYEARDAY",
-    bymonthday: "BYMONTHDAY",
-    byday: "BYDAY",
-    byhour: "BYHOUR",
-    byminute: "BYMINUTE",
-    bysetpos: "BYSETPOS"
-  ]
-
   # A rule as RFC 5545 writes it, from the parts the test lists.
   defp rule_text(frequency, interval, parts) do
     head = ["FREQ=" <> Map.fetch!(@frequencies, frequency)]
-    interval = if interval > 1, do: ["INTERVAL=#{interval}"], else: []
+
+    interval =
+      if interval > 1 do
+        ["INTERVAL=#{interval}"]
+      else
+        []
+      end
 
     written =
       for {key, name} <- @part_keys, {^key, values} <- parts do
@@ -420,9 +520,17 @@ defmodule Tempo.ConformanceFixtures do
     Enum.join(head ++ interval ++ ["COUNT=#{@count}"] ++ written, ";")
   end
 
-  defp part_value({nil, weekday}), do: Map.fetch!(@weekdays, weekday)
-  defp part_value({nth, weekday}), do: "#{nth}#{Map.fetch!(@weekdays, weekday)}"
-  defp part_value(n), do: Integer.to_string(n)
+  defp part_value({nil, weekday}) do
+    Map.fetch!(@weekdays, weekday)
+  end
+
+  defp part_value({nth, weekday}) do
+    "#{nth}#{Map.fetch!(@weekdays, weekday)}"
+  end
+
+  defp part_value(n) do
+    Integer.to_string(n)
+  end
 
   defp rrule do
     rules =
@@ -482,12 +590,6 @@ defmodule Tempo.ConformanceFixtures do
 
   # ── Every expression against every operation ──────────────────────────
 
-  # The cells of the expressions written by hand (the levels core, extended
-  # and open); the generated expressions are Tempo's own. Most cells answer
-  # with a value, so the file lists the operations, the partners and the
-  # refusals, and the rule that every other cell answers.
-  @written_levels [:core, :extended, :open]
-
   defp expressions do
     levels =
       Map.new(Corpus.entries(), &{{&1.text, &1.calendar && inspect(&1.calendar)}, &1.level})
@@ -502,7 +604,10 @@ defmodule Tempo.ConformanceFixtures do
       |> Enum.reject(&(Tempo.Conformance.kind(&1.out) == "answer"))
       |> Enum.group_by(&{&1.input, &1.calendar}, &{Tempo.Conformance.kind(&1.out), key(&1)})
       |> Map.new(fn {expression, kinds} ->
-        {expression, kinds |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)) |> Map.new()}
+        {expression,
+         kinds
+         |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+         |> Map.new()}
       end)
 
     expressions =
@@ -524,7 +629,10 @@ defmodule Tempo.ConformanceFixtures do
         cells
         |> Enum.group_by(&Atom.to_string(&1.group), & &1.op)
         |> Map.new(fn {group, operations} ->
-          {group, operations |> Enum.uniq() |> Enum.sort()}
+          {group,
+           operations
+           |> Enum.uniq()
+           |> Enum.sort()}
         end),
       partners: Enum.map(Corpus.partners(), &elem(&1, 0)),
       expressions: {:lines, expressions}
@@ -564,8 +672,13 @@ defmodule Tempo.ConformanceFixtures do
     )
   end
 
-  defp key(%{op: op, arg: nil}), do: op
-  defp key(%{op: op, arg: arg}), do: op <> " @ " <> arg
+  defp key(%{op: op, arg: nil}) do
+    op
+  end
+
+  defp key(%{op: op, arg: arg}) do
+    op <> " @ " <> arg
+  end
 end
 
 Tempo.ConformanceFixtures.run()

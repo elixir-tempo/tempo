@@ -19,9 +19,13 @@ defmodule Tempo.Reader.Duration do
     end
   end
 
-  def read(<<"P", rest::binary>>), do: after_p(rest)
+  def read(<<"P", rest::binary>>) do
+    after_p(rest)
+  end
 
-  def read(_text), do: :error
+  def read(_text) do
+    :error
+  end
 
   defp after_p(rest) do
     case units(rest, :date) do
@@ -59,9 +63,13 @@ defmodule Tempo.Reader.Duration do
 
   @doc "Duration units, `T` before the clock's, as far as they run; a group's size reads them after `G`."
   @spec units(String.t(), :date | :clock) :: {:ok, Tempo.Duration.units(), String.t()}
-  def units(text, context), do: units(text, context, [])
+  def units(text, context) do
+    units(text, context, [])
+  end
 
-  defp units(<<"T", rest::binary>>, :date, acc), do: units(rest, :clock, acc)
+  defp units(<<"T", rest::binary>>, :date, acc) do
+    units(rest, :clock, acc)
+  end
 
   defp units(text, context, acc) do
     case component(text, context) do
@@ -75,8 +83,13 @@ defmodule Tempo.Reader.Duration do
 
   # An hour or a second after the date units turns to the clock without a T,
   # as a set of durations is written (ISO 8601-2 §6.4, `{P1M2S..P1M5S}`).
-  defp context_after(unit, _context) when unit in [:hour, :second], do: :clock
-  defp context_after(_unit, context), do: context
+  defp context_after(unit, _context) when unit in [:hour, :second] do
+    :clock
+  end
+
+  defp context_after(_unit, context) do
+    context
+  end
 
   # One component: a signed number, a fraction and a designator.
   defp component(text, context) do
@@ -103,31 +116,47 @@ defmodule Tempo.Reader.Duration do
   end
 
   defp designator(<<designator::binary-size(1), rest::binary>>, :date)
-       when is_map_key(@date_designators, designator),
-       do: {:ok, Map.fetch!(@date_designators, designator), rest}
+       when is_map_key(@date_designators, designator) do
+    {:ok, Map.fetch!(@date_designators, designator), rest}
+  end
 
-  defp designator(<<"H", rest::binary>>, :date), do: {:ok, :hour, rest}
-  defp designator(<<"S", rest::binary>>, :date), do: {:ok, :second, rest}
+  defp designator(<<"H", rest::binary>>, :date) do
+    {:ok, :hour, rest}
+  end
+
+  defp designator(<<"S", rest::binary>>, :date) do
+    {:ok, :second, rest}
+  end
 
   defp designator(<<designator::binary-size(1), rest::binary>>, :clock)
-       when is_map_key(@clock_designators, designator),
-       do: {:ok, Map.fetch!(@clock_designators, designator), rest}
+       when is_map_key(@clock_designators, designator) do
+    {:ok, Map.fetch!(@clock_designators, designator), rest}
+  end
 
-  defp designator(_rest, _context), do: :error
+  defp designator(_rest, _context) do
+    :error
+  end
 
   # A fraction of a second is the microsecond unit; of any other unit it is
   # kept as a fraction of that unit (ISO 8601-2 §11.4).
-  defp lifted(:second, {whole, fraction}), do: [{:microsecond, fraction}, {:second, whole}]
+  defp lifted(:second, {whole, fraction}) do
+    [{:microsecond, fraction}, {:second, whole}]
+  end
 
-  defp lifted(unit, {whole, {microseconds, precision}}),
-    do:
-      [{unit, whole + microseconds / Integer.pow(10, 6)}]
-      |> then(fn [{u, v}] -> [{u, Float.round(v, precision)}] end)
+  defp lifted(unit, {whole, {microseconds, precision}}) do
+    [{unit, whole + microseconds / Integer.pow(10, 6)}]
+    |> then(fn [{u, v}] -> [{u, Float.round(v, precision)}] end)
+  end
 
-  defp lifted(unit, value), do: [{unit, value}]
+  defp lifted(unit, value) do
+    [{unit, value}]
+  end
 
-  defp negated({:microsecond, {microseconds, precision}}),
-    do: {:microsecond, {-microseconds, precision}}
+  defp negated({:microsecond, {microseconds, precision}}) do
+    {:microsecond, {-microseconds, precision}}
+  end
 
-  defp negated({unit, value}), do: {unit, -value}
+  defp negated({unit, value}) do
+    {unit, -value}
+  end
 end

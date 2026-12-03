@@ -36,7 +36,9 @@ The rule is: **resolution follows the type's declared precision, not the magnitu
 iex> Tempo.from_elixir(~U[2022-07-04 14:30:00Z])
 {:ok, ~o"2022Y7M4DT14H30M0SZ"}
 
-iex> ~U[2022-07-04 14:30:00Z] |> Tempo.from_datetime() |> Tempo.resolution()
+iex> ~U[2022-07-04 14:30:00Z]
+...> |> Tempo.from_datetime()
+...> |> Tempo.resolution()
 :second
 ```
 
@@ -70,10 +72,14 @@ Every value is a half-open span `[from, to)` one unit of its resolution long —
 | `~U[…14:30:45Z]` (second) | `[…14:30:45, …14:30:46)` | 1 second |
 
 ```elixir
-iex> ~U[2022-07-04 14:30:45Z] |> Tempo.from_datetime() |> Tempo.duration()
+iex> ~U[2022-07-04 14:30:45Z]
+...> |> Tempo.from_datetime()
+...> |> Tempo.duration()
 ~o"PT1S"
 
-iex> ~D[2022-07-04] |> Tempo.from_date() |> Tempo.duration()
+iex> ~D[2022-07-04]
+...> |> Tempo.from_date()
+...> |> Tempo.duration()
 ~o"P1D"
 ```
 

@@ -60,7 +60,10 @@ defmodule Tempo.ZonesTest do
       december = ~o"2011-12[Pacific/Apia]"
 
       assert Enum.count(december) == 30
-      assert december |> Enum.map(&Tempo.day/1) |> Enum.take(-3) == [28, 29, 31]
+
+      assert december
+             |> Enum.map(&Tempo.day/1)
+             |> Enum.take(-3) == [28, 29, 31]
 
       {:ok, fridays} = Tempo.select(december, ~o"5K")
       assert IntervalSet.count(fridays) == 4

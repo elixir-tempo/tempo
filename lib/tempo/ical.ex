@@ -122,7 +122,9 @@ if Code.ensure_loaded?(ICal) do
       with {:ok, calendar} <- read(ics), do: from_ical(calendar, options)
     end
 
-    def parse(other, _options), do: {:error, not_text(other)}
+    def parse(other, _options) do
+      {:error, not_text(other)}
+    end
 
     @doc """
     `parse/2`, returning its answer or raising the error.
@@ -151,7 +153,9 @@ if Code.ensure_loaded?(ICal) do
         ...> END:VEVENT
         ...> END:VCALENDAR
         ...> \"\"\"
-        iex> ics |> Tempo.ICal.parse!() |> Tempo.IntervalSet.count()
+        iex> ics
+        ...> |> Tempo.ICal.parse!()
+        ...> |> Tempo.IntervalSet.count()
         1
 
     """
@@ -189,8 +193,9 @@ if Code.ensure_loaded?(ICal) do
     @spec parse_file(Path.t(), keyword()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
     def parse_file(path, options \\ [])
 
-    def parse_file(path, _options) when not is_binary(path),
-      do: {:error, ArgumentError.exception("a file's path is text, not #{inspect(path)}")}
+    def parse_file(path, _options) when not is_binary(path) do
+      {:error, ArgumentError.exception("a file's path is text, not #{inspect(path)}")}
+    end
 
     def parse_file(path, options) do
       case File.read(path) do
@@ -282,7 +287,9 @@ if Code.ensure_loaded?(ICal) do
       end
     end
 
-    def from_ical(other, _options), do: {:error, not_text(other)}
+    def from_ical(other, _options) do
+      {:error, not_text(other)}
+    end
 
     @doc """
     `from_ical/2`, returning its answer or raising the error.
@@ -311,7 +318,10 @@ if Code.ensure_loaded?(ICal) do
         ...> END:VEVENT
         ...> END:VCALENDAR
         ...> \"\"\"
-        iex> ics |> ICal.from_ics() |> Tempo.ICal.from_ical!() |> Tempo.IntervalSet.count()
+        iex> ics
+        ...> |> ICal.from_ics()
+        ...> |> Tempo.ICal.from_ical!()
+        ...> |> Tempo.IntervalSet.count()
         1
 
     """
@@ -385,7 +395,9 @@ if Code.ensure_loaded?(ICal) do
            do: available_in(availabilities, options[:within], options)
     end
 
-    def available(other, _options), do: {:error, not_text(other)}
+    def available(other, _options) do
+      {:error, not_text(other)}
+    end
 
     @doc """
     `available/2`, returning its answer or raising the error.
@@ -423,7 +435,9 @@ if Code.ensure_loaded?(ICal) do
         ...> END:VAVAILABILITY
         ...> END:VCALENDAR
         ...> \"\"\"
-        iex> ics |> Tempo.ICal.available!(within: ~o"2026-06-01T00Z/2026-06-08T00Z") |> Tempo.IntervalSet.count()
+        iex> ics
+        ...> |> Tempo.ICal.available!(within: ~o"2026-06-01T00Z/2026-06-08T00Z")
+        ...> |> Tempo.IntervalSet.count()
         5
 
     """
@@ -435,11 +449,9 @@ if Code.ensure_loaded?(ICal) do
       end
     end
 
-    defp not_text(other),
-      do:
-        ArgumentError.exception(
-          "a calendar is iCalendar text or an %ICal{}, not #{inspect(other)}"
-        )
+    defp not_text(other) do
+      ArgumentError.exception("a calendar is iCalendar text or an %ICal{}, not #{inspect(other)}")
+    end
 
     defp read(ics) do
       case ICal.from_binary(ics) do
@@ -464,8 +476,9 @@ if Code.ensure_loaded?(ICal) do
       offered(Enum.sort_by(availabilities, &rank/1), window, options)
     end
 
-    defp available_in(_availabilities, _no_window, _options),
-      do: {:error, ConversionError.exception(value: :availability, reason: :unbounded)}
+    defp available_in(_availabilities, _no_window, _options) do
+      {:error, ConversionError.exception(value: :availability, reason: :unbounded)}
+    end
 
     # A window with no zone is read on the clock the availability is written
     # on, as `parse/2` reads one on its events': the first time any
@@ -491,8 +504,13 @@ if Code.ensure_loaded?(ICal) do
     end
 
     # 1 is the highest priority and 9 the lowest; 0 or none ranks below all.
-    defp rank(%{priority: priority}) when priority in 1..9, do: priority
-    defp rank(_availability), do: 10
+    defp rank(%{priority: priority}) when priority in 1..9 do
+      priority
+    end
+
+    defp rank(_availability) do
+      10
+    end
 
     # Each component in order of rank offers within what no higher one covers.
     defp offered(availabilities, window, options) do
@@ -522,7 +540,9 @@ if Code.ensure_loaded?(ICal) do
       end
     end
 
-    defp period(%{dtstart: nil, dtend: nil}, window), do: {:ok, window}
+    defp period(%{dtstart: nil, dtend: nil}, window) do
+      {:ok, window}
+    end
 
     defp period(%{dtstart: dtstart, dtend: dtend}, window) do
       with {:ok, from} <- bound(dtstart),
@@ -532,13 +552,21 @@ if Code.ensure_loaded?(ICal) do
       end
     end
 
-    defp bound(nil), do: {:ok, nil}
-    defp bound(value), do: Tempo.from_elixir(value)
+    defp bound(nil) do
+      {:ok, nil}
+    end
 
-    defp clipped({:ok, period}, window),
-      do: Tempo.intersection(window, bounded_in(period, window))
+    defp bound(value) do
+      Tempo.from_elixir(value)
+    end
 
-    defp clipped(error, _window), do: error
+    defp clipped({:ok, period}, window) do
+      Tempo.intersection(window, bounded_in(period, window))
+    end
+
+    defp clipped(error, _window) do
+      error
+    end
 
     # An open end of a period is the window's.
     defp bounded_in(%Tempo{form: {:span, from, to}} = period, %Tempo{} = window) do
@@ -547,13 +575,24 @@ if Code.ensure_loaded?(ICal) do
       %{
         period
         | form:
-            {:span, if(from == :open, do: window_from, else: from),
-             if(to == :open, do: window_to, else: to)}
+            {:span,
+             if from == :open do
+               window_from
+             else
+               from
+             end,
+             if to == :open do
+               window_to
+             else
+               to
+             end}
       }
     end
 
     defp available_spans(%{available: available}, options) do
-      available |> Enum.map(&as_event/1) |> each_event(options)
+      available
+      |> Enum.map(&as_event/1)
+      |> each_event(options)
     end
 
     defp as_event(subcomponent) do
@@ -574,7 +613,9 @@ if Code.ensure_loaded?(ICal) do
       end)
     end
 
-    defp occurrences(%ICal.Event{dtstart: nil}, _options), do: {:ok, []}
+    defp occurrences(%ICal.Event{dtstart: nil}, _options) do
+      {:ok, []}
+    end
 
     defp occurrences(%ICal.Event{} = event, options) do
       with {:ok, from} <- Tempo.from_elixir(event.dtstart),
@@ -605,8 +646,9 @@ if Code.ensure_loaded?(ICal) do
 
     # An event's length: DTEND less DTSTART, DURATION, a day for an all-day
     # event with neither, and its own second for a time with neither.
-    defp duration(%ICal.Event{dtstart: %Date{} = from, dtend: %Date{} = to}),
-      do: %Duration{units: [day: max(Date.diff(to, from), 1)]}
+    defp duration(%ICal.Event{dtstart: %Date{} = from, dtend: %Date{} = to}) do
+      %Duration{units: [day: max(Date.diff(to, from), 1)]}
+    end
 
     defp duration(%ICal.Event{dtstart: from, dtend: to})
          when not is_nil(to) and not is_struct(from, Date) do
@@ -628,19 +670,29 @@ if Code.ensure_loaded?(ICal) do
       end
     end
 
-    defp duration(_event), do: nil
+    defp duration(_event) do
+      nil
+    end
 
-    defp seconds_between(%DateTime{} = from, %DateTime{} = to), do: DateTime.diff(to, from)
+    defp seconds_between(%DateTime{} = from, %DateTime{} = to) do
+      DateTime.diff(to, from)
+    end
 
-    defp seconds_between(%NaiveDateTime{} = from, %NaiveDateTime{} = to),
-      do: NaiveDateTime.diff(to, from)
+    defp seconds_between(%NaiveDateTime{} = from, %NaiveDateTime{} = to) do
+      NaiveDateTime.diff(to, from)
+    end
 
-    defp seconds_between(_from, _to), do: 0
+    defp seconds_between(_from, _to) do
+      0
+    end
 
-    defp rules(%ICal.Event{rrule: nil}), do: []
+    defp rules(%ICal.Event{rrule: nil}) do
+      []
+    end
 
-    defp rules(%ICal.Event{rrule: %ICal.Recurrence{} = rule, dtstart: dtstart}),
-      do: [rule(rule, dtstart)]
+    defp rules(%ICal.Event{rrule: %ICal.Recurrence{} = rule, dtstart: dtstart}) do
+      [rule(rule, dtstart)]
+    end
 
     defp rule(%ICal.Recurrence{} = rule, dtstart) do
       all_day? = is_struct(dtstart, Date)
@@ -655,23 +707,49 @@ if Code.ensure_loaded?(ICal) do
         byyearday: rule.by_year_day,
         byweekno: rule.by_week_number,
         byday: byday(rule.by_day),
-        byhour: if(all_day?, do: nil, else: rule.by_hour),
-        byminute: if(all_day?, do: nil, else: rule.by_minute),
-        bysecond: if(all_day?, do: nil, else: rule.by_second),
+        byhour:
+          if all_day? do
+            nil
+          else
+            rule.by_hour
+          end,
+        byminute:
+          if all_day? do
+            nil
+          else
+            rule.by_minute
+          end,
+        bysecond:
+          if all_day? do
+            nil
+          else
+            rule.by_second
+          end,
         bysetpos: rule.by_set_position
       }
       |> Enum.reject(fn {_, value} -> value in [nil, []] end)
       |> Map.new()
     end
 
-    defp until(nil), do: nil
-    defp until(value), do: Tempo.from_elixir!(value)
+    defp until(nil) do
+      nil
+    end
 
-    defp byday(nil), do: nil
+    defp until(value) do
+      Tempo.from_elixir!(value)
+    end
+
+    defp byday(nil) do
+      nil
+    end
 
     defp byday(days) do
       Enum.map(days, fn {offset, day} ->
-        {if(offset in [nil, 0], do: nil, else: offset), Map.fetch!(@weekdays, day)}
+        {if offset in [nil, 0] do
+           nil
+         else
+           offset
+         end, Map.fetch!(@weekdays, day)}
       end)
     end
 
@@ -711,20 +789,33 @@ if Code.ensure_loaded?(ICal) do
       |> Map.new()
     end
 
-    defp named(nil), do: nil
-    defp named(%{cname: name}) when is_binary(name), do: name
-    defp named(text) when is_binary(text), do: text
-    defp named(other), do: inspect(other)
+    defp named(nil) do
+      nil
+    end
 
-    defp set([], metadata),
-      do: %Tempo{form: {:all, []}, metadata: metadata}
+    defp named(%{cname: name}) when is_binary(name) do
+      name
+    end
 
-    defp set([first | _] = spans, metadata),
-      do: %Tempo{
+    defp named(text) when is_binary(text) do
+      text
+    end
+
+    defp named(other) do
+      inspect(other)
+    end
+
+    defp set([], metadata) do
+      %Tempo{form: {:all, []}, metadata: metadata}
+    end
+
+    defp set([first | _] = spans, metadata) do
+      %Tempo{
         form: {:all, spans},
         calendar: first.calendar,
         zone: first.zone,
         metadata: metadata
       }
+    end
   end
 end

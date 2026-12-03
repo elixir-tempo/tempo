@@ -17,23 +17,37 @@ defmodule Tempo.Exclusions do
   leaves out.
   """
   @spec only_exclusions?(Tempo.t()) :: boolean()
-  def only_exclusions?(%Tempo{form: {:all, [_ | _] = members}}) when is_list(members),
-    do: Enum.all?(members, &match?({:except, _}, &1))
+  def only_exclusions?(%Tempo{form: {:all, [_ | _] = members}}) when is_list(members) do
+    Enum.all?(members, &match?({:except, _}, &1))
+  end
 
-  def only_exclusions?(_domain), do: false
+  def only_exclusions?(_domain) do
+    false
+  end
 
   @doc "Every year (`R/..e/…`), the years a filter keeps of those a window gives."
   @spec every_year?(Tempo.t()) :: boolean()
-  def every_year?(%Tempo{form: {:when, inner, [years: _filter]}}), do: every_year?(inner)
-  def every_year?(%Tempo{form: {:span, :open, :open}}), do: true
-  def every_year?(_domain), do: false
+  def every_year?(%Tempo{form: {:when, inner, [years: _filter]}}) do
+    every_year?(inner)
+  end
+
+  def every_year?(%Tempo{form: {:span, :open, :open}}) do
+    true
+  end
+
+  def every_year?(_domain) do
+    false
+  end
 
   @doc "The placed occurrences that no excluded extent covers."
   @spec left_out(Enumerable.t(), [{:ok, Spans.extent()}]) :: Enumerable.t()
-  def left_out(stream, []), do: stream
+  def left_out(stream, []) do
+    stream
+  end
 
-  def left_out(stream, excluded),
-    do: Stream.reject(stream, &excluded?({:ok, Placed.extent(&1)}, excluded))
+  def left_out(stream, excluded) do
+    Stream.reject(stream, &excluded?({:ok, Placed.extent(&1)}, excluded))
+  end
 
   @doc """
   The extents a domain of exclusions alone leaves out. One that cannot be
@@ -54,7 +68,9 @@ defmodule Tempo.Exclusions do
     end
   end
 
-  def exclusions(_domain, _options), do: {:ok, []}
+  def exclusions(_domain, _options) do
+    {:ok, []}
+  end
 
   @doc """
   The members' spans with what an excluded member covers taken out: a
@@ -112,7 +128,12 @@ defmodule Tempo.Exclusions do
         {:ok, [member]}
       else
         {:ok,
-         Enum.flat_map(placed, &(&1 |> cut_around(out) |> Enum.map(fn piece -> piece.span end)))}
+         Enum.flat_map(
+           placed,
+           &(&1
+             |> cut_around(out)
+             |> Enum.map(fn piece -> piece.span end))
+         )}
       end
     end
   end
@@ -148,7 +169,11 @@ defmodule Tempo.Exclusions do
   defp out_of(set, excluded, options) do
     with {:ok, out} <- Spans.placed(%{set | form: {:all, excluded}}, options),
          {:ok, out} <- Limit.take(out, set) do
-      extents = out |> Enum.flat_map(&bounded_extent/1) |> Enum.sort()
+      extents =
+        out
+        |> Enum.flat_map(&bounded_extent/1)
+        |> Enum.sort()
+
       {:ok, {extents, finest_model(out)}}
     end
   end
@@ -159,8 +184,13 @@ defmodule Tempo.Exclusions do
     |> Enum.max_by(&rank_of/1, fn -> nil end)
   end
 
-  defp model_of(%Tempo{form: {:span, from, to}}), do: Spans.first_value([from, to])
-  defp model_of(value), do: value
+  defp model_of(%Tempo{form: {:span, from, to}}) do
+    Spans.first_value([from, to])
+  end
+
+  defp model_of(value) do
+    value
+  end
 
   defp rank_of(%Tempo{form: {:value, [_ | _] = units}}) do
     units
@@ -169,18 +199,26 @@ defmodule Tempo.Exclusions do
     |> Unit.rank()
   end
 
-  defp rank_of(_model), do: -1
+  defp rank_of(_model) do
+    -1
+  end
 
   defp bounded_extent(%Placed{start: start, stop: stop})
-       when is_integer(start) and is_integer(stop),
-       do: [{start, stop}]
+       when is_integer(start) and is_integer(stop) do
+    [{start, stop}]
+  end
 
-  defp bounded_extent(_open), do: []
+  defp bounded_extent(_open) do
+    []
+  end
 
-  defp cut_around(%Placed{start: start, stop: stop} = placed, out) when is_integer(start),
-    do: pieces(placed, {start, stop}, out)
+  defp cut_around(%Placed{start: start, stop: stop} = placed, out) when is_integer(start) do
+    pieces(placed, {start, stop}, out)
+  end
 
-  defp cut_around(placed, _out), do: [placed]
+  defp cut_around(placed, _out) do
+    [placed]
+  end
 
   defp pieces(%Placed{span: span} = placed, whole, {extents, finest}) do
     case left_after(whole, extents) do
@@ -208,7 +246,16 @@ defmodule Tempo.Exclusions do
   end
 
   defp piece(%Tempo{form: {:span, from, to}} = span, {start, stop}, finest) do
-    model = finer(if(match?(%Tempo{form: {:value, _}}, from), do: from, else: to), finest)
+    model =
+      finer(
+        if match?(%Tempo{form: {:value, _}}, from) do
+          from
+        else
+          to
+        end,
+        finest
+      )
+
     first = Spans.at_position(start, model, :start, span.calendar, span.zone)
 
     last =
@@ -224,7 +271,11 @@ defmodule Tempo.Exclusions do
   # The finer of a member's model and the exclusions', so that a piece
   # cut at a day of a month is written to the day.
   defp finer(model, finest) do
-    if rank_of(finest) > rank_of(model), do: %{finest | metadata: model.metadata}, else: model
+    if rank_of(finest) > rank_of(model) do
+      %{finest | metadata: model.metadata}
+    else
+      model
+    end
   end
 
   defp excluded?({:ok, {start, stop}}, out) when is_integer(start) and is_integer(stop) do
@@ -234,7 +285,9 @@ defmodule Tempo.Exclusions do
     end)
   end
 
-  defp excluded?(_extent, _out), do: false
+  defp excluded?(_extent, _out) do
+    false
+  end
 
   @doc """
   Whether a span starts in a year a domain filter keeps: an even or odd
@@ -248,10 +301,23 @@ defmodule Tempo.Exclusions do
     end
   end
 
-  def in_years?(_span, _filter, _calendar), do: false
+  def in_years?(_span, _filter, _calendar) do
+    false
+  end
 
-  defp year_in?(year, :even, _calendar), do: rem(year, 2) == 0
-  defp year_in?(year, :odd, _calendar), do: rem(year, 2) != 0
-  defp year_in?(year, :leap, calendar), do: Calendar.leap_year?(calendar, year)
-  defp year_in?(year, :common, calendar), do: not Calendar.leap_year?(calendar, year)
+  defp year_in?(year, :even, _calendar) do
+    rem(year, 2) == 0
+  end
+
+  defp year_in?(year, :odd, _calendar) do
+    rem(year, 2) != 0
+  end
+
+  defp year_in?(year, :leap, calendar) do
+    Calendar.leap_year?(calendar, year)
+  end
+
+  defp year_in?(year, :common, calendar) do
+    not Calendar.leap_year?(calendar, year)
+  end
 end

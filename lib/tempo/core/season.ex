@@ -39,7 +39,9 @@ defmodule Tempo.Season do
 
   @doc "Whether a season is one of the four that have dates only in a hemisphere."
   @spec abstract?(term()) :: boolean()
-  def abstract?(season), do: season in @meteorological
+  def abstract?(season) do
+    season in @meteorological
+  end
 
   @doc """
   The first and the last month of a meteorological season of a year in a
@@ -50,7 +52,11 @@ defmodule Tempo.Season do
   def months(year, season, territory) when season in @meteorological do
     case Hemisphere.hemisphere(territory) do
       {:ok, hemisphere} when hemisphere in [:northern, :southern] ->
-        first = @first_month |> Map.fetch!(hemisphere) |> Map.fetch!(season)
+        first =
+          @first_month
+          |> Map.fetch!(hemisphere)
+          |> Map.fetch!(season)
+
         {:ok, {{year, first}, months_on(year, first, @months_in_season - 1)}}
 
       _ambiguous_or_unknown ->
@@ -87,7 +93,9 @@ defmodule Tempo.Season do
     |> in_order(set, kind)
   end
 
-  def in_territory(%Tempo{} = other, _territory), do: {:ok, other}
+  def in_territory(%Tempo{} = other, _territory) do
+    {:ok, other}
+  end
 
   defp member_in(member, {:ok, done}, territory) do
     case in_territory(member, territory) do
@@ -96,21 +104,34 @@ defmodule Tempo.Season do
     end
   end
 
-  defp in_order({:ok, members}, set, kind),
-    do: {:ok, %{set | form: {kind, Enum.reverse(members)}}}
+  defp in_order({:ok, members}, set, kind) do
+    {:ok, %{set | form: {kind, Enum.reverse(members)}}}
+  end
 
-  defp in_order({:error, _exception} = error, _set, _kind), do: error
+  defp in_order({:error, _exception} = error, _set, _kind) do
+    error
+  end
 
   # An end of an interval that is a meteorological season is the first of
   # its months where the interval begins, and the last where it ends.
   defp an_end(%Tempo{form: {:value, [year: year, season: season]}} = value, territory, which)
        when is_integer(year) and season in @meteorological do
     with {:ok, {first, last}} <- months_of(value, territory) do
-      {:ok, month(value, if(which == :first, do: first, else: last))}
+      {:ok,
+       month(
+         value,
+         if which == :first do
+           first
+         else
+           last
+         end
+       )}
     end
   end
 
-  defp an_end(other, _territory, _which), do: {:ok, other}
+  defp an_end(other, _territory, _which) do
+    {:ok, other}
+  end
 
   defp months_of(%Tempo{form: {:value, [year: year, season: season]}} = value, territory) do
     case months(year, season, territory) do
@@ -119,8 +140,9 @@ defmodule Tempo.Season do
     end
   end
 
-  defp month(%Tempo{} = value, {year, month}),
-    do: %{value | form: {:value, [year: year, month: month]}}
+  defp month(%Tempo{} = value, {year, month}) do
+    %{value | form: {:value, [year: year, month: month]}}
+  end
 
   @doc """
   The span of days a season of a year is, on the day scale. An astronomical
@@ -132,12 +154,16 @@ defmodule Tempo.Season do
   """
   @spec day_span(module(), integer(), 21..32) :: {:ok, Calendar.span()} | {:error, term()}
   def day_span(calendar, year, season) when is_integer(year) and season in 21..32 do
-    if Calendar.gregorian?(calendar),
-      do: days(calendar, year, season),
-      else: {:error, :season}
+    if Calendar.gregorian?(calendar) do
+      days(calendar, year, season)
+    else
+      {:error, :season}
+    end
   end
 
-  def day_span(_calendar, _year, _season), do: {:error, :season}
+  def day_span(_calendar, _year, _season) do
+    {:error, :season}
+  end
 
   defp days(calendar, year, season) when season in @astronomical do
     first = Map.fetch!(@begins_at, season)
@@ -158,9 +184,17 @@ defmodule Tempo.Season do
     |> a_span()
   end
 
-  defp a_span({:ok, _span} = span), do: span
-  defp a_span({:error, {:no_hemisphere, _territory}} = error), do: error
-  defp a_span(_no_territory), do: {:error, :season}
+  defp a_span({:ok, _span} = span) do
+    span
+  end
+
+  defp a_span({:error, {:no_hemisphere, _territory}} = error) do
+    error
+  end
+
+  defp a_span(_no_territory) do
+    {:error, :season}
+  end
 
   # The day an equinox or a solstice falls on, the turns counted from the
   # March equinox of a year and on into the next.
@@ -174,9 +208,19 @@ defmodule Tempo.Season do
     end
   end
 
-  defp instant(:equinox, year, event), do: Astro.equinox(year, event)
-  defp instant(:solstice, year, event), do: Astro.solstice(year, event)
+  defp instant(:equinox, year, event) do
+    Astro.equinox(year, event)
+  end
 
-  defp months_on(year, month, more) when month + more > 12, do: {year + 1, month + more - 12}
-  defp months_on(year, month, more), do: {year, month + more}
+  defp instant(:solstice, year, event) do
+    Astro.solstice(year, event)
+  end
+
+  defp months_on(year, month, more) when month + more > 12 do
+    {year + 1, month + more - 12}
+  end
+
+  defp months_on(year, month, more) do
+    {year, month + more}
+  end
 end

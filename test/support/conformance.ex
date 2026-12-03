@@ -18,7 +18,10 @@ defmodule Tempo.Conformance do
   # JSON's null is Elixir's nil, which Erlang's decoder would read as :null.
   def fixture(name) do
     {decoded, :ok, rest} =
-      @dir |> Path.join(name <> ".json") |> File.read!() |> :json.decode(:ok, %{null: nil})
+      @dir
+      |> Path.join(name <> ".json")
+      |> File.read!()
+      |> :json.decode(:ok, %{null: nil})
 
     "" = String.trim(rest)
     decoded
@@ -26,7 +29,9 @@ defmodule Tempo.Conformance do
 
   @doc "The path of the fixtures, for a message."
   @spec dir() :: String.t()
-  def dir, do: @dir
+  def dir do
+    @dir
+  end
 
   @doc """
   What a cell of the matrix answered, as the expressions fixture records
@@ -34,11 +39,25 @@ defmodule Tempo.Conformance do
   name, or unread for text the grammar refuses.
   """
   @spec kind(map()) :: String.t()
-  def kind(%{"ok" => _}), do: "answer"
-  def kind(%{"value" => _}), do: "answer"
-  def kind(%{"error" => module, "reason" => reason}), do: "error #{module} #{reason}"
-  def kind(%{"raised" => module}), do: "raised #{module}"
-  def kind(%{"unread" => module}), do: "unread #{module}"
+  def kind(%{"ok" => _}) do
+    "answer"
+  end
+
+  def kind(%{"value" => _}) do
+    "answer"
+  end
+
+  def kind(%{"error" => module, "reason" => reason}) do
+    "error #{module} #{reason}"
+  end
+
+  def kind(%{"raised" => module}) do
+    "raised #{module}"
+  end
+
+  def kind(%{"unread" => module}) do
+    "unread #{module}"
+  end
 
   # ── The guides' examples ──────────────────────────────────────────────
 
@@ -396,12 +415,9 @@ defmodule Tempo.Conformance do
   end
 
   defp selection_text(period, parts, calendar) do
-    with {:ok, value} <- selection_built(period, parts, calendar),
-         {:ok, text} <- Tempo.to_iso8601(value) do
-      text
-    else
-      {:error, _no_text} -> nil
-    end
+    period
+    |> selection_built(parts, calendar)
+    |> written_text()
   end
 
   defp selected_data(:no_such_value) do
@@ -415,12 +431,22 @@ defmodule Tempo.Conformance do
   # The text Tempo writes for the parts, for a port's reader; nil where the
   # parts build nothing or the value has no text.
   defp text(parts, calendar) do
-    with {:ok, value} <- built(parts, calendar),
-         {:ok, text} <- Tempo.to_iso8601(value) do
-      text
-    else
+    parts
+    |> built(calendar)
+    |> written_text()
+  end
+
+  # The text Tempo writes for a value built, nil where none was built or the
+  # value has no text.
+  defp written_text({:ok, value}) do
+    case Tempo.to_iso8601(value) do
+      {:ok, text} -> text
       {:error, _no_text} -> nil
     end
+  end
+
+  defp written_text({:error, _no_value}) do
+    nil
   end
 
   defp span_data({from, to}) do

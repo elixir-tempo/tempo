@@ -31,7 +31,11 @@ defmodule Tempo.Reader.Number do
   def fixed_digits(text, count) do
     case text do
       <<digits::binary-size(^count), rest::binary>> ->
-        if digits?(digits), do: {:ok, String.to_integer(digits), rest}, else: :error
+        if digits?(digits) do
+          {:ok, String.to_integer(digits), rest}
+        else
+          :error
+        end
 
       _ ->
         :error
@@ -43,7 +47,11 @@ defmodule Tempo.Reader.Number do
   def fixed_masked(text, count) do
     case text do
       <<digits::binary-size(^count), rest::binary>> ->
-        if masked_digits?(digits), do: {:ok, mask_or_integer(digits), rest}, else: :error
+        if masked_digits?(digits) do
+          {:ok, mask_or_integer(digits), rest}
+        else
+          :error
+        end
 
       _ ->
         :error
@@ -58,8 +66,14 @@ defmodule Tempo.Reader.Number do
   """
   @spec value(String.t(), keyword()) :: result()
   def value(text, options \\ [])
-  def value(<<"X*", rest::binary>>, _options), do: {:ok, :any, rest}
-  def value(<<"{", _::binary>> = text, _options), do: set(text)
+
+  def value(<<"X*", rest::binary>>, _options) do
+    {:ok, :any, rest}
+  end
+
+  def value(<<"{", _::binary>> = text, _options) do
+    set(text)
+  end
 
   def value(text, options) do
     with {:ok, run, rest} <- masked_run(text) do
@@ -67,8 +81,13 @@ defmodule Tempo.Reader.Number do
     end
   end
 
-  defp held(integer, rest, true) when is_integer(integer), do: annotated(integer, rest)
-  defp held(held, rest, _annotations?), do: {:ok, held, rest}
+  defp held(integer, rest, true) when is_integer(integer) do
+    annotated(integer, rest)
+  end
+
+  defp held(held, rest, _annotations?) do
+    {:ok, held, rest}
+  end
 
   # A run of digits and `X`s, with a leading `-`.
   defp masked_run(<<"-", rest::binary>>) do
@@ -77,7 +96,12 @@ defmodule Tempo.Reader.Number do
 
   defp masked_run(text) do
     {run, rest} = split_while(text, fn char -> char in ?0..?9 or char == ?X end)
-    if run == "", do: :error, else: {:ok, run, rest}
+
+    if run == "" do
+      :error
+    else
+      {:ok, run, rest}
+    end
   end
 
   @doc "`E`, `S` and `±` after a whole number: `271828E5S6`, `2018±2`."
@@ -144,10 +168,17 @@ defmodule Tempo.Reader.Number do
     end
   end
 
-  defp range(first, rest), do: {:ok, first, rest}
+  defp range(first, rest) do
+    {:ok, first, rest}
+  end
 
-  defp step(<<"//", rest::binary>>), do: digits(rest)
-  defp step(rest), do: {:ok, 1, rest}
+  defp step(<<"//", rest::binary>>) do
+    digits(rest)
+  end
+
+  defp step(rest) do
+    {:ok, 1, rest}
+  end
 
   @doc "A whole number with an optional leading `-`."
   @spec signed(String.t()) :: {:ok, integer(), String.t()} | :error
@@ -155,7 +186,9 @@ defmodule Tempo.Reader.Number do
     with {:ok, integer, rest} <- digits(rest), do: {:ok, -integer, rest}
   end
 
-  def signed(text), do: digits(text)
+  def signed(text) do
+    digits(text)
+  end
 
   @doc "A decimal fraction after a decimal sign: `.5` is `{500_000, 1}`."
   @spec fraction(String.t()) :: {:ok, {non_neg_integer(), 1..6}, String.t()} | :error
@@ -170,17 +203,26 @@ defmodule Tempo.Reader.Number do
         {:ok, {String.to_integer(run) * Integer.pow(10, 6 - precision), precision}, rest}
 
       _ ->
-        {:ok, {run |> binary_part(0, 6) |> String.to_integer(), 6}, rest}
+        {:ok,
+         {run
+          |> binary_part(0, 6)
+          |> String.to_integer(), 6}, rest}
     end
   end
 
-  def fraction(_text), do: :error
+  def fraction(_text) do
+    :error
+  end
 
   @doc "Whether a text is digits alone."
   @spec digits?(String.t()) :: boolean()
-  def digits?(text), do: text != "" and String.match?(text, ~r/\A[0-9]+\z/)
+  def digits?(text) do
+    text != "" and String.match?(text, ~r/\A[0-9]+\z/)
+  end
 
-  defp masked_digits?(text), do: text != "" and String.match?(text, ~r/\A[0-9X]+\z/)
+  defp masked_digits?(text) do
+    text != "" and String.match?(text, ~r/\A[0-9X]+\z/)
+  end
 
   # Digits alone are a number; with an `X` among them, a mask of digits with
   # `:x` for each; a leading `-` is kept as `:negative`.
@@ -214,8 +256,14 @@ defmodule Tempo.Reader.Number do
   end
 
   defp count_while(<<char, rest::binary>>, keep?, count) do
-    if keep?.(char), do: count_while(rest, keep?, count + 1), else: count
+    if keep?.(char) do
+      count_while(rest, keep?, count + 1)
+    else
+      count
+    end
   end
 
-  defp count_while(<<>>, _keep?, count), do: count
+  defp count_while(<<>>, _keep?, count) do
+    count
+  end
 end

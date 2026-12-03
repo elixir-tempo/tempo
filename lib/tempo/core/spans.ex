@@ -47,11 +47,17 @@ defmodule Tempo.Spans do
 
   @doc "The frame an expression lies on: the UTC line, the floating line or a cycle."
   @spec frame(Tempo.t()) :: Scale.frame()
-  def frame(%Tempo{form: {:value, units}, zone: zone, shift: shift}),
-    do: Scale.frame(units, zone, shift)
+  def frame(%Tempo{form: {:value, units}, zone: zone, shift: shift}) do
+    Scale.frame(units, zone, shift)
+  end
 
-  def frame(%Tempo{form: {:span, from, to}}), do: frame(first_value([from, to]))
-  def frame(%Tempo{form: {:every, first, _bound, _rule}}), do: frame(first)
+  def frame(%Tempo{form: {:span, from, to}}) do
+    frame(first_value([from, to]))
+  end
+
+  def frame(%Tempo{form: {:every, first, _bound, _rule}}) do
+    frame(first)
+  end
 
   # A set's frame is that of its first member with a place of its own: a
   # rule with no start (`R/../P1Y/F…`) takes the frame of what it is beside.
@@ -62,7 +68,9 @@ defmodule Tempo.Spans do
     |> frame()
   end
 
-  def frame(%Tempo{form: {:when, member, _conditions}}), do: frame(member)
+  def frame(%Tempo{form: {:when, member, _conditions}}) do
+    frame(member)
+  end
 
   # A set read from a stream takes its frame from its first member.
   def frame(%Tempo{form: {:all, members}}) when not is_list(members) do
@@ -72,26 +80,45 @@ defmodule Tempo.Spans do
     end
   end
 
-  def frame(%Tempo{}), do: :floating
+  def frame(%Tempo{}) do
+    :floating
+  end
 
   # A duration has no place: a set of durations is on no line.
-  def frame(%Duration{}), do: :floating
+  def frame(%Duration{}) do
+    :floating
+  end
 
-  defp placed?(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _, _}}), do: false
-  defp placed?(%Tempo{form: {:span, :open, _}}), do: false
-  defp placed?(_member), do: true
+  defp placed?(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _, _}}) do
+    false
+  end
+
+  defp placed?(%Tempo{form: {:span, :open, _}}) do
+    false
+  end
+
+  defp placed?(_member) do
+    true
+  end
 
   @doc """
   The first end of a span that is a value, or a value of no units for a
   span open at both ends.
   """
   @spec first_value([Tempo.t() | Duration.t() | :open]) :: Tempo.t()
-  def first_value(ends), do: Enum.find(ends, &match?(%Tempo{}, &1)) || %Tempo{form: {:value, []}}
+  def first_value(ends) do
+    Enum.find(ends, &match?(%Tempo{}, &1)) || %Tempo{form: {:value, []}}
+  end
 
   # An entry of a set as the value it is, an exclusion among them, for
   # what reads every entry's frame.
-  defp member_value({:except, member}), do: member
-  defp member_value(member), do: member
+  defp member_value({:except, member}) do
+    member
+  end
+
+  defp member_value(member) do
+    member
+  end
 
   @doc """
   Whether the members of a set with no zone of its own lie on one line
@@ -124,12 +151,16 @@ defmodule Tempo.Spans do
   """
   @spec window_in(Tempo.t() | nil, Tempo.t()) :: Tempo.t() | nil
   def window_in(%Tempo{} = window, %Tempo{} = expression) do
-    if frame(window) == :floating and frame(expression) == :utc,
-      do: on_clock(window, clock_of(expression)),
-      else: window
+    if frame(window) == :floating and frame(expression) == :utc do
+      on_clock(window, clock_of(expression))
+    else
+      window
+    end
   end
 
-  def window_in(window, _expression), do: window
+  def window_in(window, _expression) do
+    window
+  end
 
   defp windowed_for(options, expression) do
     case options[:within] do
@@ -139,37 +170,60 @@ defmodule Tempo.Spans do
   end
 
   # The zone, or with none the shift, an expression's readings are placed by.
-  defp clock_of(%Tempo{form: {:every, first, _bound, _rule}, zone: zone}),
-    do: {zone || first.zone, frame_of(first).shift}
+  defp clock_of(%Tempo{form: {:every, first, _bound, _rule}, zone: zone}) do
+    {zone || first.zone, frame_of(first).shift}
+  end
 
-  defp clock_of(%Tempo{form: {:all, [%Tempo{} = first | _]}, zone: nil}), do: clock_of(first)
-  defp clock_of(%Tempo{zone: zone} = expression), do: {zone, frame_of(expression).shift}
+  defp clock_of(%Tempo{form: {:all, [%Tempo{} = first | _]}, zone: nil}) do
+    clock_of(first)
+  end
 
-  defp on_clock(window, {nil, nil}), do: window
+  defp clock_of(%Tempo{zone: zone} = expression) do
+    {zone, frame_of(expression).shift}
+  end
 
-  defp on_clock(%Tempo{form: {:value, _}} = value, {nil, shift}), do: %{value | shift: shift}
-  defp on_clock(%Tempo{form: {:value, _}} = value, {zone, _shift}), do: %{value | zone: zone}
+  defp on_clock(window, {nil, nil}) do
+    window
+  end
 
-  defp on_clock(%Tempo{form: {:span, from, to}} = span, {zone, _shift} = clock),
-    do: %{span | zone: zone, form: {:span, end_on_clock(from, clock), end_on_clock(to, clock)}}
+  defp on_clock(%Tempo{form: {:value, _}} = value, {nil, shift}) do
+    %{value | shift: shift}
+  end
 
-  defp on_clock(window, _clock), do: window
+  defp on_clock(%Tempo{form: {:value, _}} = value, {zone, _shift}) do
+    %{value | zone: zone}
+  end
 
-  defp end_on_clock(%Tempo{} = value, clock), do: on_clock(value, clock)
-  defp end_on_clock(other, _clock), do: other
+  defp on_clock(%Tempo{form: {:span, from, to}} = span, {zone, _shift} = clock) do
+    %{span | zone: zone, form: {:span, end_on_clock(from, clock), end_on_clock(to, clock)}}
+  end
+
+  defp on_clock(window, _clock) do
+    window
+  end
+
+  defp end_on_clock(%Tempo{} = value, clock) do
+    on_clock(value, clock)
+  end
+
+  defp end_on_clock(other, _clock) do
+    other
+  end
 
   @doc "The calendar, zone and shift of an expression, as the engine takes them."
   @spec frame_of(Tempo.t()) :: frame()
-  def frame_of(%Tempo{form: {:span, from, to}} = span),
-    do: %{
+  def frame_of(%Tempo{form: {:span, from, to}} = span) do
+    %{
       calendar: span.calendar,
       zone: span.zone,
       shift: end_shift([from, to]),
       frame: frame(span)
     }
+  end
 
-  def frame_of(%Tempo{calendar: calendar, zone: zone, shift: shift} = expression),
-    do: %{calendar: calendar, zone: zone, shift: shift, frame: frame(expression)}
+  def frame_of(%Tempo{calendar: calendar, zone: zone, shift: shift} = expression) do
+    %{calendar: calendar, zone: zone, shift: shift, frame: frame(expression)}
+  end
 
   defp end_shift(ends) do
     case Enum.find(ends, &match?(%Tempo{}, &1)) do
@@ -187,23 +241,45 @@ defmodule Tempo.Spans do
   answered of it without a window.
   """
   @spec lazy?(Tempo.t() | Duration.t()) :: boolean()
-  def lazy?(%Tempo{form: {kind, members}}) when kind in [:all, :one], do: not is_list(members)
-  def lazy?(_expression), do: false
+  def lazy?(%Tempo{form: {kind, members}}) when kind in [:all, :one] do
+    not is_list(members)
+  end
+
+  def lazy?(_expression) do
+    false
+  end
 
   @doc "`:ok` for an expression every member of which can be asked for, and the error for a lazy set."
   @spec whole(Tempo.t() | Duration.t()) :: :ok | {:error, Exception.t()}
   def whole(expression) do
-    if lazy?(expression), do: {:error, conversion(expression, :unbounded)}, else: :ok
+    if lazy?(expression) do
+      {:error, conversion(expression, :unbounded)}
+    else
+      :ok
+    end
   end
 
   @doc "Whether an expression denotes one span: a value with one value in each unit, or a written span with such ends."
   @spec singular?(Tempo.t() | Duration.t()) :: boolean()
-  def singular?(%Tempo{form: {:value, units}}), do: Expand.one_span?(units)
-  def singular?(%Tempo{form: {:span, from, to}}), do: end_singular?(from) and end_singular?(to)
-  def singular?(_expression), do: false
+  def singular?(%Tempo{form: {:value, units}}) do
+    Expand.one_span?(units)
+  end
 
-  defp end_singular?(%Tempo{} = value), do: singular?(value)
-  defp end_singular?(_duration_or_open), do: true
+  def singular?(%Tempo{form: {:span, from, to}}) do
+    end_singular?(from) and end_singular?(to)
+  end
+
+  def singular?(_expression) do
+    false
+  end
+
+  defp end_singular?(%Tempo{} = value) do
+    singular?(value)
+  end
+
+  defp end_singular?(_duration_or_open) do
+    true
+  end
 
   # ── Extents ───────────────────────────────────────────────────────────
 
@@ -225,14 +301,18 @@ defmodule Tempo.Spans do
     with {:ok, extent} <- span_extent(from, to, span), do: wrapped(extent, span)
   end
 
-  def extent(%Tempo{} = expression), do: {:error, conversion(expression, :several)}
+  def extent(%Tempo{} = expression) do
+    {:error, conversion(expression, :several)}
+  end
 
   # On a cycle an end not after the start runs on through the cycle's end: `T22H/T2H`, `12M/2M`.
   defp wrapped({start, stop}, span)
        when is_integer(start) and is_integer(stop) and stop <= start do
     case frame(span) do
       {:cycle, coarsest} ->
-        with {:ok, length} <- Scale.cycle_length(coarsest, span.calendar) |> cycle_error(span) do
+        with {:ok, length} <-
+               Scale.cycle_length(coarsest, span.calendar)
+               |> cycle_error(span) do
           {:ok, {start, stop + length}}
         end
 
@@ -241,10 +321,17 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp wrapped(extent, _span), do: {:ok, extent}
+  defp wrapped(extent, _span) do
+    {:ok, extent}
+  end
 
-  defp cycle_error({:ok, length}, _span), do: {:ok, length}
-  defp cycle_error({:error, reason}, span), do: {:error, conversion(span, reason)}
+  defp cycle_error({:ok, length}, _span) do
+    {:ok, length}
+  end
+
+  defp cycle_error({:error, reason}, span) do
+    {:error, conversion(span, reason)}
+  end
 
   defp span_extent(%Tempo{} = from, %Tempo{} = to, _span) do
     with {:ok, {start, _}} <- extent(from),
@@ -275,8 +362,13 @@ defmodule Tempo.Spans do
     with {:ok, stop} <- end_position(to), do: {:ok, {nil, stop}}
   end
 
-  defp span_extent(:open, :open, _span), do: {:ok, {nil, nil}}
-  defp span_extent(_from, _to, span), do: {:error, conversion(span, :open)}
+  defp span_extent(:open, :open, _span) do
+    {:ok, {nil, nil}}
+  end
+
+  defp span_extent(_from, _to, span) do
+    {:error, conversion(span, :open)}
+  end
 
   @doc """
   Where a written end ends: after its last unit for a date, at its reading
@@ -285,14 +377,23 @@ defmodule Tempo.Spans do
   @spec end_position(Tempo.t()) :: {:ok, Scale.position()} | {:error, Exception.t()}
   def end_position(%Tempo{} = to) do
     with {:ok, {start, stop}} <- extent(to) do
-      if clock_resolution?(to), do: {:ok, start}, else: {:ok, stop}
+      if clock_resolution?(to) do
+        {:ok, start}
+      else
+        {:ok, stop}
+      end
     end
   end
 
   @doc "Whether a value is written to a clock unit, so that as an end it is a boundary and not a period."
   @spec clock_resolution?(Tempo.t()) :: boolean()
-  def clock_resolution?(%Tempo{form: {:value, units}}), do: Unit.clock?(Unit.resolution(units))
-  def clock_resolution?(_other), do: false
+  def clock_resolution?(%Tempo{form: {:value, units}}) do
+    Unit.clock?(Unit.resolution(units))
+  end
+
+  def clock_resolution?(_other) do
+    false
+  end
 
   # ── Shifting a position by a duration ─────────────────────────────────
 
@@ -313,9 +414,11 @@ defmodule Tempo.Spans do
 
   def shifted(tick, %Duration{units: units}, %{frame: {:cycle, _}}, expression, _disambiguation)
       when is_integer(tick) do
-    if Enum.all?(units, fn {unit, _} -> Unit.clock?(unit) end),
-      do: {:ok, tick + clock_ticks(units)},
-      else: {:error, conversion(expression, :needs_a_year)}
+    if Enum.all?(units, fn {unit, _} -> Unit.clock?(unit) end) do
+      {:ok, tick + clock_ticks(units)}
+    else
+      {:error, conversion(expression, :needs_a_year)}
+    end
   end
 
   def shifted(tick, %Duration{units: units}, frame, expression, disambiguation)
@@ -328,8 +431,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  def shifted(nil, _duration, _frame, expression, _disambiguation),
-    do: {:error, conversion(expression, :open)}
+  def shifted(nil, _duration, _frame, expression, _disambiguation) do
+    {:error, conversion(expression, :open)}
+  end
 
   # The date part moves the day and keeps the reading of the wall clock; the
   # clock part is added to the position, so an hour is an hour of elapsed time
@@ -341,7 +445,12 @@ defmodule Tempo.Spans do
   defp date_shifted(tick, date_units, frame, landing) do
     wall = Walk.wall(tick, frame)
     day = Integer.floor_div(wall, @day)
-    moved = day |> day_shifted(date_units, frame.calendar) |> shown_day(day, frame)
+
+    moved =
+      day
+      |> day_shifted(date_units, frame.calendar)
+      |> shown_day(day, frame)
+
     landed(moved * @day + Integer.mod(wall, @day), frame, landing)
   end
 
@@ -397,12 +506,19 @@ defmodule Tempo.Spans do
     end)
   end
 
-  defp on_frame(wall, %{zone: nil, shift: nil}), do: wall
-  defp on_frame(wall, %{zone: zone, shift: shift}), do: Zone.utc_of_wall(zone, shift, wall)
+  defp on_frame(wall, %{zone: nil, shift: nil}) do
+    wall
+  end
+
+  defp on_frame(wall, %{zone: zone, shift: shift}) do
+    Zone.utc_of_wall(zone, shift, wall)
+  end
 
   @doc "A duration in the reverse direction."
   @spec negated(Duration.t()) :: Duration.t()
-  def negated(%Duration{} = duration), do: scaled(duration, -1)
+  def negated(%Duration{} = duration) do
+    scaled(duration, -1)
+  end
 
   @doc "A duration taken n times."
   @spec scaled(Duration.t(), integer()) :: Duration.t()
@@ -440,7 +556,9 @@ defmodule Tempo.Spans do
           {:ok, Enumerable.t()} | {:error, Exception.t()}
   def placed(expression, options \\ [])
 
-  def placed(%Duration{} = duration, _options), do: {:error, conversion(duration, :bare_duration)}
+  def placed(%Duration{} = duration, _options) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   def placed(%Tempo{form: {:value, units}} = value, options) do
     cond do
@@ -479,13 +597,18 @@ defmodule Tempo.Spans do
   # A set read from a stream gives its members' spans as they are asked for.
   # Its members are in order of start, so a window stops the reading.
   def placed(%Tempo{form: {:all, members}}, options) when not is_list(members) do
-    {:ok, members |> Stream.flat_map(&member_stream(&1, options)) |> windowed(options)}
+    {:ok,
+     members
+     |> Stream.flat_map(&member_stream(&1, options))
+     |> windowed(options)}
   end
 
   def placed(%Tempo{form: {:all, members}} = set, options) do
     case Enum.split_with(members, &match?({:except, _}, &1)) do
       {[], members} ->
-        members |> member_spans(options) |> overlapping(set, options)
+        members
+        |> member_spans(options)
+        |> overlapping(set, options)
 
       {excluded, members} ->
         set
@@ -494,7 +617,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  def placed(%Tempo{form: {:one, _}} = set, _options), do: {:error, conversion(set, :one_of)}
+  def placed(%Tempo{form: {:one, _}} = set, _options) do
+    {:error, conversion(set, :one_of)}
+  end
 
   # A domain filter: the members' spans in the years the filter names.
   def placed(%Tempo{form: {:when, member, years: filter}} = expression, options) do
@@ -512,9 +637,11 @@ defmodule Tempo.Spans do
   end
 
   def placed(%Tempo{form: {:when, _, _}} = member, options) do
-    if Conditions.conditional?(member),
-      do: Conditions.resolve([member], [], options),
-      else: {:error, conversion(member, :conditions)}
+    if Conditions.conditional?(member) do
+      Conditions.resolve([member], [], options)
+    else
+      {:error, conversion(member, :conditions)}
+    end
   end
 
   # A span on the line, or written there: the spans its ends name.
@@ -538,9 +665,11 @@ defmodule Tempo.Spans do
   # (decision 72): from each start the window holds, to the next reading of
   # its end. A window with no year places nothing.
   defp placed_span_spans(%Tempo{form: {:span, from, to}} = span, window, options) do
-    if on_the_line?(window),
-      do: each_placed_span(span, window, options),
-      else: written_spans(span, from, to, options)
+    if on_the_line?(window) do
+      each_placed_span(span, window, options)
+    else
+      written_spans(span, from, to, options)
+    end
   end
 
   defp each_placed_span(%Tempo{form: {:span, %Tempo{} = from, to}} = span, window, options) do
@@ -561,8 +690,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp each_placed_span(%Tempo{form: {:span, from, to}} = span, _window, options),
-    do: written_spans(span, from, to, options)
+  defp each_placed_span(%Tempo{form: {:span, from, to}} = span, _window, options) do
+    written_spans(span, from, to, options)
+  end
 
   # An open end of a placed span is placed where the window ends, as the open
   # end of a span with a year is.
@@ -641,7 +771,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp end_after(duration_or_open, _start, _from), do: duration_or_open
+  defp end_after(duration_or_open, _start, _from) do
+    duration_or_open
+  end
 
   defp read_in(%Placed{start: start, stop: stop, span: span}, calendar, metadata) do
     %Tempo{form: {:span, from, to}} = span
@@ -679,12 +811,18 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp overlapping(error, _set, _options), do: error
+  defp overlapping(error, _set, _options) do
+    error
+  end
 
-  defp overlaps_window?(%Placed{start: s, stop: e}, window) when is_integer(s) and is_integer(e),
-    do: Scale.overlap?({s, e}, window)
+  defp overlaps_window?(%Placed{start: s, stop: e}, window)
+       when is_integer(s) and is_integer(e) do
+    Scale.overlap?({s, e}, window)
+  end
 
-  defp overlaps_window?(_open, _window), do: true
+  defp overlaps_window?(_open, _window) do
+    true
+  end
 
   defp member_spans(members, options) do
     case Enum.split_with(members, &Conditions.conditional?/1) do
@@ -730,8 +868,13 @@ defmodule Tempo.Spans do
 
   @doc "Where a span starts, or 0 where it has no start on a line; a placed span knows."
   @spec start_position(Tempo.t() | Placed.t()) :: Scale.position()
-  def start_position(%Placed{start: start}) when is_integer(start), do: start
-  def start_position(%Placed{}), do: 0
+  def start_position(%Placed{start: start}) when is_integer(start) do
+    start
+  end
+
+  def start_position(%Placed{}) do
+    0
+  end
 
   def start_position(span) do
     case extent(span) do
@@ -740,7 +883,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp start_of(placed_or_span), do: start_position(placed_or_span)
+  defp start_of(placed_or_span) do
+    start_position(placed_or_span)
+  end
 
   # ── Selections ────────────────────────────────────────────────────────
 
@@ -779,8 +924,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp with_metadata(%Placed{} = placed, metadata),
-    do: Placed.update_span(placed, &%{&1 | metadata: metadata})
+  defp with_metadata(%Placed{} = placed, metadata) do
+    Placed.update_span(placed, &%{&1 | metadata: metadata})
+  end
 
   # A value with no year placed by a window on the line is the part of each
   # of its occurrences within the window (the set operations guide): placed
@@ -825,7 +971,10 @@ defmodule Tempo.Spans do
     covers = Enum.map(periods, &covering(&1, grain))
 
     with {:ok, picked} <- each_selected(covers, Unit.cyclic(units), options) do
-      {:ok, picked |> Enum.uniq() |> Enum.map(&%{&1 | metadata: value.metadata})}
+      {:ok,
+       picked
+       |> Enum.uniq()
+       |> Enum.map(&%{&1 | metadata: value.metadata})}
     end
   end
 
@@ -887,8 +1036,13 @@ defmodule Tempo.Spans do
     value
   end
 
-  defp on_the_line?(%Tempo{} = window), do: not match?({:cycle, _}, frame(window))
-  defp on_the_line?(_none), do: false
+  defp on_the_line?(%Tempo{} = window) do
+    not match?({:cycle, _}, frame(window))
+  end
+
+  defp on_the_line?(_none) do
+    false
+  end
 
   defp in_each_period(%Tempo{form: {:value, units}} = value, window, options) do
     with {:ok, periods} <- placed(window, []),
@@ -907,19 +1061,25 @@ defmodule Tempo.Spans do
     end)
   end
 
-  defp with_trailing(picked, [], _value), do: [picked]
+  defp with_trailing(picked, [], _value) do
+    [picked]
+  end
 
   defp with_trailing(%Tempo{form: {:value, units}} = picked, trailing, _value) do
     case Expand.expand(units ++ trailing, frame_of(picked)) do
       {:ok, values} ->
-        values |> Enum.take(Limit.values()) |> Enum.map(&%{picked | form: {:value, &1}})
+        values
+        |> Enum.take(Limit.values())
+        |> Enum.map(&%{picked | form: {:value, &1}})
 
       {:error, _} ->
         []
     end
   end
 
-  defp with_trailing(picked, _trailing, _value), do: [picked]
+  defp with_trailing(picked, _trailing, _value) do
+    [picked]
+  end
 
   # ── Several spans: plural ends, sets and several values ───────────────
 
@@ -929,12 +1089,16 @@ defmodule Tempo.Spans do
     %Tempo{form: {:value, a}} = from
     %Tempo{form: {:value, b}} = to
 
-    if Unit.date_units(a) == Unit.date_units(b) and not Unit.plain?(Unit.date_units(a)),
-      do: paired(span, from, to, options),
-      else: {:error, conversion(span, :several)}
+    if Unit.date_units(a) == Unit.date_units(b) and not Unit.plain?(Unit.date_units(a)) do
+      paired(span, from, to, options)
+    else
+      {:error, conversion(span, :several)}
+    end
   end
 
-  defp paired_ends(span, _options), do: {:error, conversion(span, :several)}
+  defp paired_ends(span, _options) do
+    {:error, conversion(span, :several)}
+  end
 
   defp paired(span, from, to, options) do
     with {:ok, froms} <- members(from, options),
@@ -959,8 +1123,13 @@ defmodule Tempo.Spans do
     |> in_member_order()
   end
 
-  defp in_member_order({:ok, reversed}), do: {:ok, Enum.reverse(reversed)}
-  defp in_member_order(error), do: error
+  defp in_member_order({:ok, reversed}) do
+    {:ok, Enum.reverse(reversed)}
+  end
+
+  defp in_member_order(error) do
+    error
+  end
 
   # A set held as a member carries its metadata to each of its occurrences,
   # beneath the occurrence's own: a holiday's name, on the day it falls and
@@ -975,7 +1144,9 @@ defmodule Tempo.Spans do
     )
   end
 
-  defp beneath(stream, _member), do: stream
+  defp beneath(stream, _member) do
+    stream
+  end
 
   # A set's members' spans, each in the order of time, are its spans in that
   # order: merged as they are asked for, since a member may have no end.
@@ -986,34 +1157,44 @@ defmodule Tempo.Spans do
   # the earliest head and putting back that member's next is a logarithmic
   # step, where a list scanned for the earliest made merging a set of n
   # members n² steps.
-  defp in_time_order(streams), do: merged(streams)
+  defp in_time_order(streams) do
+    merged(streams)
+  end
 
   @doc """
   Several sequences of placed spans, each in the order of time, as one
   sequence in that order, merged as they are asked for.
   """
   @spec merged([Enumerable.t()]) :: Enumerable.t()
-  def merged([stream]), do: stream
+  def merged([stream]) do
+    stream
+  end
 
   def merged(streams) do
     Stream.resource(
-      fn -> streams |> Enum.with_index() |> Enum.reduce(:gb_sets.new(), &put_head/2) end,
+      fn ->
+        streams
+        |> Enum.with_index()
+        |> Enum.reduce(:gb_sets.new(), &put_head/2)
+      end,
       &earliest/1,
       fn _heads -> :ok end
     )
   end
 
-  defp put_head({enumerable, place}, heads),
-    do:
-      put_next(
-        &Enumerable.reduce(enumerable, &1, fn span, _ -> {:suspend, span} end),
-        place,
-        heads
-      )
+  defp put_head({enumerable, place}, heads) do
+    put_next(
+      &Enumerable.reduce(enumerable, &1, fn span, _ -> {:suspend, span} end),
+      place,
+      heads
+    )
+  end
 
   # A sequence's next span, or its last, which a sequence that ends with it
   # (one taken to a count) gives as it halts, with no continuation.
-  defp put_next(:done, _place, heads), do: heads
+  defp put_next(:done, _place, heads) do
+    heads
+  end
 
   defp put_next(continuation, place, heads) do
     case continuation.({:cont, nil}) do
@@ -1032,8 +1213,13 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp plural_end(%Tempo{} = value), do: not singular?(value)
-  defp plural_end(_duration_or_open), do: false
+  defp plural_end(%Tempo{} = value) do
+    not singular?(value)
+  end
+
+  defp plural_end(_duration_or_open) do
+    false
+  end
 
   # An end that holds a set is each of its values, with the other end as written (`2026Y6M{1,15}D/P1D`).
   defp each_end(span, side, plural, options) do
@@ -1043,7 +1229,13 @@ defmodule Tempo.Spans do
   end
 
   defp end_span(%Tempo{form: {:span, from, to}} = span, side, value, options) do
-    {from, to} = if side == :from, do: {value, to}, else: {from, value}
+    {from, to} =
+      if side == :from do
+        {value, to}
+      else
+        {from, value}
+      end
+
     {:ok, [resolved]} = placed(%{span | form: {:span, from, to}}, options)
     resolved
   end
@@ -1082,7 +1274,14 @@ defmodule Tempo.Spans do
 
   def placed_in(%Tempo{form: {:span, from, to}} = span, %Tempo{form: {:value, _}} = window) do
     placed = %{span | form: {:span, placed_end(from, window), placed_end(to, window)}}
-    if placed == span, do: span, else: placed |> in_window(window) |> wrapped()
+
+    if placed == span do
+      span
+    else
+      placed
+      |> in_window(window)
+      |> wrapped()
+    end
   end
 
   def placed_in(%Tempo{form: {:every, first, bound, rule}} = recurrence, window) do
@@ -1091,25 +1290,42 @@ defmodule Tempo.Spans do
       | form: {:every, placed_in(first, window), placed_end(bound, window), rule}
     }
 
-    if placed == recurrence, do: recurrence, else: in_window(placed, window)
+    if placed == recurrence do
+      recurrence
+    else
+      in_window(placed, window)
+    end
   end
 
   # A set read from a stream is placed already: its members are come to one
   # at a time, and are not gone through to be placed.
   def placed_in(%Tempo{form: {kind, members}} = set, _window)
-      when kind in [:all, :one] and not is_list(members),
-      do: set
+      when kind in [:all, :one] and not is_list(members) do
+    set
+  end
 
   def placed_in(%Tempo{form: {kind, members}} = set, %Tempo{form: {:value, _}} = window)
       when kind in [:all, :one] do
     placed = %{set | form: {kind, Enum.map(members, &placed_in(&1, window))}}
-    if placed == set, do: set, else: in_window(placed, window)
+
+    if placed == set do
+      set
+    else
+      in_window(placed, window)
+    end
   end
 
-  def placed_in(value, _window), do: value
+  def placed_in(value, _window) do
+    value
+  end
 
-  defp placed_end(%Tempo{} = value, window), do: placed_in(value, window)
-  defp placed_end(other, _window), do: other
+  defp placed_end(%Tempo{} = value, window) do
+    placed_in(value, window)
+  end
+
+  defp placed_end(other, _window) do
+    other
+  end
 
   # A span that ran through its cycle's end (`T22H/T2H`, `12M/2M`) runs into
   # the next period once placed: its end is moved on by one cycle of the
@@ -1126,22 +1342,37 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp wrapped(span), do: span
+  defp wrapped(span) do
+    span
+  end
 
-  defp wrapped_to(span, from, to, {:ok, moved}),
-    do: %{span | form: {:span, from, value_at(moved, to, :end, span)}}
+  defp wrapped_to(span, from, to, {:ok, moved}) do
+    %{span | form: {:span, from, value_at(moved, to, :end, span)}}
+  end
 
-  defp wrapped_to(span, _from, _to, {:error, _}), do: span
+  defp wrapped_to(span, _from, _to, {:error, _}) do
+    span
+  end
 
   defp differing(%Tempo{form: {:value, a}}, %Tempo{form: {:value, b}}) do
     Enum.find_value(a, Unit.resolution(a), fn {unit, held} ->
-      if Keyword.get(b, unit) != held, do: unit
+      if Keyword.get(b, unit) != held do
+        unit
+      end
     end)
   end
 
-  defp cycle_of(unit) when unit in [:week, :day_of_week], do: %Duration{units: [week: 1]}
-  defp cycle_of(unit) when unit in [:month, :day, :day_of_year], do: %Duration{units: [year: 1]}
-  defp cycle_of(_clock), do: %Duration{units: [day: 1]}
+  defp cycle_of(unit) when unit in [:week, :day_of_week] do
+    %Duration{units: [week: 1]}
+  end
+
+  defp cycle_of(unit) when unit in [:month, :day, :day_of_year] do
+    %Duration{units: [year: 1]}
+  end
+
+  defp cycle_of(_clock) do
+    %Duration{units: [day: 1]}
+  end
 
   defp placed_under(value, cyclic, window_units, window) do
     coarsest = Unit.coarsest(cyclic)
@@ -1184,7 +1415,13 @@ defmodule Tempo.Spans do
   # carry none.
   def span_of(value, stop) do
     from = %{value | metadata: %{}}
-    to = if clock_resolution?(from), do: clock_end(from, stop), else: from
+
+    to =
+      if clock_resolution?(from) do
+        clock_end(from, stop)
+      else
+        from
+      end
 
     %Tempo{
       form: {:span, from, to},
@@ -1215,7 +1452,11 @@ defmodule Tempo.Spans do
             qualifications: nil
         }
 
-        if begins_at?(ended, stop), do: ended, else: as_the_zone_shows(value, units, stop)
+        if begins_at?(ended, stop) do
+          ended
+        else
+          as_the_zone_shows(value, units, stop)
+        end
     end
   end
 
@@ -1223,7 +1464,9 @@ defmodule Tempo.Spans do
   # offset about it: always on the floating line, and in a zone whose clock
   # does not change within a day of it. Elsewhere it is placed to see, since
   # the clock may skip or repeat where it would begin.
-  defp begins_at?(%Tempo{zone: nil, shift: nil}, _position), do: true
+  defp begins_at?(%Tempo{zone: nil, shift: nil}, _position) do
+    true
+  end
 
   defp begins_at?(%Tempo{zone: %Zone{name: name} = zone, shift: nil} = value, position)
        when is_binary(name) do
@@ -1233,9 +1476,13 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp begins_at?(value, position), do: placed_at?(value, position)
+  defp begins_at?(value, position) do
+    placed_at?(value, position)
+  end
 
-  defp placed_at?(value, position), do: match?({:ok, {^position, _}}, extent(value))
+  defp placed_at?(value, position) do
+    match?({:ok, {^position, _}}, extent(value))
+  end
 
   # A reading that ends where its zone's clock changes may end on no reading
   # of its own unit at its own shift: the half hour from midnight that ends
@@ -1248,19 +1495,28 @@ defmodule Tempo.Spans do
     %{value | form: {:value, shown}, qualifications: nil, shift: Zone.shift_of(offset)}
   end
 
-  defp as_the_zone_shows(value, units, stop),
-    do: %{value | form: {:value, clock_end_units(units, stop, value)}, qualifications: nil}
+  defp as_the_zone_shows(value, units, stop) do
+    %{value | form: {:value, clock_end_units(units, stop, value)}, qualifications: nil}
+  end
 
   defp clock_end_units(units, stop, value) do
-    if own_axis?(units),
-      do: Shift.rewritten(stop, units, frame_of(value)),
-      else: Walk.at_tick(Walk.wall(stop, frame_of(value)), written_unit(units), value.calendar)
+    if own_axis?(units) do
+      Shift.rewritten(stop, units, frame_of(value))
+    else
+      Walk.at_tick(Walk.wall(stop, frame_of(value)), written_unit(units), value.calendar)
+    end
   end
 
   defp written_unit(units) do
     case Unit.resolution(units) do
-      :microsecond -> {:microsecond, units |> Keyword.fetch!(:microsecond) |> elem(1)}
-      unit -> unit
+      :microsecond ->
+        {:microsecond,
+         units
+         |> Keyword.fetch!(:microsecond)
+         |> elem(1)}
+
+      unit ->
+        unit
     end
   end
 
@@ -1294,10 +1550,13 @@ defmodule Tempo.Spans do
   # Each end resolved, with the position it stands at: a value where it was,
   # a duration end at the position the span's extent gave it, an open end at
   # the window's edge where a window places it and at none otherwise.
-  defp resolved_end(%Tempo{} = value, start, _stop, :from, _span, _options),
-    do: {:ok, value, start}
+  defp resolved_end(%Tempo{} = value, start, _stop, :from, _span, _options) do
+    {:ok, value, start}
+  end
 
-  defp resolved_end(%Tempo{} = value, _start, stop, :to, _span, _options), do: {:ok, value, stop}
+  defp resolved_end(%Tempo{} = value, _start, stop, :to, _span, _options) do
+    {:ok, value, stop}
+  end
 
   # A duration end is the period, at the other end's resolution, where the span begins or ends.
   defp resolved_end(%Duration{} = duration, _start, stop, :to, span, _options) do
@@ -1310,11 +1569,14 @@ defmodule Tempo.Spans do
     {:ok, value_at(start, finer_model(to, duration), :start, span), start}
   end
 
-  defp resolved_end(:open, _start, _stop, side, span, options),
-    do: open_end(Keyword.get(options, :within), side, span)
+  defp resolved_end(:open, _start, _stop, side, span, options) do
+    open_end(Keyword.get(options, :within), side, span)
+  end
 
   # An open end stays open, or is placed where the window begins or ends.
-  defp open_end(nil, _side, _span), do: {:ok, :open, nil}
+  defp open_end(nil, _side, _span) do
+    {:ok, :open, nil}
+  end
 
   defp open_end(%Tempo{} = window, side, %Tempo{form: {:span, from, to}} = span) do
     with :ok <- placeable(span),
@@ -1324,8 +1586,13 @@ defmodule Tempo.Spans do
   end
 
   # A window open at the side it is asked for places nothing there.
-  defp placed_end(:from, {nil, _wstop}, _ends, _window, _span), do: {:ok, :open, nil}
-  defp placed_end(:to, {_wstart, nil}, _ends, _window, _span), do: {:ok, :open, nil}
+  defp placed_end(:from, {nil, _wstop}, _ends, _window, _span) do
+    {:ok, :open, nil}
+  end
+
+  defp placed_end(:to, {_wstart, nil}, _ends, _window, _span) do
+    {:ok, :open, nil}
+  end
 
   defp placed_end(:from, {wstart, _wstop}, {_from, to}, window, span) do
     value = written_at(wstart, model_of(to, window), edge_of(window, :from), :start, span)
@@ -1383,24 +1650,40 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp model_of(%Tempo{} = value, _window), do: value
-  defp model_of(_other, %Tempo{form: {:value, _}} = window), do: window
-  defp model_of(_other, %Tempo{form: {:span, from, to}}), do: first_value([from, to])
+  defp model_of(%Tempo{} = value, _window) do
+    value
+  end
+
+  defp model_of(_other, %Tempo{form: {:value, _}} = window) do
+    window
+  end
+
+  defp model_of(_other, %Tempo{form: {:span, from, to}}) do
+    first_value([from, to])
+  end
 
   # A duration of hours from a date ends at a time of day: the model takes the duration's finest unit when finer.
   defp finer_model(%Tempo{form: {:value, units}} = model, %Duration{units: duration_units}) do
     {finest, _} = List.last(duration_units)
 
-    if Unit.compare(Unit.resolution(units), finest) == :lt and Unit.clock?(finest),
-      do: %{model | form: {:value, Unit.date_units(units) ++ clock_minima(finest)}},
-      else: %{model | form: {:value, Shift.finer_fraction(units, duration_units)}}
+    if Unit.compare(Unit.resolution(units), finest) == :lt and Unit.clock?(finest) do
+      %{model | form: {:value, Unit.date_units(units) ++ clock_minima(finest)}}
+    else
+      %{model | form: {:value, Shift.finer_fraction(units, duration_units)}}
+    end
   end
 
   defp clock_minima(finest) do
     [:hour, :minute, :second, :microsecond]
     |> Enum.take_while(&(&1 != finest))
     |> Enum.map(&{&1, 0})
-    |> Kernel.++(if finest == :microsecond, do: [microsecond: {0, 6}], else: [{finest, 0}])
+    |> Kernel.++(
+      if finest == :microsecond do
+        [microsecond: {0, 6}]
+      else
+        [{finest, 0}]
+      end
+    )
   end
 
   @doc """
@@ -1457,9 +1740,19 @@ defmodule Tempo.Spans do
     {:ok, length} = Scale.cycle_length(coarsest, span.calendar)
 
     ticks =
-      if kind == :end and position == length, do: position, else: Integer.mod(position, length)
+      if kind == :end and position == length do
+        position
+      else
+        Integer.mod(position, length)
+      end
 
-    ticks = if kind == :end and not clock_unit?(written_unit(units)), do: ticks - 1, else: ticks
+    ticks =
+      if kind == :end and not clock_unit?(written_unit(units)) do
+        ticks - 1
+      else
+        ticks
+      end
+
     units = Scale.cycle_units(ticks, coarsest, written_unit(units), span.calendar)
     %{model | form: {:value, units}, qualifications: nil}
   end
@@ -1494,31 +1787,56 @@ defmodule Tempo.Spans do
       end
 
     value = %{model | form: {:value, units}, qualifications: nil, shift: model.shift}
-    if clock_unit?(resolution), do: at_its_showing(value, position, frame), else: value
+
+    if clock_unit?(resolution) do
+      at_its_showing(value, position, frame)
+    else
+      value
+    end
   end
 
   # A reading of the clock that a zone shows twice is written, at its second
   # showing, with the shift the clock has then: the end of the hour from 00:00
   # on a day the clock goes back from 02:00 is 01:00 at the second showing,
   # and with no shift it would be read as the first, an hour earlier.
-  defp at_its_showing(%Tempo{shift: nil} = value, position, %{zone: zone}),
-    do: Zone.at_showing(value, zone, position)
+  defp at_its_showing(%Tempo{shift: nil} = value, position, %{zone: zone}) do
+    Zone.at_showing(value, zone, position)
+  end
 
-  defp at_its_showing(value, _position, _frame), do: value
+  defp at_its_showing(value, _position, _frame) do
+    value
+  end
 
   # A time of day on a week date or an ordinal date is written on that date's own axis.
-  defp own_axis?(units),
-    do: Keyword.has_key?(units, :week) or Keyword.has_key?(units, :day_of_year)
+  defp own_axis?(units) do
+    Keyword.has_key?(units, :week) or Keyword.has_key?(units, :day_of_year)
+  end
 
   @doc "Whether a unit, or a part of a second with its precision, is of the clock."
   @spec clock_unit?(Unit.t() | {:microsecond, 1..6}) :: boolean()
-  def clock_unit?({:microsecond, _}), do: true
-  def clock_unit?(unit), do: Unit.clock?(unit)
+  def clock_unit?({:microsecond, _}) do
+    true
+  end
 
-  defp day_unit(unit) when unit in [:day, :day_of_week, :day_of_year], do: :day
-  defp day_unit(unit) when unit in [:month, :traditional_month, :season], do: :month
-  defp day_unit(unit) when unit in [:year, :decade, :century, :week, :quarter], do: unit
-  defp day_unit(_unit), do: :day
+  def clock_unit?(unit) do
+    Unit.clock?(unit)
+  end
+
+  defp day_unit(unit) when unit in [:day, :day_of_week, :day_of_year] do
+    :day
+  end
+
+  defp day_unit(unit) when unit in [:month, :traditional_month, :season] do
+    :month
+  end
+
+  defp day_unit(unit) when unit in [:year, :decade, :century, :week, :quarter] do
+    unit
+  end
+
+  defp day_unit(_unit) do
+    :day
+  end
 
   @doc """
   The value at a position, written to a model value's resolution in a
@@ -1531,7 +1849,11 @@ defmodule Tempo.Spans do
           Tempo.t()
   def at_position(position, %Tempo{} = model, kind, calendar, zone) do
     model =
-      if model.calendar == calendar and not season?(model), do: model, else: day_model(model)
+      if model.calendar == calendar and not season?(model) do
+        model
+      else
+        day_model(model)
+      end
 
     # In a named zone the ends are its wall readings, with no shift of their
     # own. With none, an end that an operand wrote in a zone has that zone no
@@ -1542,20 +1864,32 @@ defmodule Tempo.Spans do
   end
 
   # A season is no unit a position is written at: its ends are days.
-  defp season?(%Tempo{form: {:value, units}}), do: Keyword.has_key?(units, :season)
-  defp season?(_model), do: false
+  defp season?(%Tempo{form: {:value, units}}) do
+    Keyword.has_key?(units, :season)
+  end
 
-  defp placed_model(%Tempo{} = model, %Zone{}), do: %{model | shift: nil}
+  defp season?(_model) do
+    false
+  end
 
-  defp placed_model(%Tempo{zone: %Zone{}, shift: nil} = model, nil),
-    do: %{model | zone: nil, shift: [hour: 0]}
+  defp placed_model(%Tempo{} = model, %Zone{}) do
+    %{model | shift: nil}
+  end
 
-  defp placed_model(%Tempo{} = model, nil), do: model
+  defp placed_model(%Tempo{zone: %Zone{}, shift: nil} = model, nil) do
+    %{model | zone: nil, shift: [hour: 0]}
+  end
+
+  defp placed_model(%Tempo{} = model, nil) do
+    model
+  end
 
   defp day_model(%Tempo{form: {:value, units}} = model) do
-    if Unit.clock?(Unit.resolution(units)),
-      do: model,
-      else: %{model | form: {:value, [year: 1, month: 1, day: 1]}}
+    if Unit.clock?(Unit.resolution(units)) do
+      model
+    else
+      %{model | form: {:value, [year: 1, month: 1, day: 1]}}
+    end
   end
 
   # ── Windows ───────────────────────────────────────────────────────────
@@ -1567,26 +1901,51 @@ defmodule Tempo.Spans do
   @spec windowed(Enumerable.t(), keyword()) :: Enumerable.t()
   def windowed(stream, options) do
     case window_extent(options[:within]) do
-      {:ok, {start, stop}} -> stream |> dropped_before(start) |> taken_before(stop)
-      _none -> stream
+      {:ok, {start, stop}} ->
+        stream
+        |> dropped_before(start)
+        |> taken_before(stop)
+
+      _none ->
+        stream
     end
   end
 
   @doc "The extent of a window, or `:none` for no window."
   @spec window_extent(Tempo.t() | nil) :: {:ok, extent()} | {:error, Exception.t()} | :none
-  def window_extent(%Tempo{} = window), do: extent(window)
-  def window_extent(_none), do: :none
+  def window_extent(%Tempo{} = window) do
+    extent(window)
+  end
 
-  defp dropped_before(stream, nil), do: stream
-  defp dropped_before(stream, start), do: Stream.drop_while(stream, &ends_by?(&1, start))
+  def window_extent(_none) do
+    :none
+  end
 
-  defp taken_before(stream, nil), do: stream
-  defp taken_before(stream, stop), do: Stream.take_while(stream, &starts_before?(&1, stop))
+  defp dropped_before(stream, nil) do
+    stream
+  end
+
+  defp dropped_before(stream, start) do
+    Stream.drop_while(stream, &ends_by?(&1, start))
+  end
+
+  defp taken_before(stream, nil) do
+    stream
+  end
+
+  defp taken_before(stream, stop) do
+    Stream.take_while(stream, &starts_before?(&1, stop))
+  end
 
   @doc "Whether a span, placed or not, ends at or before a position; an open end does not."
   @spec ends_by?(Tempo.t() | Placed.t(), Scale.position()) :: boolean()
-  def ends_by?(%Placed{stop: stop}, start) when is_integer(stop), do: stop <= start
-  def ends_by?(%Placed{}, _start), do: false
+  def ends_by?(%Placed{stop: stop}, start) when is_integer(stop) do
+    stop <= start
+  end
+
+  def ends_by?(%Placed{}, _start) do
+    false
+  end
 
   def ends_by?(occurrence, start) do
     case extent(occurrence) do
@@ -1597,10 +1956,13 @@ defmodule Tempo.Spans do
 
   @doc "Whether a span, placed or not, starts before a position; an open start does."
   @spec starts_before?(Tempo.t() | Placed.t(), Scale.position()) :: boolean()
-  def starts_before?(%Placed{start: start}, stop) when is_integer(start),
-    do: Scale.compare(start, stop) == :lt
+  def starts_before?(%Placed{start: start}, stop) when is_integer(start) do
+    Scale.compare(start, stop) == :lt
+  end
 
-  def starts_before?(%Placed{start: nil}, _stop), do: true
+  def starts_before?(%Placed{start: nil}, _stop) do
+    true
+  end
 
   def starts_before?(occurrence, stop) do
     case extent(occurrence) do
@@ -1648,23 +2010,33 @@ defmodule Tempo.Spans do
   end
 
   # A set read from a stream: its members as they come, those a window holds when one is given.
-  def members(%Tempo{form: {:all, members}}, options), do: {:ok, windowed(members, options)}
+  def members(%Tempo{form: {:all, members}}, options) do
+    {:ok, windowed(members, options)}
+  end
 
-  def members(%Tempo{form: {:one, members}}, _options), do: {:ok, members}
+  def members(%Tempo{form: {:one, members}}, _options) do
+    {:ok, members}
+  end
 
-  def members(%Tempo{form: {:every, _, _, _}} = recurrence, options),
-    do: spans(recurrence, options)
+  def members(%Tempo{form: {:every, _, _, _}} = recurrence, options) do
+    spans(recurrence, options)
+  end
 
-  def members(%Tempo{form: {:span, _, _}} = span, options), do: spans(span, options)
+  def members(%Tempo{form: {:span, _, _}} = span, options) do
+    spans(span, options)
+  end
 
-  def members(%Tempo{form: {:when, _, read_in: _}} = converted, options),
-    do: spans(converted, options)
+  def members(%Tempo{form: {:when, _, read_in: _}} = converted, options) do
+    spans(converted, options)
+  end
 
-  def members(%Tempo{form: {:when, _, _}} = member, _options),
-    do: {:error, conversion(member, :conditions)}
+  def members(%Tempo{form: {:when, _, _}} = member, _options) do
+    {:error, conversion(member, :conditions)}
+  end
 
-  def members(%Duration{} = duration, _options),
-    do: {:error, conversion(duration, :bare_duration)}
+  def members(%Duration{} = duration, _options) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   # A value with no year placed by a window, as `placed_value_spans/3`
   # places it: each part of it within the window, a value where the window
@@ -1711,9 +2083,11 @@ defmodule Tempo.Spans do
 
   # ── Errors ────────────────────────────────────────────────────────────
 
-  defp conversion(expression, {:no_such_value, _}),
-    do: ConversionError.exception(value: expression, reason: :no_such_value)
+  defp conversion(expression, {:no_such_value, _}) do
+    ConversionError.exception(value: expression, reason: :no_such_value)
+  end
 
-  defp conversion(expression, reason),
-    do: ConversionError.exception(value: expression, reason: reason)
+  defp conversion(expression, reason) do
+    ConversionError.exception(value: expression, reason: reason)
+  end
 end

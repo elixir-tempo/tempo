@@ -40,9 +40,11 @@ defmodule Tempo.Rfc5545ExamplesTest do
     listed = length(example.occurrences) + length(example.excluded)
 
     occurrences =
-      if Tempo.bounded?(recurrence),
-        do: Enum.to_list(recurrence),
-        else: Enum.take(recurrence, listed)
+      if Tempo.bounded?(recurrence) do
+        Enum.to_list(recurrence)
+      else
+        Enum.take(recurrence, listed)
+      end
 
     occurrences
     |> Enum.map(&occurrence/1)
@@ -50,12 +52,18 @@ defmodule Tempo.Rfc5545ExamplesTest do
   end
 
   defp occurrence(span) do
-    {:ok, at} = span |> Interval.from() |> Tempo.to_datetime()
+    {:ok, at} =
+      span
+      |> Interval.from()
+      |> Tempo.to_datetime()
+
     {{at.year, at.month, at.day}, {at.hour, at.minute}, at.zone_abbr}
   end
 
   # The examples are read once, and each test takes its own by number.
-  defp example(index), do: Enum.at(Rfc5545Examples.all(), index)
+  defp example(index) do
+    Enum.at(Rfc5545Examples.all(), index)
+  end
 
   for {example, index} <- Enum.with_index(Rfc5545Examples.all()), rule <- example.rules do
     test "#{example.title}: #{rule}" do
@@ -66,9 +74,11 @@ defmodule Tempo.Rfc5545ExamplesTest do
       given = occurrences(recurrence, example)
       listed = example.occurrences
 
-      if example.complete? and Tempo.bounded?(recurrence),
-        do: assert(given == listed),
-        else: assert(Enum.take(given, length(listed)) == listed)
+      if example.complete? and Tempo.bounded?(recurrence) do
+        assert(given == listed)
+      else
+        assert(Enum.take(given, length(listed)) == listed)
+      end
     end
   end
 

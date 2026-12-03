@@ -19,14 +19,27 @@ defmodule Tempo.ParseError do
   @type t :: %__MODULE__{text: String.t(), rest: String.t() | nil, reason: term(), as: String.t()}
 
   @impl true
-  def exception(bindings) when is_list(bindings), do: struct!(__MODULE__, bindings)
+  def exception(bindings) when is_list(bindings) do
+    struct!(__MODULE__, bindings)
+  end
 
   @impl true
   def message(%__MODULE__{text: text, rest: rest, reason: reason, as: as}) do
-    where = if is_binary(rest) and rest != "", do: " at #{inspect(rest)}", else: ""
+    where =
+      if is_binary(rest) and rest != "" do
+        " at #{inspect(rest)}"
+      else
+        ""
+      end
+
     "Cannot read #{inspect(text)} as #{as}#{where}: #{describe(reason)}"
   end
 
-  defp describe(reason) when is_binary(reason), do: reason
-  defp describe(reason), do: inspect(reason)
+  defp describe(reason) when is_binary(reason) do
+    reason
+  end
+
+  defp describe(reason) do
+    inspect(reason)
+  end
 end

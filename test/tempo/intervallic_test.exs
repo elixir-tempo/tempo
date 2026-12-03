@@ -16,9 +16,17 @@ defmodule Tempo.IntervallicTest do
     %Booking{guest: guest, check_in: from, check_out: to}
   end
 
-  defp alice, do: booking("Alice", ~o"2026-06-15", ~o"2026-06-18")
-  defp bob, do: booking("Bob", ~o"2026-06-20", ~o"2026-06-22")
-  defp carol, do: booking("Carol", ~o"2026-06-01", ~o"2026-06-03")
+  defp alice do
+    booking("Alice", ~o"2026-06-15", ~o"2026-06-18")
+  end
+
+  defp bob do
+    booking("Bob", ~o"2026-06-20", ~o"2026-06-22")
+  end
+
+  defp carol do
+    booking("Carol", ~o"2026-06-01", ~o"2026-06-03")
+  end
 
   defp guests(set) do
     set

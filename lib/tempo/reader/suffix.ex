@@ -31,7 +31,11 @@ defmodule Tempo.Reader.Suffix do
   defp brackets(text, acc) do
     case last_bracket(text) do
       {body, content} ->
-        if suffix?(content), do: brackets(body, [content | acc]), else: {:ok, text, acc}
+        if suffix?(content) do
+          brackets(body, [content | acc])
+        else
+          {:ok, text, acc}
+        end
 
       :none ->
         {:ok, text, acc}
@@ -40,7 +44,11 @@ defmodule Tempo.Reader.Suffix do
 
   defp last_bracket(text) do
     if String.ends_with?(text, "]") and String.contains?(text, "[") do
-      {start, _} = text |> :binary.matches("[") |> List.last()
+      {start, _} =
+        text
+        |> :binary.matches("[")
+        |> List.last()
+
       {binary_part(text, 0, start), binary_part(text, start + 1, byte_size(text) - start - 2)}
     else
       :none
@@ -48,22 +56,27 @@ defmodule Tempo.Reader.Suffix do
   end
 
   # A suffix is a zone name, an offset, or a key=values; a set's members are none of these.
-  defp suffix?(""), do: false
+  defp suffix?("") do
+    false
+  end
 
   defp suffix?(content) do
     content = String.trim_leading(content, "!")
     zone_name?(content) or offset?(content) or tag?(content)
   end
 
-  defp zone_name?(content),
-    do:
-      String.match?(content, ~r/\A[A-Za-z._][A-Za-z0-9._+-]*(\/[A-Za-z._][A-Za-z0-9._+-]*)*\z/) and
-        not String.contains?(content, "=")
+  defp zone_name?(content) do
+    String.match?(content, ~r/\A[A-Za-z._][A-Za-z0-9._+-]*(\/[A-Za-z._][A-Za-z0-9._+-]*)*\z/) and
+      not String.contains?(content, "=")
+  end
 
-  defp offset?(content), do: String.match?(content, ~r/\A[+-][0-9]{2}:[0-9]{2}\z/)
+  defp offset?(content) do
+    String.match?(content, ~r/\A[+-][0-9]{2}:[0-9]{2}\z/)
+  end
 
-  defp tag?(content),
-    do: String.match?(content, ~r/\A[a-z_][a-z0-9_-]*=[A-Za-z0-9]+(-[A-Za-z0-9]+)*\z/)
+  defp tag?(content) do
+    String.match?(content, ~r/\A[a-z_][a-z0-9_-]*=[A-Za-z0-9]+(-[A-Za-z0-9]+)*\z/)
+  end
 
   defp interpret(brackets) do
     Enum.reduce_while(
@@ -135,16 +148,25 @@ defmodule Tempo.Reader.Suffix do
         {:ok, %{suffix | week_start: Enum.join(values, "-")}}
 
       _ ->
-        if critical,
-          do: {:error, {:critical, content}},
-          else: {:ok, %{suffix | tags: Map.put_new(suffix.tags, key, values)}}
+        if critical do
+          {:error, {:critical, content}}
+        else
+          {:ok, %{suffix | tags: Map.put_new(suffix.tags, key, values)}}
+        end
     end
   end
 
   defp offset_minutes(<<sign, h::binary-size(2), ":", m::binary-size(2)>>) do
     {:ok, hours, ""} = Number.digits(h)
     {:ok, minutes, ""} = Number.digits(m)
-    factor = if sign == ?-, do: -1, else: 1
+
+    factor =
+      if sign == ?- do
+        -1
+      else
+        1
+      end
+
     factor * (hours * 60 + minutes)
   end
 end

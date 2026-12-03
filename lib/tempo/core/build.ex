@@ -56,8 +56,9 @@ defmodule Tempo.Build do
   @spec parts(term(), module()) :: {:ok, Tempo.selection()} | {:error, Exception.t()}
   def parts(parts, calendar \\ Tempo.Calendar.default())
 
-  def parts(%Tempo{form: {:value, [selection: parts]}, calendar: own}, calendar),
-    do: {:ok, Select.weekdays_in(parts, own, calendar)}
+  def parts(%Tempo{form: {:value, [selection: parts]}, calendar: own}, calendar) do
+    {:ok, Select.weekdays_in(parts, own, calendar)}
+  end
 
   def parts(parts, calendar) when is_list(parts) do
     with :ok <- known(parts),
@@ -66,8 +67,9 @@ defmodule Tempo.Build do
     end
   end
 
-  def parts(other, _calendar),
-    do: {:error, argument("a selection is a keyword list of parts, not #{inspect(other)}")}
+  def parts(other, _calendar) do
+    {:error, argument("a selection is a keyword list of parts, not #{inspect(other)}")}
+  end
 
   defp known(parts) do
     cond do
@@ -85,7 +87,9 @@ defmodule Tempo.Build do
     end
   end
 
-  defp listed, do: Enum.map_join(@parts, ", ", &inspect/1)
+  defp listed do
+    Enum.map_join(@parts, ", ", &inspect/1)
+  end
 
   defp each_part(parts, calendar) do
     Enum.reduce_while(parts, {:ok, []}, fn part, {:ok, held} ->
@@ -96,31 +100,40 @@ defmodule Tempo.Build do
     end)
   end
 
-  defp part({:event, name}, _calendar) when is_binary(name), do: {:ok, {:event, {name, nil}}}
+  defp part({:event, name}, _calendar) when is_binary(name) do
+    {:ok, {:event, {name, nil}}}
+  end
 
-  defp part({:event, {name, _} = event}, _calendar) when is_binary(name),
-    do: {:ok, {:event, event}}
+  defp part({:event, {name, _} = event}, _calendar) when is_binary(name) do
+    {:ok, {:event, event}}
+  end
 
-  defp part({:window, %Duration{} = length}, _calendar), do: {:ok, {:window, length}}
+  defp part({:window, %Duration{} = length}, _calendar) do
+    {:ok, {:window, length}}
+  end
 
-  defp part({:skip, direction}, _calendar) when direction in [:forward, :backward],
-    do: {:ok, {:skip, direction}}
+  defp part({:skip, direction}, _calendar) when direction in [:forward, :backward] do
+    {:ok, {:skip, direction}}
+  end
 
-  defp part({:skip, other}, _calendar),
-    do: {:error, argument(":skip of a selection is :forward or :backward, not #{inspect(other)}")}
+  defp part({:skip, other}, _calendar) do
+    {:error, argument(":skip of a selection is :forward or :backward, not #{inspect(other)}")}
+  end
 
   # A lunisolar calendar's month as it is named: its number, or its leap month.
-  defp part({:traditional_month, {month, :leap}}, _calendar) when is_integer(month),
-    do: {:ok, {:traditional_month, {month, :leap}}}
+  defp part({:traditional_month, {month, :leap}}, _calendar) when is_integer(month) do
+    {:ok, {:traditional_month, {month, :leap}}}
+  end
 
   defp part({:roll, convention}, _calendar) do
-    if convention in Workdays.conventions(),
-      do: {:ok, {:roll, convention}},
-      else:
-        {:error,
-         argument(
-           ":roll of a selection is one of #{inspect(Workdays.conventions())}, not #{inspect(convention)}"
-         )}
+    if convention in Workdays.conventions() do
+      {:ok, {:roll, convention}}
+    else
+      {:error,
+       argument(
+         ":roll of a selection is one of #{inspect(Workdays.conventions())}, not #{inspect(convention)}"
+       )}
+    end
   end
 
   defp part({:selection, nested}, calendar) do
@@ -134,27 +147,31 @@ defmodule Tempo.Build do
     with {:ok, each} <- each_selection(each, calendar), do: {:ok, {:all, each}}
   end
 
-  defp part({:all, other}, _calendar),
-    do: {:error, argument(":all of a selection is a list of selections, not #{inspect(other)}")}
+  defp part({:all, other}, _calendar) do
+    {:error, argument(":all of a selection is a list of selections, not #{inspect(other)}")}
+  end
 
-  defp part({unit, %Range{} = range}, _calendar) when unit in @units or unit == :instance,
-    do: {:ok, {unit, [range]}}
+  defp part({unit, %Range{} = range}, _calendar) when unit in @units or unit == :instance do
+    {:ok, {unit, [range]}}
+  end
 
   defp part({unit, held}, _calendar)
-       when (unit in @units or unit == :instance) and is_integer(held),
-       do: {:ok, {unit, held}}
+       when (unit in @units or unit == :instance) and is_integer(held) do
+    {:ok, {unit, held}}
+  end
 
   defp part({unit, held}, _calendar)
        when (unit in @units or unit == :instance) and is_list(held) do
-    if Enum.all?(held, &(is_integer(&1) or is_struct(&1, Range))),
-      do: {:ok, {unit, held}},
-      else:
-        {:error,
-         argument("#{inspect(unit)} takes whole numbers and ranges, not #{inspect(held)}")}
+    if Enum.all?(held, &(is_integer(&1) or is_struct(&1, Range))) do
+      {:ok, {unit, held}}
+    else
+      {:error, argument("#{inspect(unit)} takes whole numbers and ranges, not #{inspect(held)}")}
+    end
   end
 
-  defp part({key, held}, _calendar),
-    do: {:error, argument("#{inspect(key)} of a selection does not take #{inspect(held)}")}
+  defp part({key, held}, _calendar) do
+    {:error, argument("#{inspect(key)} of a selection does not take #{inspect(held)}")}
+  end
 
   defp each_selection(each, calendar) do
     Enum.reduce_while(each, {:ok, []}, fn selection, {:ok, held} ->
@@ -185,8 +202,9 @@ defmodule Tempo.Build do
       nested ++ all ++ events ++ by_order(days) ++ rolls ++ by_order(times) ++ last
   end
 
-  defp by_order(units),
-    do: Enum.sort_by(units, fn {unit, _} -> Enum.find_index(@units, &(&1 == unit)) end)
+  defp by_order(units) do
+    Enum.sort_by(units, fn {unit, _} -> Enum.find_index(@units, &(&1 == unit)) end)
+  end
 
   # ── A recurrence ──────────────────────────────────────────────────────
 
@@ -210,43 +228,58 @@ defmodule Tempo.Build do
     end
   end
 
-  defp cadence(%Duration{units: [_ | _]} = cadence), do: {:ok, cadence}
+  defp cadence(%Duration{units: [_ | _]} = cadence) do
+    {:ok, cadence}
+  end
 
   defp cadence([_ | _] = units) do
     Duration.new(units)
   end
 
-  defp cadence(other),
-    do: {:error, argument("a cadence is a duration or its units, not #{inspect(other)}")}
+  defp cadence(other) do
+    {:error, argument("a cadence is a duration or its units, not #{inspect(other)}")}
+  end
 
   # The first repeat: from a value, from each member of a set (a domain), or with no start.
-  defp first(nil, nil, cadence),
-    do: {:ok, %Tempo{form: {:span, :open, cadence}}}
+  defp first(nil, nil, cadence) do
+    {:ok, %Tempo{form: {:span, :open, cadence}}}
+  end
 
   # A recurrence counted back from where it ends (`R5/P1M/2026-06-01`).
-  defp first(nil, %Tempo{form: {:value, _}} = to, cadence),
-    do: {:ok, %Tempo{form: {:span, cadence, to}, calendar: to.calendar, zone: to.zone}}
+  defp first(nil, %Tempo{form: {:value, _}} = to, cadence) do
+    {:ok, %Tempo{form: {:span, cadence, to}, calendar: to.calendar, zone: to.zone}}
+  end
 
-  defp first(nil, other, _cadence),
-    do: {:error, argument(":to is the value a recurrence ends with, not #{inspect(other)}")}
+  defp first(nil, other, _cadence) do
+    {:error, argument(":to is the value a recurrence ends with, not #{inspect(other)}")}
+  end
 
-  defp first(%Tempo{form: {kind, _}} = from, nil, cadence) when kind in [:value, :all, :one],
-    do: {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
+  defp first(%Tempo{form: {kind, _}} = from, nil, cadence) when kind in [:value, :all, :one] do
+    {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
+  end
 
-  defp first(%Tempo{form: {:when, _, _}} = from, nil, cadence),
-    do: {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
+  defp first(%Tempo{form: {:when, _, _}} = from, nil, cadence) do
+    {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
+  end
 
-  defp first(_from, %Tempo{}, _cadence),
-    do: {:error, argument("a recurrence starts at :from or ends at :to, not both")}
+  defp first(_from, %Tempo{}, _cadence) do
+    {:error, argument("a recurrence starts at :from or ends at :to, not both")}
+  end
 
-  defp first(other, nil, _cadence),
-    do: {:error, argument(":from is a value, or a set as a domain, not #{inspect(other)}")}
+  defp first(other, nil, _cadence) do
+    {:error, argument(":from is a value, or a set as a domain, not #{inspect(other)}")}
+  end
 
   # A recurrence with no start is in the calendar given; one with a start
   # is in its start's, which a calendar given must be.
   # A calendar given is validated before it is compared with a start's.
-  defp in_calendar(first, nil), do: {:ok, first}
-  defp in_calendar(%Tempo{calendar: calendar} = first, calendar), do: {:ok, first}
+  defp in_calendar(first, nil) do
+    {:ok, first}
+  end
+
+  defp in_calendar(%Tempo{calendar: calendar} = first, calendar) do
+    {:ok, first}
+  end
 
   defp in_calendar(first, calendar) do
     with {:ok, calendar} <- Tempo.Calendar.validate(calendar) do
@@ -254,19 +287,22 @@ defmodule Tempo.Build do
     end
   end
 
-  defp calendar_of_first(%Tempo{form: {:span, :open, _cadence}} = first, calendar),
-    do: {:ok, %{first | calendar: calendar}}
+  defp calendar_of_first(%Tempo{form: {:span, :open, _cadence}} = first, calendar) do
+    {:ok, %{first | calendar: calendar}}
+  end
 
-  defp calendar_of_first(_first, calendar),
-    do:
-      {:error,
-       argument(
-         ":calendar is the calendar of a recurrence with no :from, or that of its :from, not #{inspect(calendar)}"
-       )}
+  defp calendar_of_first(_first, calendar) do
+    {:error,
+     argument(
+       ":calendar is the calendar of a recurrence with no :from, or that of its :from, not #{inspect(calendar)}"
+     )}
+  end
 
   # A domain filtered to some of its years (`R/..e`, `R/{2017Y..}l`): every
   # year where the recurrence has no start, or those of the set it starts in.
-  defp in_years(first, nil), do: {:ok, first}
+  defp in_years(first, nil) do
+    {:ok, first}
+  end
 
   defp in_years(%Tempo{form: {:span, :open, cadence}} = first, filter)
        when filter in @year_filters do
@@ -275,30 +311,45 @@ defmodule Tempo.Build do
   end
 
   defp in_years(%Tempo{form: {:span, %Tempo{form: {:all, _}} = domain, cadence}} = first, filter)
-       when filter in @year_filters,
-       do: {:ok, %{first | form: {:span, filtered(domain, filter), cadence}}}
+       when filter in @year_filters do
+    {:ok, %{first | form: {:span, filtered(domain, filter), cadence}}}
+  end
 
-  defp in_years(_first, filter) when filter in @year_filters,
-    do:
-      {:error, argument(":years filters a domain, a set given as :from, or every year with none")}
+  defp in_years(_first, filter) when filter in @year_filters do
+    {:error, argument(":years filters a domain, a set given as :from, or every year with none")}
+  end
 
-  defp in_years(_first, filter),
-    do: {:error, argument(":years is one of #{inspect(@year_filters)}, not #{inspect(filter)}")}
+  defp in_years(_first, filter) do
+    {:error, argument(":years is one of #{inspect(@year_filters)}, not #{inspect(filter)}")}
+  end
 
-  defp filtered(domain, filter),
-    do: %Tempo{form: {:when, domain, years: filter}, calendar: domain.calendar, zone: domain.zone}
+  defp filtered(domain, filter) do
+    %Tempo{form: {:when, domain, years: filter}, calendar: domain.calendar, zone: domain.zone}
+  end
 
-  defp bound(nil, nil), do: {:ok, :infinity}
-  defp bound(count, nil) when is_integer(count) and count > 0, do: {:ok, count}
-  defp bound(nil, %Tempo{form: {:value, _}} = until), do: {:ok, until}
+  defp bound(nil, nil) do
+    {:ok, :infinity}
+  end
 
-  defp bound(count, until) when not is_nil(count) and not is_nil(until),
-    do: {:error, argument("a recurrence ends by :count or by :until, not by both")}
+  defp bound(count, nil) when is_integer(count) and count > 0 do
+    {:ok, count}
+  end
 
-  defp bound(count, nil),
-    do: {:error, argument(":count is a whole number above zero, not #{inspect(count)}")}
+  defp bound(nil, %Tempo{form: {:value, _}} = until) do
+    {:ok, until}
+  end
 
-  defp bound(nil, until), do: {:error, argument(":until is a value, not #{inspect(until)}")}
+  defp bound(count, until) when not is_nil(count) and not is_nil(until) do
+    {:error, argument("a recurrence ends by :count or by :until, not by both")}
+  end
+
+  defp bound(count, nil) do
+    {:error, argument(":count is a whole number above zero, not #{inspect(count)}")}
+  end
+
+  defp bound(nil, until) do
+    {:error, argument(":until is a value, not #{inspect(until)}")}
+  end
 
   @doc """
   The bound of a recurrence in the frame of its first repeat, as the reader
@@ -313,7 +364,9 @@ defmodule Tempo.Build do
     with {:ok, until} <- until_in(until, calendar), do: until_zoned(until, zone)
   end
 
-  def bound_in_frame(bound, _first), do: {:ok, bound}
+  def bound_in_frame(bound, _first) do
+    {:ok, bound}
+  end
 
   @doc """
   An interval's end as its start makes it: an end written with no time shift
@@ -334,23 +387,29 @@ defmodule Tempo.Build do
     to
   end
 
-  defp until_in(%Tempo{calendar: calendar} = until, calendar), do: {:ok, until}
-
-  defp until_in(%Tempo{} = until, calendar) do
-    if Tempo.Calendar.gregorian?(until.calendar) and Tempo.Calendar.gregorian?(calendar),
-      do: {:ok, %{until | calendar: calendar}},
-      else:
-        {:error,
-         argument(
-           ":until is in #{inspect(until.calendar)} and the recurrence in #{inspect(calendar)}; " <>
-             "convert it with Tempo.to_calendar/2"
-         )}
+  defp until_in(%Tempo{calendar: calendar} = until, calendar) do
+    {:ok, until}
   end
 
-  defp until_zoned(%Tempo{zone: nil} = until, %Tempo.Zone{} = zone),
-    do: Validate.run(%{until | zone: zone})
+  defp until_in(%Tempo{} = until, calendar) do
+    if Tempo.Calendar.gregorian?(until.calendar) and Tempo.Calendar.gregorian?(calendar) do
+      {:ok, %{until | calendar: calendar}}
+    else
+      {:error,
+       argument(
+         ":until is in #{inspect(until.calendar)} and the recurrence in #{inspect(calendar)}; " <>
+           "convert it with Tempo.to_calendar/2"
+       )}
+    end
+  end
 
-  defp until_zoned(until, _zone), do: Validate.run(until)
+  defp until_zoned(%Tempo{zone: nil} = until, %Tempo.Zone{} = zone) do
+    Validate.run(%{until | zone: zone})
+  end
+
+  defp until_zoned(until, _zone) do
+    Validate.run(until)
+  end
 
   # A day of the week a rule names is numbered in the recurrence's calendar.
   defp rule(nil, _calendar) do
@@ -365,12 +424,21 @@ defmodule Tempo.Build do
 
   @doc "The expression a step is given: an expression, or the result of the step before, whose error passes through."
   @spec expression(term()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
-  def expression(%Tempo{} = expression), do: {:ok, expression}
-  def expression({:ok, %Tempo{} = expression}), do: {:ok, expression}
-  def expression({:error, %_{__exception__: true}} = error), do: error
+  def expression(%Tempo{} = expression) do
+    {:ok, expression}
+  end
 
-  def expression(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  def expression({:ok, %Tempo{} = expression}) do
+    {:ok, expression}
+  end
+
+  def expression({:error, %_{__exception__: true}} = error) do
+    error
+  end
+
+  def expression(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  end
 
   @doc """
   An expression with more selected in it: a recurrence's rule, or a value's
@@ -396,13 +464,13 @@ defmodule Tempo.Build do
          do: Validate.run(%{set | form: {kind, members}})
   end
 
-  def selecting(%Tempo{} = other, _parts),
-    do:
-      {:error,
-       argument(
-         "a selection refines a value, a recurrence or a set of them, not #{inspect(other)}; " <>
-           "select in an interval with Tempo.select/3"
-       )}
+  def selecting(%Tempo{} = other, _parts) do
+    {:error,
+     argument(
+       "a selection refines a value, a recurrence or a set of them, not #{inspect(other)}; " <>
+         "select in an interval with Tempo.select/3"
+     )}
+  end
 
   @doc """
   An expression whose selection becomes the start of a window: what it
@@ -411,15 +479,16 @@ defmodule Tempo.Build do
   Monday in the eight days from a Sunday the 25th of December).
   """
   @spec nesting(Tempo.t(), Duration.t()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
-  def nesting(%Tempo{form: {:every, _first, _bound, nil}} = recurrence, _window),
-    do: {:error, nothing_selected(recurrence)}
+  def nesting(%Tempo{form: {:every, _first, _bound, nil}} = recurrence, _window) do
+    {:error, nothing_selected(recurrence)}
+  end
 
-  def nesting(%Tempo{form: {:every, first, bound, rule}} = recurrence, %Duration{} = window),
-    do:
-      Validate.run(%{
-        recurrence
-        | form: {:every, first, bound, [selection: rule, window: window]}
-      })
+  def nesting(%Tempo{form: {:every, first, bound, rule}} = recurrence, %Duration{} = window) do
+    Validate.run(%{
+      recurrence
+      | form: {:every, first, bound, [selection: rule, window: window]}
+    })
+  end
 
   def nesting(%Tempo{form: {:value, units}} = value, %Duration{} = window) do
     case Keyword.pop(units, :selection) do
@@ -440,21 +509,25 @@ defmodule Tempo.Build do
          do: Validate.run(%{set | form: {kind, members}})
   end
 
-  def nesting(%Tempo{} = other, %Duration{}), do: {:error, nothing_selected(other)}
+  def nesting(%Tempo{} = other, %Duration{}) do
+    {:error, nothing_selected(other)}
+  end
 
-  defp nothing_selected(expression),
-    do:
-      argument(
-        "a window is counted from what an expression selects, and #{inspect(expression)} selects nothing yet"
-      )
+  defp nothing_selected(expression) do
+    argument(
+      "a window is counted from what an expression selects, and #{inspect(expression)} selects nothing yet"
+    )
+  end
 
   # A time of day given to a selection with a position is a time on each day
   # it selects: the selection is closed (`LL{1..5}K-1INT9HN`, nine o'clock of
   # the last weekday), where merged the position would count among the times.
   defp merged(held, parts, calendar) do
-    if Keyword.has_key?(held, :instance) and Enum.all?(Keyword.keys(parts), &(&1 in @clock)),
-      do: merged_parts([selection: held], parts, calendar),
-      else: merged_parts(held, parts, calendar)
+    if Keyword.has_key?(held, :instance) and Enum.all?(Keyword.keys(parts), &(&1 in @clock)) do
+      merged_parts([selection: held], parts, calendar)
+    else
+      merged_parts(held, parts, calendar)
+    end
   end
 
   defp merged_parts(held, parts, calendar) do
@@ -494,33 +567,52 @@ defmodule Tempo.Build do
      start ++ bound_options(bound) ++ rule_options(rule) ++ [metadata: recurrence.metadata]}
   end
 
-  defp start_options(%Tempo{form: {:span, %Duration{} = cadence, to}}, _r),
-    do: {cadence, [to: to]}
+  defp start_options(%Tempo{form: {:span, %Duration{} = cadence, to}}, _r) do
+    {cadence, [to: to]}
+  end
 
-  defp start_options(%Tempo{form: {:span, :open, cadence}}, r),
-    do: {cadence, [calendar: r.calendar]}
+  defp start_options(%Tempo{form: {:span, :open, cadence}}, r) do
+    {cadence, [calendar: r.calendar]}
+  end
 
   defp start_options(
          %Tempo{form: {:span, %Tempo{form: {:when, every_year, years: filter}}, cadence}},
          r
        )
-       when every_year.form == {:span, :open, :open},
-       do: {cadence, [calendar: r.calendar, years: filter]}
+       when every_year.form == {:span, :open, :open} do
+    {cadence, [calendar: r.calendar, years: filter]}
+  end
 
   defp start_options(
          %Tempo{form: {:span, %Tempo{form: {:when, domain, years: filter}}, cadence}},
          _r
-       ),
-       do: {cadence, [from: domain, years: filter]}
+       ) do
+    {cadence, [from: domain, years: filter]}
+  end
 
-  defp start_options(%Tempo{form: {:span, from, cadence}}, _r), do: {cadence, [from: from]}
+  defp start_options(%Tempo{form: {:span, from, cadence}}, _r) do
+    {cadence, [from: from]}
+  end
 
-  defp bound_options(:infinity), do: []
-  defp bound_options(count) when is_integer(count), do: [count: count]
-  defp bound_options(%Tempo{} = until), do: [until: until]
+  defp bound_options(:infinity) do
+    []
+  end
 
-  defp rule_options(nil), do: []
-  defp rule_options(rule), do: [select: rule]
+  defp bound_options(count) when is_integer(count) do
+    [count: count]
+  end
+
+  defp bound_options(%Tempo{} = until) do
+    [until: until]
+  end
+
+  defp rule_options(nil) do
+    []
+  end
+
+  defp rule_options(rule) do
+    [select: rule]
+  end
 
   # ── A value's shapes ──────────────────────────────────────────────────
 
@@ -533,8 +625,9 @@ defmodule Tempo.Build do
   """
   @spec qualifying(Tempo.t(), :uncertain | :approximate, :all | [Tempo.unit()]) ::
           {:ok, Tempo.t()} | {:error, Exception.t()}
-  def qualifying(%Tempo{form: {:value, units}} = value, mark, :all),
-    do: qualifying(value, mark, for({unit, _} <- units, unit != :selection, do: unit))
+  def qualifying(%Tempo{form: {:value, units}} = value, mark, :all) do
+    qualifying(value, mark, for({unit, _} <- units, unit != :selection, do: unit))
+  end
 
   def qualifying(%Tempo{form: {:value, units}} = value, mark, named) when is_list(named) do
     case Enum.reject(named, &Keyword.has_key?(units, &1)) do
@@ -559,18 +652,24 @@ defmodule Tempo.Build do
          do: Validate.run(%{set | form: {kind, members}})
   end
 
-  def qualifying(%Tempo{form: {:span, _from, _to}} = interval, _mark, _units),
-    do:
-      {:error,
-       argument(
-         "an interval's marks are on its ends: mark each value before joining them, not #{inspect(interval)}"
-       )}
+  def qualifying(%Tempo{form: {:span, _from, _to}} = interval, _mark, _units) do
+    {:error,
+     argument(
+       "an interval's marks are on its ends: mark each value before joining them, not #{inspect(interval)}"
+     )}
+  end
 
-  def qualifying(%Tempo{} = other, _mark, _units),
-    do: {:error, argument("a value or a set of them is marked, not #{inspect(other)}")}
+  def qualifying(%Tempo{} = other, _mark, _units) do
+    {:error, argument("a value or a set of them is marked, not #{inspect(other)}")}
+  end
 
-  defp both(mark, mark), do: mark
-  defp both(_held, _mark), do: :both
+  defp both(mark, mark) do
+    mark
+  end
+
+  defp both(_held, _mark) do
+    :both
+  end
 
   @doc """
   A value with a group in it, as `nGkUU` writes one: the nth group of a
@@ -592,22 +691,33 @@ defmodule Tempo.Build do
          do: Validate.run(%{set | form: {kind, members}})
   end
 
-  def grouping(%Tempo{form: {:value, _}}, _nth, length),
-    do: {:error, argument("a group's length is one unit and its count, not #{inspect(length)}")}
-
-  def grouping(%Tempo{} = other, _nth, _length),
-    do: {:error, argument("a value or a set of them has groups, not #{inspect(other)}")}
-
-  defp nth_held(nth) when is_integer(nth) and nth > 0, do: {:ok, nth}
-  defp nth_held(%Range{} = nth), do: {:ok, [nth]}
-
-  defp nth_held([_ | _] = nth) do
-    if Enum.all?(nth, &((is_integer(&1) and &1 > 0) or is_struct(&1, Range))),
-      do: {:ok, nth},
-      else: {:error, argument("a group is counted from 1, not #{inspect(nth)}")}
+  def grouping(%Tempo{form: {:value, _}}, _nth, length) do
+    {:error, argument("a group's length is one unit and its count, not #{inspect(length)}")}
   end
 
-  defp nth_held(other), do: {:error, argument("a group is counted from 1, not #{inspect(other)}")}
+  def grouping(%Tempo{} = other, _nth, _length) do
+    {:error, argument("a value or a set of them has groups, not #{inspect(other)}")}
+  end
+
+  defp nth_held(nth) when is_integer(nth) and nth > 0 do
+    {:ok, nth}
+  end
+
+  defp nth_held(%Range{} = nth) do
+    {:ok, [nth]}
+  end
+
+  defp nth_held([_ | _] = nth) do
+    if Enum.all?(nth, &((is_integer(&1) and &1 > 0) or is_struct(&1, Range))) do
+      {:ok, nth}
+    else
+      {:error, argument("a group is counted from 1, not #{inspect(nth)}")}
+    end
+  end
+
+  defp nth_held(other) do
+    {:error, argument("a group is counted from 1, not #{inspect(other)}")}
+  end
 
   @doc """
   A value with a unit it leaves unspecified, as `X*` writes one: some day
@@ -625,10 +735,10 @@ defmodule Tempo.Build do
          do: Validate.run(%{set | form: {kind, members}})
   end
 
-  def unspecifying(%Tempo{} = other, unit),
-    do:
-      {:error,
-       argument("a value or a set of them has some #{inspect(unit)}, not #{inspect(other)}")}
+  def unspecifying(%Tempo{} = other, unit) do
+    {:error,
+     argument("a value or a set of them has some #{inspect(unit)}, not #{inspect(other)}")}
+  end
 
   # ── A domain's calendar ───────────────────────────────────────────────
 
@@ -650,8 +760,9 @@ defmodule Tempo.Build do
     end
   end
 
-  def years_in(%Tempo{form: {:value, _}} = year, calendar),
-    do: Validate.run(%{year | calendar: calendar})
+  def years_in(%Tempo{form: {:value, _}} = year, calendar) do
+    Validate.run(%{year | calendar: calendar})
+  end
 
   def years_in(%Tempo{form: {:span, from, to}} = span, calendar) do
     with {:ok, from} <- an_end_in(from, calendar),
@@ -659,11 +770,17 @@ defmodule Tempo.Build do
          do: Validate.run(%{span | form: {:span, from, to}, calendar: calendar})
   end
 
-  def years_in(%Tempo{} = other, _calendar),
-    do: {:error, argument("a domain is of years, not #{inspect(other)}")}
+  def years_in(%Tempo{} = other, _calendar) do
+    {:error, argument("a domain is of years, not #{inspect(other)}")}
+  end
 
-  defp an_end_in(%Tempo{} = value, calendar), do: years_in(value, calendar)
-  defp an_end_in(open, _calendar), do: {:ok, open}
+  defp an_end_in(%Tempo{} = value, calendar) do
+    years_in(value, calendar)
+  end
+
+  defp an_end_in(open, _calendar) do
+    {:ok, open}
+  end
 
   # ── A zone ────────────────────────────────────────────────────────────
 
@@ -681,30 +798,44 @@ defmodule Tempo.Build do
   end
 
   defp floating(%Tempo{} = expression) do
-    if Spans.frame(expression) == :utc,
-      do: {:error, FrameError.exception(a: expression, b: nil, reason: :zoned)},
-      else: :ok
+    if Spans.frame(expression) == :utc do
+      {:error, FrameError.exception(a: expression, b: nil, reason: :zoned)}
+    else
+      :ok
+    end
   end
 
   defp rezoned(%Tempo{form: form} = expression, zone) do
     %{expression | zone: zone, form: rezoned_form(form, zone)}
   end
 
-  defp rezoned_form({:value, _} = form, _zone), do: form
+  defp rezoned_form({:value, _} = form, _zone) do
+    form
+  end
 
-  defp rezoned_form({:span, from, to}, zone),
-    do: {:span, rezoned_end(from, zone), rezoned_end(to, zone)}
+  defp rezoned_form({:span, from, to}, zone) do
+    {:span, rezoned_end(from, zone), rezoned_end(to, zone)}
+  end
 
-  defp rezoned_form({:every, first, bound, rule}, zone),
-    do: {:every, rezoned(first, zone), rezoned_end(bound, zone), rule}
+  defp rezoned_form({:every, first, bound, rule}, zone) do
+    {:every, rezoned(first, zone), rezoned_end(bound, zone), rule}
+  end
 
-  defp rezoned_form({kind, members}, zone) when kind in [:all, :one] and is_list(members),
-    do: {kind, Enum.map(members, &rezoned_end(&1, zone))}
+  defp rezoned_form({kind, members}, zone) when kind in [:all, :one] and is_list(members) do
+    {kind, Enum.map(members, &rezoned_end(&1, zone))}
+  end
 
-  defp rezoned_form(form, _zone), do: form
+  defp rezoned_form(form, _zone) do
+    form
+  end
 
-  defp rezoned_end(%Tempo{} = value, zone), do: rezoned(value, zone)
-  defp rezoned_end(other, _zone), do: other
+  defp rezoned_end(%Tempo{} = value, zone) do
+    rezoned(value, zone)
+  end
+
+  defp rezoned_end(other, _zone) do
+    other
+  end
 
   # ── A one-of set ──────────────────────────────────────────────────────
 
@@ -723,10 +854,11 @@ defmodule Tempo.Build do
     end
   end
 
-  def one_of(other),
-    do:
-      {:error,
-       argument("a one-of set has members, each a Tempo expression, not #{inspect(other)}")}
+  def one_of(other) do
+    {:error, argument("a one-of set has members, each a Tempo expression, not #{inspect(other)}")}
+  end
 
-  defp argument(message), do: ArgumentError.exception(message)
+  defp argument(message) do
+    ArgumentError.exception(message)
+  end
 end

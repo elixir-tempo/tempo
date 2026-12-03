@@ -47,7 +47,7 @@ defmodule Tempo.Reader.DateRuleTest do
       end
 
     assert map_size(@rules) == 119
-    assert mismatched == []
+    assert [] = mismatched
   end
 
   test "a rule read to its end is its tokens" do

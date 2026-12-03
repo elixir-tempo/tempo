@@ -6,7 +6,11 @@ defmodule Tempo.Core.ZoneTest do
   @second 1_000_000
   @hour 3600 * @second
 
-  defp wall(naive), do: NaiveDateTime.to_gregorian_seconds(naive) |> elem(0) |> Kernel.*(@second)
+  defp wall(naive) do
+    NaiveDateTime.to_gregorian_seconds(naive)
+    |> elem(0)
+    |> Kernel.*(@second)
+  end
 
   test "a named zone is checked against the database and a fixed offset is not" do
     assert {:ok, %Zone{name: "Europe/Paris"}} = Zone.named("Europe/Paris")

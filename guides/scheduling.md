@@ -366,7 +366,9 @@ defmodule Schedule do
   end
 
   def occurrences_in(%{recurrence: recurrence}, window) do
-    recurrence |> Tempo.to_interval!(within: window) |> Tempo.IntervalSet.members()
+    recurrence
+    |> Tempo.to_interval!(within: window)
+    |> Tempo.IntervalSet.members()
   end
 end
 ```

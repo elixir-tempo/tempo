@@ -14,7 +14,10 @@ defmodule Tempo.WeekStartTest do
 
     Enum.map(members, fn member ->
       {:ok, date} = Tempo.to_date(Interval.from(member))
-      date |> Date.convert!(Calendar.ISO) |> Date.to_iso8601()
+
+      date
+      |> Date.convert!(Calendar.ISO)
+      |> Date.to_iso8601()
     end)
   end
 

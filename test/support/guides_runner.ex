@@ -7,10 +7,19 @@ defmodule Tempo.GuidesRunner do
   alias Tempo.Clock.Test, as: TestClock
   alias Tempo.GuidesCalls
 
+  # The instant the clock is pinned at while a guide's calls are recorded,
+  # so that what reads the clock answers the same on every run.
+  @pinned ~U[2026-06-15 12:00:00Z]
+
   @doc "Every example of a guide that raises, or answers other than the guide says."
   @spec failures(Path.t()) :: [String.t()]
   def failures(path) do
-    blocks = path |> File.read!() |> String.split("\n") |> blocks()
+    blocks =
+      path
+      |> File.read!()
+      |> String.split("\n")
+      |> blocks()
+
     preamble = preamble(blocks)
 
     {_binding, failures} =
@@ -21,10 +30,6 @@ defmodule Tempo.GuidesRunner do
     Enum.reverse(failures)
   end
 
-  # The instant the clock is pinned at while a guide's calls are recorded,
-  # so that what reads the clock answers the same on every run.
-  @pinned ~U[2026-06-15 12:00:00Z]
-
   @doc """
   The calls a guide's examples make into Tempo, `Enum` and `Stream`, each
   with the example it is made in and what it answered, run with the clock
@@ -32,7 +37,12 @@ defmodule Tempo.GuidesRunner do
   """
   @spec calls(Path.t()) :: [map()]
   def calls(path) do
-    blocks = path |> File.read!() |> String.split("\n") |> blocks()
+    blocks =
+      path
+      |> File.read!()
+      |> String.split("\n")
+      |> blocks()
+
     preamble = preamble(blocks)
     :ok = TestClock.put(@pinned)
 
@@ -76,7 +86,11 @@ defmodule Tempo.GuidesRunner do
   defp preamble(blocks) do
     blocks
     |> Enum.flat_map(& &1.lines)
-    |> Enum.map(&(&1 |> String.trim() |> String.replace_prefix("iex> ", "")))
+    |> Enum.map(
+      &(&1
+        |> String.trim()
+        |> String.replace_prefix("iex> ", ""))
+    )
     |> Enum.filter(&String.starts_with?(&1, ["import ", "alias "]))
     |> Enum.uniq()
     |> Enum.join("\n")
@@ -84,9 +98,13 @@ defmodule Tempo.GuidesRunner do
 
   # ── Blocks ────────────────────────────────────────────────────────────
 
-  defp blocks(lines), do: collect(lines, [], nil, %{skip: false, run: false})
+  defp blocks(lines) do
+    collect(lines, [], nil, %{skip: false, run: false})
+  end
 
-  defp collect([], blocks, _open, _markers), do: Enum.reverse(blocks)
+  defp collect([], blocks, _open, _markers) do
+    Enum.reverse(blocks)
+  end
 
   defp collect([line | rest], blocks, nil, markers) do
     case String.trim(line) do
@@ -115,11 +133,15 @@ defmodule Tempo.GuidesRunner do
     end
   end
 
-  defp iex?(line), do: String.starts_with?(String.trim_leading(line), "iex>")
+  defp iex?(line) do
+    String.starts_with?(String.trim_leading(line), "iex>")
+  end
 
   # ── Running ───────────────────────────────────────────────────────────
 
-  defp run(:illustration, _block, acc, _preamble), do: acc
+  defp run(:illustration, _block, acc, _preamble) do
+    acc
+  end
 
   defp run(:plain, %{lines: lines}, {binding, failures}, preamble) do
     code = Enum.join(lines, "\n")
@@ -131,7 +153,9 @@ defmodule Tempo.GuidesRunner do
   end
 
   defp run(:iex, %{lines: lines}, acc, preamble) do
-    lines |> examples() |> Enum.reduce(acc, &example(&1, &2, preamble))
+    lines
+    |> examples()
+    |> Enum.reduce(acc, &example(&1, &2, preamble))
   end
 
   defp example(%{code: code, expected: expected}, {binding, failures}, preamble) do
@@ -150,19 +174,27 @@ defmodule Tempo.GuidesRunner do
     end
   end
 
-  defp answered(_code, "", _result, failures), do: failures
+  defp answered(_code, "", _result, failures) do
+    failures
+  end
 
   defp answered(code, expected, result, failures) do
     got = inspect(result, limit: :infinity, printable_limit: :infinity)
 
-    if squeezed(got) == squeezed(expected),
-      do: failures,
-      else: [failure(code, "expected #{expected}\n      got #{got}") | failures]
+    if squeezed(got) == squeezed(expected) do
+      failures
+    else
+      [failure(code, "expected #{expected}\n      got #{got}") | failures]
+    end
   end
 
-  defp squeezed(text), do: String.replace(text, ~r/\s+/, "")
+  defp squeezed(text) do
+    String.replace(text, ~r/\s+/, "")
+  end
 
-  defp failure(code, what), do: "    " <> String.replace(code, "\n", "\n    ") <> "\n  " <> what
+  defp failure(code, what) do
+    "    " <> String.replace(code, "\n", "\n    ") <> "\n  " <> what
+  end
 
   # An example is its `iex>` and `...>` lines, and the expected lines that
   # follow them at once, to the first blank line or comment.
@@ -193,11 +225,19 @@ defmodule Tempo.GuidesRunner do
     Enum.reverse(pushed(done, current))
   end
 
-  defp pushed(done, nil), do: done
-  defp pushed(done, current), do: [current | done]
+  defp pushed(done, nil) do
+    done
+  end
 
-  defp stripped(line, prefix),
-    do: line |> String.replace_prefix(prefix, "") |> String.trim_leading()
+  defp pushed(done, current) do
+    [current | done]
+  end
+
+  defp stripped(line, prefix) do
+    line
+    |> String.replace_prefix(prefix, "")
+    |> String.trim_leading()
+  end
 
   # A guide's code runs as a reader's would; a raise is an answer to report.
   defp eval(code, binding, preamble) do

@@ -131,11 +131,13 @@ defmodule Tempo.Shift do
          do: {:ok, %{set | form: {kind, shifted}}}
   end
 
-  def shift(%Tempo{} = expression, %Duration{}, _mode),
-    do: {:error, conversion(expression, :conditions)}
+  def shift(%Tempo{} = expression, %Duration{}, _mode) do
+    {:error, conversion(expression, :conditions)}
+  end
 
-  def shift(%Duration{} = duration, _by, _mode),
-    do: {:error, conversion(duration, :bare_duration)}
+  def shift(%Duration{} = duration, _by, _mode) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   @doc """
   An expression with each value written with parts out of range carried
@@ -254,8 +256,13 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp shift_bound(%Tempo{} = until, by, mode), do: shift(until, by, mode)
-  defp shift_bound(count_or_infinity, _by, _mode), do: {:ok, count_or_infinity}
+  defp shift_bound(%Tempo{} = until, by, mode) do
+    shift(until, by, mode)
+  end
+
+  defp shift_bound(count_or_infinity, _by, _mode) do
+    {:ok, count_or_infinity}
+  end
 
   # A span whose ends shift to no one value is each span it names shifted.
   defp shift_spans(span, by, mode) do
@@ -278,8 +285,13 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp shift_rest(value, %Duration{units: []}, _mode), do: {:ok, value}
-  defp shift_rest(value, by, mode), do: shift_one(value, by, mode)
+  defp shift_rest(value, %Duration{units: []}, _mode) do
+    {:ok, value}
+  end
+
+  defp shift_rest(value, by, mode) do
+    shift_one(value, by, mode)
+  end
 
   # A week date a year on keeps its week and weekday, the week clamped to the year's last.
   defp week_years_on(%Tempo{form: {:value, units}, calendar: calendar} = value, years) do
@@ -324,12 +336,20 @@ defmodule Tempo.Shift do
 
   # A duration's finest unit, as the unit of a value: a week on a date is a day's step.
   defp extended(units, %Duration{units: by}, calendar) do
-    case by |> List.last() |> elem(0) do
+    {finest_unit, _amount} = List.last(by)
+
+    case finest_unit do
       :week ->
-        if Keyword.has_key?(units, :week), do: units, else: extended_to(units, :day, calendar)
+        if Keyword.has_key?(units, :week) do
+          units
+        else
+          extended_to(units, :day, calendar)
+        end
 
       finest ->
-        units |> extended_to(finest, calendar) |> finer_fraction(by)
+        units
+        |> extended_to(finest, calendar)
+        |> finer_fraction(by)
     end
   end
 
@@ -354,28 +374,47 @@ defmodule Tempo.Shift do
   @spec extended_to(Unit.units(), Unit.t(), module()) :: Unit.units()
   def extended_to(units, unit, calendar) do
     if Unit.compare(unit, Unit.grain(Unit.resolution(units))) == :gt do
-      units |> as_years(calendar) |> filled_down_to(unit)
+      units
+      |> as_years(calendar)
+      |> filled_down_to(unit)
     else
       units
     end
   end
 
   # A year's first weekday is that of its first week.
-  defp filled_down_to([year: _year] = units, :day_of_week), do: units ++ [week: 1, day_of_week: 1]
+  defp filled_down_to([year: _year] = units, :day_of_week) do
+    units ++ [week: 1, day_of_week: 1]
+  end
 
   # A century's first decade is that of its first year.
-  defp filled_down_to([year: year], :decade), do: [decade: Integer.floor_div(year, 10)]
+  defp filled_down_to([year: year], :decade) do
+    [decade: Integer.floor_div(year, 10)]
+  end
 
   # A century or a decade written as its first year is already at the year.
   defp filled_down_to(units, unit) do
-    if written_to?(units, unit), do: units, else: with_first(Expand.filled_to(units, unit), unit)
+    if written_to?(units, unit) do
+      units
+    else
+      with_first(Expand.filled_to(units, unit), unit)
+    end
   end
 
   defp with_first(filled, unit) do
-    if written_to?(filled, unit), do: filled, else: filled ++ [{unit, Unit.minimum(unit)}]
+    if written_to?(filled, unit) do
+      filled
+    else
+      filled ++ [{unit, Unit.minimum(unit)}]
+    end
   end
 
-  defp written_to?(units, unit), do: units |> List.last() |> elem(0) |> Unit.grain() == unit
+  defp written_to?(units, unit) do
+    units
+    |> List.last()
+    |> elem(0)
+    |> Unit.grain() == unit
+  end
 
   defp as_years([{unit, _} | _] = units, calendar) when unit in [:century, :decade] do
     case Expand.day_span(calendar, plain(units)) do
@@ -384,7 +423,9 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp as_years(units, _calendar), do: units
+  defp as_years(units, _calendar) do
+    units
+  end
 
   # The units at a position, on the axis and at the resolution of a model's
   # units, with the model's annotations carried onto the same units.
@@ -399,7 +440,9 @@ defmodule Tempo.Shift do
     annotated(date ++ clock, model)
   end
 
-  defp date_units(_day, [], _calendar), do: []
+  defp date_units(_day, [], _calendar) do
+    []
+  end
 
   defp date_units(day, model, calendar) do
     {y, m, d} = Calendar.date(calendar, day)
@@ -411,9 +454,11 @@ defmodule Tempo.Shift do
         # A day of a numbered week is counted from the day the week
         # begins on, whichever day of the week that is.
         weekday =
-          if Keyword.has_key?(model, :day_of_week),
-            do: [day_of_week: day_of(calendar, week_year, week, day)],
-            else: []
+          if Keyword.has_key?(model, :day_of_week) do
+            [day_of_week: day_of(calendar, week_year, week, day)]
+          else
+            []
+          end
 
         [year: week_year, week: week] ++ weekday
 
@@ -431,12 +476,25 @@ defmodule Tempo.Shift do
     day - first + 1
   end
 
-  defp day_unit(unit) when unit in [:day, :day_of_week, :day_of_year], do: :day
-  defp day_unit(unit) when unit in [:month, :traditional_month, :season], do: :month
-  defp day_unit(unit) when unit in [:year, :decade, :century, :week, :quarter], do: unit
-  defp day_unit(_unit), do: :day
+  defp day_unit(unit) when unit in [:day, :day_of_week, :day_of_year] do
+    :day
+  end
 
-  defp clock_units(_ticks, []), do: []
+  defp day_unit(unit) when unit in [:month, :traditional_month, :season] do
+    :month
+  end
+
+  defp day_unit(unit) when unit in [:year, :decade, :century, :week, :quarter] do
+    unit
+  end
+
+  defp day_unit(_unit) do
+    :day
+  end
+
+  defp clock_units(_ticks, []) do
+    []
+  end
 
   defp clock_units(ticks, model) do
     case List.last(model) do
@@ -498,21 +556,30 @@ defmodule Tempo.Shift do
   end
 
   # The units a placement added, taken off every value of a result.
-  defp stripped(%Tempo{form: {:value, units}} = value, added),
-    do: %{value | form: {:value, Enum.reject(units, fn {unit, _} -> unit in added end)}}
+  defp stripped(%Tempo{form: {:value, units}} = value, added) do
+    %{value | form: {:value, Enum.reject(units, fn {unit, _} -> unit in added end)}}
+  end
 
-  defp stripped(%Tempo{form: {kind, members}} = set, added) when kind in [:all, :one],
-    do: %{set | form: {kind, Enum.map(members, &stripped(&1, added))}}
+  defp stripped(%Tempo{form: {kind, members}} = set, added) when kind in [:all, :one] do
+    %{set | form: {kind, Enum.map(members, &stripped(&1, added))}}
+  end
 
-  defp prefixed(%Tempo{form: {:value, units}} = value, prefix),
-    do: %{value | form: {:value, prefix ++ units}}
+  defp prefixed(%Tempo{form: {:value, units}} = value, prefix) do
+    %{value | form: {:value, prefix ++ units}}
+  end
 
-  defp prefixed(%Tempo{form: {kind, members}} = set, prefix) when kind in [:all, :one],
-    do: %{set | form: {kind, Enum.map(members, &prefixed(&1, prefix))}}
+  defp prefixed(%Tempo{form: {kind, members}} = set, prefix) when kind in [:all, :one] do
+    %{set | form: {kind, Enum.map(members, &prefixed(&1, prefix))}}
+  end
 
   # A year and, for a day of the week alone, a week to hang it on.
-  defp placing(year, :day_of_week), do: [year: year, week: 1]
-  defp placing(year, _coarsest), do: [year: year]
+  defp placing(year, :day_of_week) do
+    [year: year, week: 1]
+  end
+
+  defp placing(year, _coarsest) do
+    [year: year]
+  end
 
   defp sample_years(calendar) do
     {year, _, _} = Calendar.date(calendar, Calendar.iso_days(Calendar.default(), 2000, 1, 1))
@@ -533,11 +600,13 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp plain_member(%Tempo{form: {:value, units}} = member),
-    do: %{member | form: {:value, plain(units)}}
+  defp plain_member(%Tempo{form: {:value, units}} = member) do
+    %{member | form: {:value, plain(units)}}
+  end
 
-  defp reannotated(%Tempo{form: {:value, shifted}} = member, model),
-    do: %{member | form: {:value, annotated(shifted, model)}}
+  defp reannotated(%Tempo{form: {:value, shifted}} = member, model) do
+    %{member | form: {:value, annotated(shifted, model)}}
+  end
 
   defp gathered(value, units, members, shifted) do
     plural = for {unit, held} <- units, not Unit.singular?(held), do: unit
@@ -564,8 +633,9 @@ defmodule Tempo.Shift do
   # The units a value was written with, holding what the first shifted value
   # holds: a time on each day of June moved a month is that time on each day
   # of July, where July's days are the shifted values and no others.
-  defp as_written(units, [%Tempo{form: {:value, first}} | _]),
-    do: Enum.map(units, fn {unit, held} -> {unit, Keyword.get(first, unit, held)} end)
+  defp as_written(units, [%Tempo{form: {:value, first}} | _]) do
+    Enum.map(units, fn {unit, held} -> {unit, Keyword.get(first, unit, held)} end)
+  end
 
   defp as_written?(value, units, shifted) do
     candidate = %{value | form: {:value, as_written(plain(units), shifted)}}
@@ -577,8 +647,13 @@ defmodule Tempo.Shift do
   end
 
   # A mask names one of its values, so its values shifted are one of them too.
-  defp one_of(value, %Tempo{form: {:all, members}}), do: %{value | form: {:one, members}}
-  defp one_of(value, %Tempo{form: {:value, _}} = one), do: %{value | form: {:one, [one]}}
+  defp one_of(value, %Tempo{form: {:all, members}}) do
+    %{value | form: {:one, members}}
+  end
+
+  defp one_of(value, %Tempo{form: {:value, _}} = one) do
+    %{value | form: {:one, [one]}}
+  end
 
   # The shift left every plural unit as it was, and the rest the same in all.
   defp passed_by?(plural, members, shifted) do
@@ -597,23 +672,39 @@ defmodule Tempo.Shift do
     plural_kept? and match?([_], rests)
   end
 
-  defp kept({unit, value}, units, plural),
-    do: if(unit in plural, do: {unit, Keyword.fetch!(units, unit)}, else: {unit, value})
+  defp kept({unit, value}, units, plural) do
+    if unit in plural do
+      {unit, Keyword.fetch!(units, unit)}
+    else
+      {unit, value}
+    end
+  end
 
-  defp mask?(units), do: Enum.any?(units, &(match?({_, {:mask, _}}, &1) or match?({_, :any}, &1)))
+  defp mask?(units) do
+    Enum.any?(units, &(match?({_, {:mask, _}}, &1) or match?({_, :any}, &1)))
+  end
 
-  defp one_unit_differs(_value, [one]), do: one
+  defp one_unit_differs(_value, [one]) do
+    one
+  end
 
   # The values as one value where they are every combination of the values
   # each unit takes, each varying unit written as its list; else a set.
   defp one_unit_differs(%Tempo{form: {:value, original}} = value, shifted) do
-    keys = shifted |> Enum.map(fn %Tempo{form: {:value, s}} -> Keyword.keys(s) end) |> Enum.uniq()
+    keys =
+      shifted
+      |> Enum.map(fn %Tempo{form: {:value, s}} -> Keyword.keys(s) end)
+      |> Enum.uniq()
 
     case keys do
       [keys] ->
         taken =
           Enum.map(keys, fn k ->
-            {k, shifted |> Enum.map(&held(&1, k)) |> Enum.uniq() |> Enum.sort()}
+            {k,
+             shifted
+             |> Enum.map(&held(&1, k))
+             |> Enum.uniq()
+             |> Enum.sort()}
           end)
 
         as_one_or_set(value, original, shifted, taken)
@@ -648,17 +739,27 @@ defmodule Tempo.Shift do
       end)
 
     Enum.sort(combinations) ==
-      shifted |> Enum.map(fn %Tempo{form: {:value, s}} -> s end) |> Enum.sort()
+      shifted
+      |> Enum.map(fn %Tempo{form: {:value, s}} -> s end)
+      |> Enum.sort()
   end
 
-  defp held(%Tempo{form: {:value, units}}, unit), do: Keyword.get(units, unit)
+  defp held(%Tempo{form: {:value, units}}, unit) do
+    Keyword.get(units, unit)
+  end
 
   # A list of values keeps the shape the unit was written in: a list stays a list of values, else runs are ranges.
   defp shaped(values, original) when is_list(original) do
-    if Enum.any?(original, &is_struct(&1, Range)), do: listed(values), else: values
+    if Enum.any?(original, &is_struct(&1, Range)) do
+      listed(values)
+    else
+      values
+    end
   end
 
-  defp shaped(values, _original), do: listed(values)
+  defp shaped(values, _original) do
+    listed(values)
+  end
 
   # Consecutive whole numbers as a range, as the writer writes them.
   defp listed(values) do
@@ -672,13 +773,18 @@ defmodule Tempo.Shift do
     |> List.flatten()
   end
 
-  defp run(value, []), do: {:cont, [value]}
+  defp run(value, []) do
+    {:cont, [value]}
+  end
 
   defp run(value, [last | _] = acc)
-       when is_integer(value) and is_integer(last) and value == last + 1,
-       do: {:cont, [value | acc]}
+       when is_integer(value) and is_integer(last) and value == last + 1 do
+    {:cont, [value | acc]}
+  end
 
-  defp run(value, acc), do: {:cont, Enum.reverse(acc), [value]}
+  defp run(value, acc) do
+    {:cont, Enum.reverse(acc), [value]}
+  end
 
   defp shift_members(expression, members, by, mode) do
     with {:ok, shifted} <- each(members, &shift(&1, by, mode)),
@@ -689,12 +795,19 @@ defmodule Tempo.Shift do
     with {:ok, shifted} <- shift(member, by, mode), do: {:ok, {:except, shifted}}
   end
 
-  defp shifted_entry(member, by, mode), do: shift(member, by, mode)
+  defp shifted_entry(member, by, mode) do
+    shift(member, by, mode)
+  end
 
   # A rewrite of a set's members leaves its exclusions as they are written
   # (decision 106): June less the 15th truncated to the month is still that.
-  defp rewritten_entry({:except, _member} = excluded, _fun), do: {:ok, excluded}
-  defp rewritten_entry(member, fun), do: fun.(member)
+  defp rewritten_entry({:except, _member} = excluded, _fun) do
+    {:ok, excluded}
+  end
+
+  defp rewritten_entry(member, fun) do
+    fun.(member)
+  end
 
   defp each(members, fun) do
     Enum.reduce_while(members, {:ok, []}, fn member, {:ok, acc} ->
@@ -717,8 +830,13 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp shift_end(%Tempo{} = value, by, mode), do: shift(value, by, mode)
-  defp shift_end(other, _by, _mode), do: {:ok, other}
+  defp shift_end(%Tempo{} = value, by, mode) do
+    shift(value, by, mode)
+  end
+
+  defp shift_end(other, _by, _mode) do
+    {:ok, other}
+  end
 
   defp kept_length(span, %Tempo{} = from, %Tempo{} = to, from_moved, to_moved, by) do
     if Duration.exact?(by) or Unit.compare(finer_resolution(from, to), :day) == :lt do
@@ -735,7 +853,9 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp kept_length(_span, _from, _to, _from_moved, to_moved, _by), do: {:ok, to_moved}
+  defp kept_length(_span, _from, _to, _from_moved, to_moved, _by) do
+    {:ok, to_moved}
+  end
 
   # ── Shifting through free time ────────────────────────────────────────
 
@@ -781,13 +901,21 @@ defmodule Tempo.Shift do
     end
   end
 
-  def skipping(%Tempo{} = expression, _by, _busy), do: {:error, conversion(expression, :several)}
+  def skipping(%Tempo{} = expression, _by, _busy) do
+    {:error, conversion(expression, :several)}
+  end
 
-  def skipping(%Duration{} = duration, _by, _busy),
-    do: {:error, conversion(duration, :bare_duration)}
+  def skipping(%Duration{} = duration, _by, _busy) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
-  defp forward(total, _busy) when total >= 0, do: :ok
-  defp forward(_total, busy), do: {:error, conversion(busy, :unbounded)}
+  defp forward(total, _busy) when total >= 0 do
+    :ok
+  end
+
+  defp forward(_total, busy) do
+    {:error, conversion(busy, :unbounded)}
+  end
 
   # The busy spans a walk of free time can reach: each one met puts the landing further on.
   defp reached(spans, start, total) do
@@ -795,9 +923,11 @@ defmodule Tempo.Shift do
     |> Stream.map(&Spans.extent/1)
     |> Enum.reduce_while({[], 0}, fn
       {:ok, {s, e}}, {acc, busy} when is_integer(s) and is_integer(e) ->
-        if s > start + total + busy,
-          do: {:halt, {acc, busy}},
-          else: {:cont, {[{s, e} | acc], busy + max(e - max(s, start), 0)}}
+        if s > start + total + busy do
+          {:halt, {acc, busy}}
+        else
+          {:cont, {[{s, e} | acc], busy + max(e - max(s, start), 0)}}
+        end
 
       _open_or_error, acc ->
         {:halt, acc}
@@ -813,11 +943,17 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp inexact_unit(%Duration{units: units}),
-    do: units |> Enum.find(fn {unit, _} -> unit in [:year, :month] end) |> elem(0)
+  defp inexact_unit(%Duration{units: units}) do
+    units
+    |> Enum.find(fn {unit, _} -> unit in [:year, :month] end)
+    |> elem(0)
+  end
 
   defp covered(positioned, frame) do
-    positioned |> Algebra.covered(1, frame) |> Enum.map(&{&1.start, &1.stop}) |> Enum.sort()
+    positioned
+    |> Algebra.covered(1, frame)
+    |> Enum.map(&{&1.start, &1.stop})
+    |> Enum.sort()
   end
 
   # Days or weeks on a date step a day at a time; anything else is a walk in ticks.
@@ -832,28 +968,42 @@ defmodule Tempo.Shift do
   end
 
   defp walked(start, total, busy) when total >= 0 do
-    cursor = Enum.find_value(busy, start, fn {s, e} -> if s <= start and start < e, do: e end)
+    cursor =
+      Enum.find_value(busy, start, fn {s, e} ->
+        if s <= start and start < e do
+          e
+        end
+      end)
 
     busy
     |> Enum.filter(fn {s, _} -> s >= cursor end)
     |> Enum.reduce_while({cursor, total}, fn {s, e}, {c, remaining} ->
-      if s - c >= remaining,
-        do: {:halt, {c + remaining, 0}},
-        else: {:cont, {e, remaining - (s - c)}}
+      if s - c >= remaining do
+        {:halt, {c + remaining, 0}}
+      else
+        {:cont, {e, remaining - (s - c)}}
+      end
     end)
     |> then(fn {c, remaining} -> c + remaining end)
   end
 
   defp walked(start, total, busy) do
-    cursor = Enum.find_value(busy, start, fn {s, e} -> if s < start and start < e, do: s end)
+    cursor =
+      Enum.find_value(busy, start, fn {s, e} ->
+        if s < start and start < e do
+          s
+        end
+      end)
 
     busy
     |> Enum.filter(fn {_, e} -> e <= cursor end)
     |> Enum.reverse()
     |> Enum.reduce_while({cursor, -total}, fn {s, e}, {c, remaining} ->
-      if c - e >= remaining,
-        do: {:halt, {c - remaining, 0}},
-        else: {:cont, {s, remaining - (c - e)}}
+      if c - e >= remaining do
+        {:halt, {c - remaining, 0}}
+      else
+        {:cont, {s, remaining - (c - e)}}
+      end
     end)
     |> then(fn {c, remaining} -> c - remaining end)
   end
@@ -861,8 +1011,19 @@ defmodule Tempo.Shift do
   # From a day to the nth free day on, a calendar day at a time, on the frame's wall clock.
   defp stepped_days(start, days, busy, frame) do
     wall_busy = Enum.map(busy, fn {s, e} -> {Walk.wall(s, frame), Walk.wall(e, frame)} end)
-    direction = if days < 0, do: -1, else: 1
-    day = start |> Walk.wall(frame) |> Integer.floor_div(@day) |> origin_day(direction, wall_busy)
+
+    direction =
+      if days < 0 do
+        -1
+      else
+        1
+      end
+
+    day =
+      start
+      |> Walk.wall(frame)
+      |> Integer.floor_div(@day)
+      |> origin_day(direction, wall_busy)
 
     landed_day =
       Enum.reduce(1..abs(days)//1, day, fn _, d ->
@@ -875,7 +1036,9 @@ defmodule Tempo.Shift do
   # An origin on a busy day first moves to the edge of its busy stretch, as
   # a time does: forward, to the first free day after it; back, to the day
   # after the last free day before it, so a day back is that free day.
-  defp origin_day(day, 1, busy), do: next_free_day(day, 1, busy)
+  defp origin_day(day, 1, busy) do
+    next_free_day(day, 1, busy)
+  end
 
   defp origin_day(day, -1, busy) do
     case next_free_day(day, -1, busy) do
@@ -885,15 +1048,20 @@ defmodule Tempo.Shift do
   end
 
   defp next_free_day(day, direction, busy) do
-    if Enum.any?(busy, fn {s, e} -> s < (day + 1) * @day and day * @day < e end),
-      do: next_free_day(day + direction, direction, busy),
-      else: day
+    if Enum.any?(busy, fn {s, e} -> s < (day + 1) * @day and day * @day < e end) do
+      next_free_day(day + direction, direction, busy)
+    else
+      day
+    end
   end
 
-  defp utc_of_wall(wall, %{zone: nil, shift: nil}), do: wall
+  defp utc_of_wall(wall, %{zone: nil, shift: nil}) do
+    wall
+  end
 
-  defp utc_of_wall(wall, %{zone: zone, shift: shift}),
-    do: Zone.utc_of_wall(zone, shift, wall)
+  defp utc_of_wall(wall, %{zone: zone, shift: shift}) do
+    Zone.utc_of_wall(zone, shift, wall)
+  end
 
   # ── Truncating, rounding, extending ───────────────────────────────────
 
@@ -919,7 +1087,9 @@ defmodule Tempo.Shift do
   def trunc(%Tempo{form: {:value, units}} = value, unit) do
     cond do
       Keyword.has_key?(units, unit) ->
-        {:ok, %{value | form: {:value, through(units, unit)}} |> requalified()}
+        {:ok,
+         %{value | form: {:value, through(units, unit)}}
+         |> requalified()}
 
       Unit.compare(unit, Unit.grain(Unit.resolution(units))) != :lt ->
         {:ok, value}
@@ -938,13 +1108,20 @@ defmodule Tempo.Shift do
         frame = Spans.frame_of(value)
 
         with {:ok, {start, _}} <- extent(plain(units), frame, value) do
-          {:ok, %{value | form: {:value, period_units(start, unit, frame)}} |> requalified()}
+          {:ok,
+           %{value | form: {:value, period_units(start, unit, frame)}}
+           |> requalified()}
         end
     end
   end
 
-  def trunc(%Tempo{} = expression, unit), do: each_part(expression, &trunc(&1, unit))
-  def trunc(%Duration{} = duration, _unit), do: {:error, conversion(duration, :bare_duration)}
+  def trunc(%Tempo{} = expression, unit) do
+    each_part(expression, &trunc(&1, unit))
+  end
+
+  def trunc(%Duration{} = duration, _unit) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   defp to_multiple(%Tempo{form: {:value, units}} = floor, unit, increment, original) do
     case List.last(units) do
@@ -986,11 +1163,22 @@ defmodule Tempo.Shift do
   end
 
   # The qualifications of the units a value still has.
-  defp requalified(%Tempo{qualifications: nil} = value), do: value
+  defp requalified(%Tempo{qualifications: nil} = value) do
+    value
+  end
 
   defp requalified(%Tempo{form: {:value, units}, qualifications: q} = value) do
     kept = Map.take(q, Keyword.keys(units))
-    %{value | qualifications: if(kept == %{}, do: nil, else: kept)}
+
+    %{
+      value
+      | qualifications:
+          if kept == %{} do
+            nil
+          else
+            kept
+          end
+    }
   end
 
   # The period of a unit a position is in, written on that unit's axis.
@@ -1008,8 +1196,13 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp weekday(:day_of_week), do: [day_of_week: 1]
-  defp weekday(_week), do: []
+  defp weekday(:day_of_week) do
+    [day_of_week: 1]
+  end
+
+  defp weekday(_week) do
+    []
+  end
 
   @doc """
   A value rounded to a period of a unit, or of `{unit, increment}` as
@@ -1128,11 +1321,25 @@ defmodule Tempo.Shift do
   # One unit, as a duration.
   @doc false
   @spec one(Unit.t()) :: Duration.t()
-  def one(:quarter), do: %Duration{units: [month: 3]}
-  def one(:decade), do: %Duration{units: [year: 10]}
-  def one(:century), do: %Duration{units: [year: 100]}
-  def one(:microsecond), do: %Duration{units: [microsecond: {1, 6}]}
-  def one(unit), do: %Duration{units: [{Unit.grain(unit), 1}]}
+  def one(:quarter) do
+    %Duration{units: [month: 3]}
+  end
+
+  def one(:decade) do
+    %Duration{units: [year: 10]}
+  end
+
+  def one(:century) do
+    %Duration{units: [year: 100]}
+  end
+
+  def one(:microsecond) do
+    %Duration{units: [microsecond: {1, 6}]}
+  end
+
+  def one(unit) do
+    %Duration{units: [{Unit.grain(unit), 1}]}
+  end
 
   @doc "A value with the next finer unit written as the values it takes, down to a unit when one is given."
   @spec extend(expression(), Unit.t() | nil) :: {:ok, expression()} | {:error, Exception.t()}
@@ -1144,11 +1351,21 @@ defmodule Tempo.Shift do
     end
   end
 
-  def extend(%Tempo{} = expression, unit), do: each_part(expression, &extend(&1, unit))
-  def extend(%Duration{} = duration, _unit), do: {:error, conversion(duration, :bare_duration)}
+  def extend(%Tempo{} = expression, unit) do
+    each_part(expression, &extend(&1, unit))
+  end
 
-  defp extend_on(extended, nil), do: {:ok, extended}
-  defp extend_on(extended, unit), do: extend(extended, unit)
+  def extend(%Duration{} = duration, _unit) do
+    {:error, conversion(duration, :bare_duration)}
+  end
+
+  defp extend_on(extended, nil) do
+    {:ok, extended}
+  end
+
+  defp extend_on(extended, unit) do
+    extend(extended, unit)
+  end
 
   defp extend_once(value, units) do
     case List.last(units) do
@@ -1169,10 +1386,17 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp child_of(:week), do: :day_of_week
-  defp child_of(unit), do: Unit.child(Unit.grain(unit))
+  defp child_of(:week) do
+    :day_of_week
+  end
 
-  defp child_values(value, _units, nil), do: {:error, conversion(value, :no_finer_unit)}
+  defp child_of(unit) do
+    Unit.child(Unit.grain(unit))
+  end
+
+  defp child_values(value, _units, nil) do
+    {:error, conversion(value, :no_finer_unit)}
+  end
 
   defp child_values(%Tempo{form: {:value, original}} = value, [], :year) do
     with {:ok, children} <- children(plain(original), :year, Spans.frame_of(value), value),
@@ -1197,10 +1421,21 @@ defmodule Tempo.Shift do
   end
 
   # Every value of a unit under values that may differ in how many they hold.
-  defp every(:hour), do: [0..23]
-  defp every(unit) when unit in [:minute, :second], do: [0..59]
-  defp every(:day_of_week), do: [1..7]
-  defp every(_calendar), do: [1..-1//1]
+  defp every(:hour) do
+    [0..23]
+  end
+
+  defp every(unit) when unit in [:minute, :second] do
+    [0..59]
+  end
+
+  defp every(:day_of_week) do
+    [1..7]
+  end
+
+  defp every(_calendar) do
+    [1..-1//1]
+  end
 
   # Several groups are several values: each is extended, and they are a set.
   defp group_values(%Tempo{} = value, _prefix, nth, _unit, _size) when not is_integer(nth) do
@@ -1212,7 +1447,11 @@ defmodule Tempo.Shift do
   defp group_values(%Tempo{} = value, prefix, nth, unit, size) do
     if Unit.concrete?(prefix) and Unit.anchored?(prefix) do
       with {:ok, children} <- children(plain(prefix), unit, Spans.frame_of(value), value) do
-        groups = children |> Enum.map(&elem(&1, 0)) |> Enum.chunk_every(size)
+        groups =
+          children
+          |> Enum.map(&elem(&1, 0))
+          |> Enum.chunk_every(size)
+
         grouped(value, prefix, unit, Enum.at(groups, group_index(nth, length(groups))))
       end
     else
@@ -1220,13 +1459,21 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp group_index(nth, _count) when nth > 0, do: nth - 1
-  defp group_index(nth, count), do: count + nth
+  defp group_index(nth, _count) when nth > 0 do
+    nth - 1
+  end
 
-  defp grouped(value, _prefix, _unit, nil), do: {:error, conversion(value, :no_such_value)}
+  defp group_index(nth, count) do
+    count + nth
+  end
 
-  defp grouped(value, prefix, unit, values),
-    do: {:ok, %{value | form: {:value, prefix ++ [{unit, listed(values)}]}}}
+  defp grouped(value, _prefix, _unit, nil) do
+    {:error, conversion(value, :no_such_value)}
+  end
+
+  defp grouped(value, prefix, unit, values) do
+    {:ok, %{value | form: {:value, prefix ++ [{unit, listed(values)}]}}}
+  end
 
   defp children(prefix, unit, frame, value) do
     case Expand.children(prefix, unit, frame) do
@@ -1251,11 +1498,13 @@ defmodule Tempo.Shift do
     end
   end
 
-  def at_resolution(%Tempo{} = expression, unit),
-    do: each_part(expression, &at_resolution(&1, unit))
+  def at_resolution(%Tempo{} = expression, unit) do
+    each_part(expression, &at_resolution(&1, unit))
+  end
 
-  def at_resolution(%Duration{} = duration, _unit),
-    do: {:error, conversion(duration, :bare_duration)}
+  def at_resolution(%Duration{} = duration, _unit) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   # Units extended on their own axis with first values; a unit on another
   # axis (a week of a month, a day of a quarter) is the period of it the
@@ -1263,9 +1512,11 @@ defmodule Tempo.Shift do
   defp extended_on_axis(value, units, unit) do
     extended = extended_to(units, unit, value.calendar)
 
-    if on_axis?(units, extended),
-      do: {:ok, %{value | form: {:value, extended}}},
-      else: starting_period(value, units, unit)
+    if on_axis?(units, extended) do
+      {:ok, %{value | form: {:value, extended}}}
+    else
+      starting_period(value, units, unit)
+    end
   end
 
   defp on_axis?(units, extended) do
@@ -1278,12 +1529,21 @@ defmodule Tempo.Shift do
     |> Enum.all?(fn [previous, next] -> next_on_axis?(previous, next) end)
   end
 
-  defp next_on_axis?(previous, next) when previous in [:century, :decade, :year],
-    do: next in [:decade, :year, :month, :week, :day_of_year, :quarter]
+  defp next_on_axis?(previous, next) when previous in [:century, :decade, :year] do
+    next in [:decade, :year, :month, :week, :day_of_year, :quarter]
+  end
 
-  defp next_on_axis?(:week, next), do: next == :day_of_week
-  defp next_on_axis?(previous, :hour), do: previous in [:day, :day_of_week, :day_of_year]
-  defp next_on_axis?(previous, next), do: Unit.child(previous) == next
+  defp next_on_axis?(:week, next) do
+    next == :day_of_week
+  end
+
+  defp next_on_axis?(previous, :hour) do
+    previous in [:day, :day_of_week, :day_of_year]
+  end
+
+  defp next_on_axis?(previous, next) do
+    Unit.child(previous) == next
+  end
 
   defp starting_period(value, units, unit) do
     cond do
@@ -1297,7 +1557,9 @@ defmodule Tempo.Shift do
         frame = Spans.frame_of(value)
 
         with {:ok, {start, _}} <- extent(plain(units), frame, value) do
-          {:ok, %{value | form: {:value, period_units(start, unit, frame)}} |> requalified()}
+          {:ok,
+           %{value | form: {:value, period_units(start, unit, frame)}}
+           |> requalified()}
         end
     end
   end
@@ -1308,11 +1570,21 @@ defmodule Tempo.Shift do
     {part(value, Unit.date_units(units)), part(value, Unit.clock_units(units))}
   end
 
-  def split(%Tempo{} = expression), do: {:error, conversion(expression, :several)}
-  def split(%Duration{} = duration), do: {:error, conversion(duration, :bare_duration)}
+  def split(%Tempo{} = expression) do
+    {:error, conversion(expression, :several)}
+  end
 
-  defp part(_value, []), do: nil
-  defp part(value, units), do: requalified(%{value | form: {:value, units}})
+  def split(%Duration{} = duration) do
+    {:error, conversion(duration, :bare_duration)}
+  end
+
+  defp part(_value, []) do
+    nil
+  end
+
+  defp part(value, units) do
+    requalified(%{value | form: {:value, units}})
+  end
 
   # An operation on each written end of a span, each member of a set, and a
   # recurrence's first span and end.
@@ -1336,10 +1608,17 @@ defmodule Tempo.Shift do
          do: {:ok, %{set | form: {kind, members}}}
   end
 
-  defp each_part(%Tempo{} = expression, _fun), do: {:error, conversion(expression, :conditions)}
+  defp each_part(%Tempo{} = expression, _fun) do
+    {:error, conversion(expression, :conditions)}
+  end
 
-  defp end_part(%Tempo{} = value, fun), do: fun.(value)
-  defp end_part(other, _fun), do: {:ok, other}
+  defp end_part(%Tempo{} = value, fun) do
+    fun.(value)
+  end
+
+  defp end_part(other, _fun) do
+    {:ok, other}
+  end
 
   defp finer_resolution(%Tempo{form: {:value, a}}, %Tempo{form: {:value, b}}) do
     [a, b]
@@ -1367,13 +1646,16 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp rezoned(moved, _original, _position), do: moved
+  defp rezoned(moved, _original, _position) do
+    moved
+  end
 
   defp clock_resolution?(units) do
     {unit, _value} = List.last(units)
     Unit.clock?(unit)
   end
 
-  defp conversion(expression, reason),
-    do: ConversionError.exception(value: expression, reason: reason)
+  defp conversion(expression, reason) do
+    ConversionError.exception(value: expression, reason: reason)
+  end
 end

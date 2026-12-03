@@ -34,7 +34,9 @@ defmodule Tempo.Validate do
   @doc "Checks an expression; a duration has nothing to check."
   @spec run(Tempo.t() | Duration.t()) ::
           {:ok, Tempo.t() | Duration.t()} | {:error, Exception.t()}
-  def run(%Duration{} = duration), do: {:ok, duration}
+  def run(%Duration{} = duration) do
+    {:ok, duration}
+  end
 
   def run(%Tempo{form: form} = expression) do
     with :ok <- offset(expression.zone, expression),
@@ -54,7 +56,9 @@ defmodule Tempo.Validate do
     )
   end
 
-  defp offset(_zone, _expression), do: :ok
+  defp offset(_zone, _expression) do
+    :ok
+  end
 
   defp form({:value, units}, expression) do
     value_form(units, expression, :start)
@@ -87,7 +91,9 @@ defmodule Tempo.Validate do
     |> one_line(members, expression)
   end
 
-  defp form({:when, member, _conditions}, _expression), do: form(member.form, member)
+  defp form({:when, member, _conditions}, _expression) do
+    form(member.form, member)
+  end
 
   # The members of a set lie on one line (law 4). A zone written after the
   # set is every member's, so only a set with none can hold two.
@@ -102,16 +108,28 @@ defmodule Tempo.Validate do
   # No span has zero extent (law 2): an end given as a duration of nothing
   # makes none, and a recurrence stepped by it would not move.
   defp some_length(from, to) do
-    if nothing?(from) or nothing?(to),
-      do: {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :empty)},
-      else: :ok
+    if nothing?(from) or nothing?(to) do
+      {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :empty)}
+    else
+      :ok
+    end
   end
 
-  defp nothing?(%Duration{units: units}), do: Enum.all?(units, &(amount(&1) == 0))
-  defp nothing?(_value_or_open), do: false
+  defp nothing?(%Duration{units: units}) do
+    Enum.all?(units, &(amount(&1) == 0))
+  end
 
-  defp amount({:microsecond, {microseconds, _precision}}), do: microseconds
-  defp amount({_unit, amount}), do: amount
+  defp nothing?(_value_or_open) do
+    false
+  end
+
+  defp amount({:microsecond, {microseconds, _precision}}) do
+    microseconds
+  end
+
+  defp amount({_unit, amount}) do
+    amount
+  end
 
   # A day or a time of day in a named zone is a reading that zone's clock
   # shows: one the clock skips whole (an hour of a spring change, the day
@@ -119,12 +137,16 @@ defmodule Tempo.Validate do
   # moment itself, and a coarser value is a period the clock runs through.
   defp shown(units, %Tempo{zone: %Zone{name: name} = zone, shift: nil} = expression)
        when is_binary(name) do
-    if Unit.concrete?(units) and day_or_finer?(units),
-      do: wall_shown(position(units, %{expression | zone: nil}), zone, expression),
-      else: :ok
+    if Unit.concrete?(units) and day_or_finer?(units) do
+      wall_shown(position(units, %{expression | zone: nil}), zone, expression)
+    else
+      :ok
+    end
   end
 
-  defp shown(_units, _expression), do: :ok
+  defp shown(_units, _expression) do
+    :ok
+  end
 
   # A time shift beside a zone is one the zone has then (RFC 9557 section
   # 3.4), critical or not (decision 108): `+00:00[Europe/London]` in July
@@ -143,15 +165,27 @@ defmodule Tempo.Validate do
     :ok
   end
 
-  defp name_of(%Zone{name: name}) when is_binary(name), do: name
+  defp name_of(%Zone{name: name}) when is_binary(name) do
+    name
+  end
 
   defp name_of(%Zone{offset: minutes}) do
-    sign = if minutes < 0, do: "-", else: "+"
+    sign =
+      if minutes < 0 do
+        "-"
+      else
+        "+"
+      end
+
     [hours, minutes] = Enum.map([div(abs(minutes), 60), rem(abs(minutes), 60)], &two/1)
     sign <> hours <> ":" <> minutes
   end
 
-  defp two(number), do: number |> Integer.to_string() |> String.pad_leading(2, "0")
+  defp two(number) do
+    number
+    |> Integer.to_string()
+    |> String.pad_leading(2, "0")
+  end
 
   defp day_or_finer?(units) do
     Keyword.has_key?(units, :year) and
@@ -167,7 +201,9 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp wall_shown(_no_position, _zone, _expression), do: :ok
+  defp wall_shown(_no_position, _zone, _expression) do
+    :ok
+  end
 
   defp gap({:gap, before, later}, zone, expression) do
     offsets = [Zone.shift_of(before), Zone.shift_of(later)]
@@ -186,24 +222,49 @@ defmodule Tempo.Validate do
 
   defp unknown_event(parts) do
     Enum.find_value(parts, fn
-      {:selection, inner} -> unknown_event(inner)
-      {:all, each} -> Enum.find_value(each, &unknown_event/1)
-      {:event, {name, _zone}} -> if name in Event.known(), do: nil, else: name
-      _other -> nil
+      {:selection, inner} ->
+        unknown_event(inner)
+
+      {:all, each} ->
+        Enum.find_value(each, &unknown_event/1)
+
+      {:event, {name, _zone}} ->
+        if name in Event.known() do
+          nil
+        else
+          name
+        end
+
+      _other ->
+        nil
     end)
   end
 
-  defp member({:except, %Tempo{} = member}), do: form(member.form, member)
-  defp member(%Tempo{} = member), do: form(member.form, member)
-  defp member(%Duration{}), do: :ok
+  defp member({:except, %Tempo{} = member}) do
+    form(member.form, member)
+  end
+
+  defp member(%Tempo{} = member) do
+    form(member.form, member)
+  end
+
+  defp member(%Duration{}) do
+    :ok
+  end
 
   # A clock end of a span may be written 24:00 where the day cycle has no next day to begin.
   defp end_of(%Tempo{form: {:value, [{:hour, 24} | finer]}} = value, _expression)
-       when finer in [[], [minute: 0], [minute: 0, second: 0]],
-       do: form({:value, [{:hour, 23} | finer]}, value)
+       when finer in [[], [minute: 0], [minute: 0, second: 0]] do
+    form({:value, [{:hour, 23} | finer]}, value)
+  end
 
-  defp end_of(%Tempo{form: form} = value, _expression), do: form(form, value)
-  defp end_of(_duration_or_open_or_count, _expression), do: :ok
+  defp end_of(%Tempo{form: form} = value, _expression) do
+    form(form, value)
+  end
+
+  defp end_of(_duration_or_open_or_count, _expression) do
+    :ok
+  end
 
   # The end of a span, or the bound of a recurrence, is held to its zone as
   # an end: one written to a clock unit is the boundary where the span stops,
@@ -232,15 +293,24 @@ defmodule Tempo.Validate do
   end
 
   # A time shift is whole hours below a day, with minutes and seconds of the clock (RFC 3339 §5.6).
-  defp shift(nil, _expression), do: :ok
+  defp shift(nil, _expression) do
+    :ok
+  end
 
   defp shift(shift, expression) do
     Enum.reduce_while(shift, :ok, fn {unit, value}, :ok ->
-      limit = if unit == :hour, do: 23, else: 59
+      limit =
+        if unit == :hour do
+          23
+        else
+          59
+        end
 
-      if abs(value) <= limit,
-        do: {:cont, :ok},
-        else: {:halt, invalid(expression, :shift, {:out_of_range, value, -limit..limit})}
+      if abs(value) <= limit do
+        {:cont, :ok}
+      else
+        {:halt, invalid(expression, :shift, {:out_of_range, value, -limit..limit})}
+      end
     end)
   end
 
@@ -277,22 +347,31 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp unshaped({unit, held}) when is_binary(held) or is_float(held),
-    do: {unit, {:not_a_unit_value, held}}
-
-  defp unshaped({unit, held}) when is_atom(held) and held != :any,
-    do: {unit, {:not_a_unit_value, held}}
-
-  defp unshaped({unit, {n, annotations} = held}) when unit != :year and is_integer(n) do
-    if annotated?(annotations), do: {unit, {:annotated, held}}
+  defp unshaped({unit, held}) when is_binary(held) or is_float(held) do
+    {unit, {:not_a_unit_value, held}}
   end
 
-  defp unshaped(_unit_and_held), do: nil
+  defp unshaped({unit, held}) when is_atom(held) and held != :any do
+    {unit, {:not_a_unit_value, held}}
+  end
 
-  defp annotated?(annotations) when is_list(annotations),
-    do: Enum.any?(annotations, &match?({key, _} when key in @annotations, &1))
+  defp unshaped({unit, {n, annotations} = held}) when unit != :year and is_integer(n) do
+    if annotated?(annotations) do
+      {unit, {:annotated, held}}
+    end
+  end
 
-  defp annotated?(_leap), do: false
+  defp unshaped(_unit_and_held) do
+    nil
+  end
+
+  defp annotated?(annotations) when is_list(annotations) do
+    Enum.any?(annotations, &match?({key, _} when key in @annotations, &1))
+  end
+
+  defp annotated?(_leap) do
+    false
+  end
 
   # A century or a decade is written alone (ISO 8601-2 §4.3.5, §4.3.6), or
   # before the units a year holds: a year written after one is a year it
@@ -324,14 +403,22 @@ defmodule Tempo.Validate do
 
   defp year_named(unit, n, year, expression) when is_integer(year) do
     years = Expand.years_of(unit, n)
-    if year in years, do: :ok, else: invalid(expression, :year, {:out_of_range, year, years})
+
+    if year in years do
+      :ok
+    else
+      invalid(expression, :year, {:out_of_range, year, years})
+    end
   end
 
   # No year, or a range or a mask of them, each placed where it is asked.
-  defp year_named(_unit, _n, _year, _expression), do: :ok
+  defp year_named(_unit, _n, _year, _expression) do
+    :ok
+  end
 
-  defp invalid(expression, unit, reason),
-    do: {:error, InvalidDateError.exception(value: expression, unit: unit, reason: reason)}
+  defp invalid(expression, unit, reason) do
+    {:error, InvalidDateError.exception(value: expression, unit: unit, reason: reason)}
+  end
 
   # The bounds of a unit, given the units around it: a day's depend on its
   # month and year when those are whole numbers.
@@ -359,12 +446,19 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp bounds(unit, _held, _units, _calendar) when unit in [:century, :decade, :year], do: nil
+  defp bounds(unit, _held, _units, _calendar) when unit in [:century, :decade, :year] do
+    nil
+  end
 
   defp bounds(:month, _held, units, calendar) do
     case whole(units, :year) do
-      nil -> {1, Calendar.months_in_year_bounds(calendar) |> elem(1)}
-      year -> {1, Calendar.months_in_year(calendar, year)}
+      nil ->
+        {1,
+         Calendar.months_in_year_bounds(calendar)
+         |> elem(1)}
+
+      year ->
+        {1, Calendar.months_in_year(calendar, year)}
     end
   end
 
@@ -382,9 +476,11 @@ defmodule Tempo.Validate do
   defp bounds(:day, _held, units, calendar) do
     case {whole(units, :year), whole(units, :month)} do
       {year, month} when is_integer(year) and is_integer(month) ->
-        if month in 1..Calendar.months_in_year(calendar, year),
-          do: {:dates, year, month},
-          else: nil
+        if month in 1..Calendar.months_in_year(calendar, year) do
+          {:dates, year, month}
+        else
+          nil
+        end
 
       {_year, month} when is_integer(month) ->
         month_day_bounds(calendar, month)
@@ -401,7 +497,9 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp bounds(:day_of_week, _held, _units, calendar), do: {1, Calendar.days_in_week(calendar)}
+  defp bounds(:day_of_week, _held, _units, calendar) do
+    {1, Calendar.days_in_week(calendar)}
+  end
 
   defp bounds(:day_of_year, _held, units, calendar) do
     case whole(units, :year) do
@@ -410,18 +508,41 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp bounds(:quarter, _held, _units, _calendar), do: {1, 4}
-  defp bounds(:season, _held, _units, _calendar), do: {21, 32}
-  defp bounds(:hour, _held, _units, _calendar), do: {0, 23}
-  defp bounds(:minute, _held, _units, _calendar), do: {0, 59}
-  defp bounds(:second, _held, _units, _calendar), do: {0, 59}
-  defp bounds(:microsecond, _held, _units, _calendar), do: nil
+  defp bounds(:quarter, _held, _units, _calendar) do
+    {1, 4}
+  end
 
-  defp bounds(:group, {nth, _duration}, _units, _calendar) when is_integer(nth) and nth < 1,
-    do: {1, nth}
+  defp bounds(:season, _held, _units, _calendar) do
+    {21, 32}
+  end
 
-  defp bounds(:group, _held, _units, _calendar), do: nil
-  defp bounds(:selection, _held, _units, _calendar), do: nil
+  defp bounds(:hour, _held, _units, _calendar) do
+    {0, 23}
+  end
+
+  defp bounds(:minute, _held, _units, _calendar) do
+    {0, 59}
+  end
+
+  defp bounds(:second, _held, _units, _calendar) do
+    {0, 59}
+  end
+
+  defp bounds(:microsecond, _held, _units, _calendar) do
+    nil
+  end
+
+  defp bounds(:group, {nth, _duration}, _units, _calendar) when is_integer(nth) and nth < 1 do
+    {1, nth}
+  end
+
+  defp bounds(:group, _held, _units, _calendar) do
+    nil
+  end
+
+  defp bounds(:selection, _held, _units, _calendar) do
+    nil
+  end
 
   # ── A selection's parts ───────────────────────────────────────────────
 
@@ -446,21 +567,30 @@ defmodule Tempo.Validate do
     end)
   end
 
-  defp parts_bounded(_parts, _calendar), do: :ok
+  defp parts_bounded(_parts, _calendar) do
+    :ok
+  end
 
-  defp part_bounded({:selection, nested}, calendar), do: parts_bounded(nested, calendar)
+  defp part_bounded({:selection, nested}, calendar) do
+    parts_bounded(nested, calendar)
+  end
 
-  defp part_bounded({:all, alternatives}, calendar) when is_list(alternatives),
-    do: parts_bounded(Enum.map(alternatives, &{:selection, &1}), calendar)
+  defp part_bounded({:all, alternatives}, calendar) when is_list(alternatives) do
+    parts_bounded(Enum.map(alternatives, &{:selection, &1}), calendar)
+  end
 
-  defp part_bounded({:second, held}, _calendar), do: part_within(:second, held, 0, 60)
+  defp part_bounded({:second, held}, _calendar) do
+    part_within(:second, held, 0, 60)
+  end
 
   defp part_bounded({unit, held}, calendar) when unit in @selected_units do
     {low, high} = bounds(unit, held, [], calendar)
     part_within(unit, held, low, high)
   end
 
-  defp part_bounded(_part, _calendar), do: :ok
+  defp part_bounded(_part, _calendar) do
+    :ok
+  end
 
   defp part_within(unit, held, low, high) do
     case within(held, low, high) do
@@ -469,8 +599,13 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp month_name?({month, :leap}) when is_integer(month), do: true
-  defp month_name?(month), do: is_integer(month) and month > 0
+  defp month_name?({month, :leap}) when is_integer(month) do
+    true
+  end
+
+  defp month_name?(month) do
+    is_integer(month) and month > 0
+  end
 
   defp named_in(calendar, year, named) do
     case Calendar.month_from_traditional(calendar, year, named) do
@@ -499,11 +634,21 @@ defmodule Tempo.Validate do
     |> Enum.max()
   end
 
-  defp weeks_bounds({:error, _}), do: {1, 54}
-  defp weeks_bounds(weeks), do: {1, weeks}
+  defp weeks_bounds({:error, _}) do
+    {1, 54}
+  end
 
-  defp days_bounds({:error, _}), do: {1, 366}
-  defp days_bounds(days), do: {1, days}
+  defp weeks_bounds(weeks) do
+    {1, weeks}
+  end
+
+  defp days_bounds({:error, _}) do
+    {1, 366}
+  end
+
+  defp days_bounds(days) do
+    {1, days}
+  end
 
   # The whole number a unit holds, if it holds one.
   defp whole(units, unit) do
@@ -517,9 +662,11 @@ defmodule Tempo.Validate do
   # ── What a unit holds, against its bounds ─────────────────────────────
 
   defp within(n, {:dates, year, month}, calendar) when is_integer(n) and n > 0 do
-    if Calendar.valid_date?(calendar, year, month, n),
-      do: :ok,
-      else: {:error, {:no_such_date, n}}
+    if Calendar.valid_date?(calendar, year, month, n) do
+      :ok
+    else
+      {:error, {:no_such_date, n}}
+    end
   end
 
   defp within(0, {:dates, year, month}, calendar) do
@@ -527,9 +674,11 @@ defmodule Tempo.Validate do
   end
 
   defp within(n, {:dates, year, month}, calendar) when is_integer(n) and n < 0 do
-    if -n <= Calendar.days_in_month(calendar, year, month),
-      do: :ok,
-      else: {:error, {:out_of_range, n, 1..Calendar.days_in_month(calendar, year, month)}}
+    if -n <= Calendar.days_in_month(calendar, year, month) do
+      :ok
+    else
+      {:error, {:out_of_range, n, 1..Calendar.days_in_month(calendar, year, month)}}
+    end
   end
 
   defp within(n, low, high) when is_integer(n) do
@@ -541,8 +690,9 @@ defmodule Tempo.Validate do
   end
 
   defp within({n, annotation}, low, high)
-       when is_integer(n) and (is_list(annotation) or annotation == :leap),
-       do: within(n, low, high)
+       when is_integer(n) and (is_list(annotation) or annotation == :leap) do
+    within(n, low, high)
+  end
 
   defp within(members, low, high) when is_list(members) do
     Enum.reduce_while(members, :ok, fn member, :ok ->
@@ -553,7 +703,9 @@ defmodule Tempo.Validate do
     end)
   end
 
-  defp within(_shape, _low, _high), do: :ok
+  defp within(_shape, _low, _high) do
+    :ok
+  end
 
   defp member_within(%Range{first: first, last: last}, {:dates, _, _} = dates, calendar) do
     case within(first, dates, calendar) do
@@ -569,7 +721,9 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp member_within(member, low, high), do: within(member, low, high)
+  defp member_within(member, low, high) do
+    within(member, low, high)
+  end
 
   # ── An interval's ends ────────────────────────────────────────────────
 
@@ -586,7 +740,9 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp ordered(_from, _to, _expression), do: :ok
+  defp ordered(_from, _to, _expression) do
+    :ok
+  end
 
   # A start with no zone and no shift before an end with a shift is on no
   # frame with it: a start's shift carries to its end (ISO 8601-1 §5.5.1),
@@ -606,11 +762,18 @@ defmodule Tempo.Validate do
   defp in_order(%Tempo{form: {:value, from}} = a, %Tempo{form: {:value, to}} = b) do
     with {:ok, {start, _}} <- position(from, a),
          {:ok, {to_start, to_stop}} <- position(to, b) do
-      finish = if Unit.clock?(Unit.resolution(to)), do: to_start, else: to_stop
+      finish =
+        if Unit.clock?(Unit.resolution(to)) do
+          to_start
+        else
+          to_stop
+        end
 
-      if Unit.anchored?(from) and Scale.compare(start, finish) != :lt,
-        do: {:error, IntervalEndpointsError.exception(from: a, to: b, reason: :order)},
-        else: :ok
+      if Unit.anchored?(from) and Scale.compare(start, finish) != :lt do
+        {:error, IntervalEndpointsError.exception(from: a, to: b, reason: :order)}
+      else
+        :ok
+      end
     end
     |> order_result()
     |> seasons_ordered(a, b)
@@ -619,7 +782,9 @@ defmodule Tempo.Validate do
   # A season of 21 to 24 has its dates in a hemisphere, which a text does
   # not name, so its place is not asked for as it is read. A season of a
   # hemisphere has its dates, and is held to them.
-  defp abstract_season?(units), do: Season.abstract?(Keyword.get(units, :season))
+  defp abstract_season?(units) do
+    Season.abstract?(Keyword.get(units, :season))
+  end
 
   # Two seasons of 21 to 24 are in order by year, then by number, as EDTF
   # holds them (its corpus refuses `2012-24/2012-21`): spring, summer,
@@ -630,21 +795,32 @@ defmodule Tempo.Validate do
          %Tempo{form: {:value, [year: y2, season: s2]}} = b
        )
        when is_integer(y1) and s1 in 21..24 and is_integer(y2) and s2 in 21..24 do
-    if {y1, s1} > {y2, s2},
-      do: {:error, IntervalEndpointsError.exception(from: a, to: b, reason: :order)},
-      else: :ok
+    if {y1, s1} > {y2, s2} do
+      {:error, IntervalEndpointsError.exception(from: a, to: b, reason: :order)}
+    else
+      :ok
+    end
   end
 
-  defp seasons_ordered(result, _a, _b), do: result
+  defp seasons_ordered(result, _a, _b) do
+    result
+  end
 
-  defp order_result({:error, %IntervalEndpointsError{}} = error), do: error
-  defp order_result(_other), do: :ok
+  defp order_result({:error, %IntervalEndpointsError{}} = error) do
+    error
+  end
+
+  defp order_result(_other) do
+    :ok
+  end
 
   # A value with one value in each unit has a place, a count from the end or a group included.
   defp position(units, %Tempo{calendar: calendar, zone: zone, shift: shift}) do
     if Unit.concrete?(units) and not abstract_season?(units) and
-         not Keyword.has_key?(units, :selection),
-       do: Expand.extent(units, %{calendar: calendar, zone: zone, shift: shift}),
-       else: :skip
+         not Keyword.has_key?(units, :selection) do
+      Expand.extent(units, %{calendar: calendar, zone: zone, shift: shift})
+    else
+      :skip
+    end
   end
 end

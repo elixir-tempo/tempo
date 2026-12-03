@@ -15,18 +15,25 @@ defmodule Tempo.HolidayRulesTest do
     {:ok, set} = Tempo.to_interval(Tempo.from_iso8601!(rule), within: window)
 
     for interval <- IntervalSet.members(set) do
-      {:ok, date} = interval |> Interval.from() |> Tempo.to_date()
+      {:ok, date} =
+        interval
+        |> Interval.from()
+        |> Tempo.to_date()
+
       Date.convert!(date, Calendar.ISO)
     end
   end
 
   # The weekday before a date, or after it, by `Date`.
-  defp friday_before(date),
-    do:
-      Enum.find(1..7, &(Date.day_of_week(Date.add(date, -&1)) == 5)) |> then(&Date.add(date, -&1))
+  defp friday_before(date) do
+    Enum.find(1..7, &(Date.day_of_week(Date.add(date, -&1)) == 5))
+    |> then(&Date.add(date, -&1))
+  end
 
-  defp monday_after(date),
-    do: Enum.find(1..7, &(Date.day_of_week(Date.add(date, &1)) == 1)) |> then(&Date.add(date, &1))
+  defp monday_after(date) do
+    Enum.find(1..7, &(Date.day_of_week(Date.add(date, &1)) == 1))
+    |> then(&Date.add(date, &1))
+  end
 
   describe "a day observed on a weekday next to it" do
     test "lands in the year before, where the weekday is" do

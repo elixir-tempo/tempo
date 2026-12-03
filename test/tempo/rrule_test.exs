@@ -466,7 +466,8 @@ defmodule Tempo.RRuleTest do
     end
 
     test "names months and weekdays, and reads the aliases" do
-      assert firings("0 0 * JAN MON", ~o"2026-01-01", ~o"2026-01") |> Enum.count() == 4
+      assert firings("0 0 * JAN MON", ~o"2026-01-01", ~o"2026-01")
+             |> Enum.count() == 4
 
       assert firings("@daily", ~o"2026-01-05", ~o"2026-01-05/2026-01-06") == [
                "2026Y1M5DT0H0M/T0H1M",

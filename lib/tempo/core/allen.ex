@@ -79,6 +79,32 @@ defmodule Tempo.Allen do
     preceded_by: {{3, 4}, {1, 2}}
   ]
 
+  # The composition table, derived from the classifier: for every placing of
+  # three spans on a short line, the relation of the first to the third is
+  # possible given the first's to the second and the second's to the third.
+  @composition (for a_from <- 0..6,
+                    a_to <- (a_from + 1)..7,
+                    b_from <- 0..6,
+                    b_to <- (b_from + 1)..7,
+                    c_from <- 0..6,
+                    c_to <- (c_from + 1)..7,
+                    reduce: %{} do
+                  table ->
+                    key =
+                      {Classifier.relation({a_from, a_to}, {b_from, b_to}),
+                       Classifier.relation({b_from, b_to}, {c_from, c_to})}
+
+                    Map.update(
+                      table,
+                      key,
+                      [Classifier.relation({a_from, a_to}, {c_from, c_to})],
+                      &Enum.uniq([Classifier.relation({a_from, a_to}, {c_from, c_to}) | &1])
+                    )
+                end)
+               |> Map.new(fn {key, relations} ->
+                 {key, Enum.sort_by(relations, &Enum.find_index(@relations, fn r -> r == &1 end))}
+               end)
+
   @type relation ::
           :precedes
           | :meets
@@ -117,7 +143,9 @@ defmodule Tempo.Allen do
 
   """
   @spec relations() :: [relation(), ...]
-  def relations, do: @relations
+  def relations do
+    @relations
+  end
 
   @doc """
   The relation of one span to another, from four comparisons.
@@ -157,7 +185,9 @@ defmodule Tempo.Allen do
     end
   end
 
-  def relation({_, _} = a, {_, _} = b), do: Classifier.relation(a, b)
+  def relation({_, _} = a, {_, _} = b) do
+    Classifier.relation(a, b)
+  end
 
   # A value that implements `Tempo.Intervallic` is related as the expression it stands for.
   def relation(a, b) do
@@ -181,9 +211,17 @@ defmodule Tempo.Allen do
     raise ConversionError.exception(value: neither, reason: :not_an_expression)
   end
 
-  defp span_or_expression?(%Tempo{}), do: true
-  defp span_or_expression?({from, to}) when is_integer(from) and is_integer(to), do: true
-  defp span_or_expression?(_other), do: false
+  defp span_or_expression?(%Tempo{}) do
+    true
+  end
+
+  defp span_or_expression?({from, to}) when is_integer(from) and is_integer(to) do
+    true
+  end
+
+  defp span_or_expression?(_other) do
+    false
+  end
 
   @doc """
   The inverse of a relation: the relation of the second span to the first.
@@ -206,34 +244,13 @@ defmodule Tempo.Allen do
 
   """
   @spec inverse(relation()) :: relation()
-  def inverse(relation) when is_map_key(@inverses, relation), do: Map.fetch!(@inverses, relation)
-  def inverse(other), do: no_relation!(other)
+  def inverse(relation) when is_map_key(@inverses, relation) do
+    Map.fetch!(@inverses, relation)
+  end
 
-  # The composition table, derived from the classifier: for every placing of
-  # three spans on a short line, the relation of the first to the third is
-  # possible given the first's to the second and the second's to the third.
-  @composition (for a_from <- 0..6,
-                    a_to <- (a_from + 1)..7,
-                    b_from <- 0..6,
-                    b_to <- (b_from + 1)..7,
-                    c_from <- 0..6,
-                    c_to <- (c_from + 1)..7,
-                    reduce: %{} do
-                  table ->
-                    key =
-                      {Classifier.relation({a_from, a_to}, {b_from, b_to}),
-                       Classifier.relation({b_from, b_to}, {c_from, c_to})}
-
-                    Map.update(
-                      table,
-                      key,
-                      [Classifier.relation({a_from, a_to}, {c_from, c_to})],
-                      &Enum.uniq([Classifier.relation({a_from, a_to}, {c_from, c_to}) | &1])
-                    )
-                end)
-               |> Map.new(fn {key, relations} ->
-                 {key, Enum.sort_by(relations, &Enum.find_index(@relations, fn r -> r == &1 end))}
-               end)
+  def inverse(other) do
+    no_relation!(other)
+  end
 
   @doc """
   The composition of two relations: the relations a first span may stand in
@@ -263,11 +280,17 @@ defmodule Tempo.Allen do
 
   """
   @spec compose(relation(), relation()) :: [relation(), ...]
-  def compose(first, second) when first in @relations and second in @relations,
-    do: Map.fetch!(@composition, {first, second})
+  def compose(first, second) when first in @relations and second in @relations do
+    Map.fetch!(@composition, {first, second})
+  end
 
-  def compose(first, second) when first in @relations, do: no_relation!(second)
-  def compose(first, _second), do: no_relation!(first)
+  def compose(first, second) when first in @relations do
+    no_relation!(second)
+  end
+
+  def compose(first, _second) do
+    no_relation!(first)
+  end
 
   @doc """
   The relations an everyday predicate stands for.
@@ -291,19 +314,25 @@ defmodule Tempo.Allen do
 
   """
   @spec predicate(predicate() | relation()) :: [relation(), ...]
-  def predicate(name) when is_map_key(@predicates, name), do: Map.fetch!(@predicates, name)
-  def predicate(relation) when relation in @relations, do: [relation]
+  def predicate(name) when is_map_key(@predicates, name) do
+    Map.fetch!(@predicates, name)
+  end
 
-  def predicate(other),
-    do:
-      raise(
-        ArgumentError,
-        "#{inspect(other)} is none of the predicates #{inspect(Map.keys(@predicates))} or Allen's relations"
-      )
+  def predicate(relation) when relation in @relations do
+    [relation]
+  end
+
+  def predicate(other) do
+    raise(
+      ArgumentError,
+      "#{inspect(other)} is none of the predicates #{inspect(Map.keys(@predicates))} or Allen's relations"
+    )
+  end
 
   @spec no_relation!(term()) :: no_return()
-  defp no_relation!(other),
-    do: raise(ArgumentError, "#{inspect(other)} is not one of Allen's thirteen relations")
+  defp no_relation!(other) do
+    raise(ArgumentError, "#{inspect(other)} is not one of Allen's thirteen relations")
+  end
 
   @doc """
   The everyday predicates: `:before`, `:after`, `:adjacent`, `:within`,
@@ -320,7 +349,9 @@ defmodule Tempo.Allen do
 
   """
   @spec predicates() :: [predicate(), ...]
-  def predicates, do: Map.keys(@predicates)
+  def predicates do
+    Map.keys(@predicates)
+  end
 
   @doc """
   Whether a predicate or a relation holds between two spans.
@@ -347,7 +378,9 @@ defmodule Tempo.Allen do
 
   """
   @spec holds?(predicate() | relation(), span() | Tempo.t(), span() | Tempo.t()) :: boolean()
-  def holds?(name, a, b), do: relation(a, b) in predicate(name)
+  def holds?(name, a, b) do
+    relation(a, b) in predicate(name)
+  end
 
   for {relation, {a, b}} <- @examples do
     @doc """
@@ -371,6 +404,8 @@ defmodule Tempo.Allen do
 
     """
     @spec unquote(:"#{relation}?")(span() | Tempo.t(), span() | Tempo.t()) :: boolean()
-    def unquote(:"#{relation}?")(a, b), do: relation(a, b) == unquote(relation)
+    def unquote(:"#{relation}?")(a, b) do
+      relation(a, b) == unquote(relation)
+    end
   end
 end

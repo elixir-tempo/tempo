@@ -31,14 +31,22 @@ defmodule Tempo.WordsTest do
   @locales ["en", "en-GB", "de", "fr"]
   @formats [:short, :medium, :long, :full]
 
-  defp value(%Date{} = date), do: Tempo.new!(year: date.year, month: date.month, day: date.day)
+  @pairs for from <- [~D[2026-06-15], ~D[2026-01-31], ~D[2026-12-31], ~D[2024-02-29]],
+             days <- [-800, -366, -92, -31, -8, -7, -1, 0, 1, 6, 7, 30, 31, 91, 365, 800],
+             do: {Date.add(from, days), from}
+
+  defp value(%Date{} = date) do
+    Tempo.new!(year: date.year, month: date.month, day: date.day)
+  end
 
   defp said(expression, options) do
     {:ok, words} = Tempo.to_string(expression, options)
     words
   end
 
-  defp from_localize({:ok, words}), do: words
+  defp from_localize({:ok, words}) do
+    words
+  end
 
   defp length_of(parts) do
     {:ok, duration} = Duration.new(parts)
@@ -186,21 +194,25 @@ defmodule Tempo.WordsTest do
 
   # ── Relative ──────────────────────────────────────────────────────────
 
-  @pairs for from <- [~D[2026-06-15], ~D[2026-01-31], ~D[2026-12-31], ~D[2024-02-29]],
-             days <- [-800, -366, -92, -31, -8, -7, -1, 0, 1, 6, 7, 30, 31, 91, 365, 800],
-             do: {Date.add(from, days), from}
+  defp counted(day, from, :year) do
+    day.year - from.year
+  end
 
-  defp counted(day, from, :year), do: day.year - from.year
+  defp counted(day, from, :quarter) do
+    day.year * 4 + Date.quarter_of_year(day) - (from.year * 4 + Date.quarter_of_year(from))
+  end
 
-  defp counted(day, from, :quarter),
-    do: day.year * 4 + Date.quarter_of_year(day) - (from.year * 4 + Date.quarter_of_year(from))
+  defp counted(day, from, :month) do
+    day.year * 12 + day.month - (from.year * 12 + from.month)
+  end
 
-  defp counted(day, from, :month), do: day.year * 12 + day.month - (from.year * 12 + from.month)
+  defp counted(day, from, :week) do
+    div(Date.diff(Date.beginning_of_week(day), Date.beginning_of_week(from)), 7)
+  end
 
-  defp counted(day, from, :week),
-    do: div(Date.diff(Date.beginning_of_week(day), Date.beginning_of_week(from)), 7)
-
-  defp counted(day, from, :day), do: Date.diff(day, from)
+  defp counted(day, from, :day) do
+    Date.diff(day, from)
+  end
 
   describe "to_relative_string/2 in a unit asked for" do
     for unit <- [:year, :quarter, :month, :week, :day], locale <- ["en", "de", "fr"] do
@@ -249,8 +261,9 @@ defmodule Tempo.WordsTest do
   end
 
   describe "to_relative_string/2 with no unit asked for" do
-    defp relative(text, from),
-      do: Tempo.to_relative_string(Tempo.from_iso8601!(text), from: Tempo.from_iso8601!(from))
+    defp relative(text, from) do
+      Tempo.to_relative_string(Tempo.from_iso8601!(text), from: Tempo.from_iso8601!(from))
+    end
 
     # Decision 31. The written forms here are the examples of the decision.
     test "counts in the largest unit of which a whole one lies between" do

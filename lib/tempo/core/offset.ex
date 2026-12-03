@@ -129,7 +129,11 @@ defmodule Tempo.Offset do
   defp conflict(units, %Tempo{zone: %Zone{} = zone, shift: shift} = value, kind) do
     if Zone.asserted?(shift) do
       checked =
-        if kind == :end and Spans.clock_unit?(Unit.resolution(units)), do: :boundary, else: :span
+        if kind == :end and Spans.clock_unit?(Unit.resolution(units)) do
+          :boundary
+        else
+          :span
+        end
 
       conflict_at(wall(units, value), zone, Zone.shift_ticks(shift), checked)
     else

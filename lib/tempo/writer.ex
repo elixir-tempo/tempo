@@ -38,11 +38,14 @@ defmodule Tempo.Writer do
   @doc "An expression or a duration as ISO 8601 text."
   @spec to_iso8601(Tempo.t() | Duration.t()) ::
           {:ok, String.t()} | {:error, Iso8601EncodeError.t()}
-  def to_iso8601(%Duration{} = duration), do: {:ok, IO.iodata_to_binary(duration(duration))}
+  def to_iso8601(%Duration{} = duration) do
+    {:ok, IO.iodata_to_binary(duration(duration))}
+  end
 
   def to_iso8601(%Tempo{form: {kind, members}} = expression)
-      when kind in [:all, :one] and not is_list(members),
-      do: {:error, Iso8601EncodeError.exception(value: expression, reason: :lazy_set)}
+      when kind in [:all, :one] and not is_list(members) do
+    {:error, Iso8601EncodeError.exception(value: expression, reason: :lazy_set)}
+  end
 
   def to_iso8601(%Tempo{} = expression) do
     with :ok <- written_conditions(expression),
@@ -72,9 +75,17 @@ defmodule Tempo.Writer do
     end
   end
 
-  defp unwritten_condition?(%Tempo{form: {:when, _member, [years: _filter]}}), do: false
-  defp unwritten_condition?(%Tempo{form: {:when, _member, _conditions}}), do: true
-  defp unwritten_condition?(_part), do: false
+  defp unwritten_condition?(%Tempo{form: {:when, _member, [years: _filter]}}) do
+    false
+  end
+
+  defp unwritten_condition?(%Tempo{form: {:when, _member, _conditions}}) do
+    true
+  end
+
+  defp unwritten_condition?(_part) do
+    false
+  end
 
   defp calendar_identifier(%Tempo{calendar: calendar} = expression) do
     case Tempo.Calendar.identifier(calendar) do
@@ -88,8 +99,13 @@ defmodule Tempo.Writer do
 
   @doc "The text of an expression with no suffix, as a member of a set or an end of an interval is written."
   @spec body(Tempo.t() | Duration.t() | :open) :: iodata()
-  def body(:open), do: ".."
-  def body(%Duration{} = duration), do: duration(duration)
+  def body(:open) do
+    ".."
+  end
+
+  def body(%Duration{} = duration) do
+    duration(duration)
+  end
 
   def body(%Tempo{form: {:value, units}} = value) do
     [units(units, value.qualifications), shift(value.shift)]
@@ -103,13 +119,21 @@ defmodule Tempo.Writer do
     ["R", count(bound), "/", body(first), until(bound), rule(rule, bound)]
   end
 
-  def body(%Tempo{form: {:all, members}}), do: ["{", members(members), "}"]
-  def body(%Tempo{form: {:one, members}}), do: ["[", members(members), "]"]
+  def body(%Tempo{form: {:all, members}}) do
+    ["{", members(members), "}"]
+  end
 
-  def body(%Tempo{form: {:when, %Tempo{form: {:span, :open, :open}}, years: filter}}),
-    do: ["..", filter(filter)]
+  def body(%Tempo{form: {:one, members}}) do
+    ["[", members(members), "]"]
+  end
 
-  def body(%Tempo{form: {:when, member, years: filter}}), do: [body(member), filter(filter)]
+  def body(%Tempo{form: {:when, %Tempo{form: {:span, :open, :open}}, years: filter}}) do
+    ["..", filter(filter)]
+  end
+
+  def body(%Tempo{form: {:when, member, years: filter}}) do
+    [body(member), filter(filter)]
+  end
 
   # ── Units ─────────────────────────────────────────────────────────────
 
@@ -127,7 +151,10 @@ defmodule Tempo.Writer do
   # A qualifier every unit shares is written once, after the value.
   defp whole_qualifier(units, qualifications)
        when is_map(qualifications) and map_size(qualifications) > 0 do
-    marks = units |> Enum.map(fn {unit, _} -> Map.get(qualifications, unit) end) |> Enum.uniq()
+    marks =
+      units
+      |> Enum.map(fn {unit, _} -> Map.get(qualifications, unit) end)
+      |> Enum.uniq()
 
     case marks do
       [mark] when not is_nil(mark) -> Map.fetch!(@qualifier_marks, mark)
@@ -135,43 +162,86 @@ defmodule Tempo.Writer do
     end
   end
 
-  defp whole_qualifier(_units, _qualifications), do: ""
+  defp whole_qualifier(_units, _qualifications) do
+    ""
+  end
 
   # The `T` that precedes the clock, placed by `time_designated/1`.
-  defp unit(:time, nil, _qualifier), do: "T"
+  defp unit(:time, nil, _qualifier) do
+    "T"
+  end
 
   defp unit(unit, held, qualifier) do
     [value(held, unit), individual(unit, held, qualifier), designator(unit, held)]
   end
 
-  defp individual(_unit, _held, nil), do: ""
-  defp individual(:group, _, _), do: ""
-  defp individual(:selection, _, _), do: ""
-  defp individual(_unit, _held, qualifier), do: Map.fetch!(@qualifier_marks, qualifier)
-
-  defp designator(:group, _), do: ""
-  defp designator(:selection, _), do: ""
-  defp designator(:quarter, _), do: "M"
-  defp designator(unit, _), do: Map.fetch!(@designators, unit)
-
-  # A unit's own mark, unless every unit carries the same one, which is written once after the value.
-  defp individual_qualifier(_units, nil, _unit), do: nil
-
-  defp individual_qualifier(units, qualifications, unit) do
-    if whole_qualifier(units, qualifications) == "", do: Map.get(qualifications, unit), else: nil
+  defp individual(_unit, _held, nil) do
+    ""
   end
 
-  defp value(held, :quarter) when is_integer(held), do: Integer.to_string(held + 32)
+  defp individual(:group, _, _) do
+    ""
+  end
 
-  defp value({nth, duration}, :group) when is_list(duration),
-    do: [value(nth, :group), "G", duration_units(duration), "U"]
+  defp individual(:selection, _, _) do
+    ""
+  end
 
-  defp value(parts, :selection), do: ["L", selection(parts), "N"]
+  defp individual(_unit, _held, qualifier) do
+    Map.fetch!(@qualifier_marks, qualifier)
+  end
+
+  defp designator(:group, _) do
+    ""
+  end
+
+  defp designator(:selection, _) do
+    ""
+  end
+
+  defp designator(:quarter, _) do
+    "M"
+  end
+
+  defp designator(unit, _) do
+    Map.fetch!(@designators, unit)
+  end
+
+  # A unit's own mark, unless every unit carries the same one, which is written once after the value.
+  defp individual_qualifier(_units, nil, _unit) do
+    nil
+  end
+
+  defp individual_qualifier(units, qualifications, unit) do
+    if whole_qualifier(units, qualifications) == "" do
+      Map.get(qualifications, unit)
+    else
+      nil
+    end
+  end
+
+  defp value(held, :quarter) when is_integer(held) do
+    Integer.to_string(held + 32)
+  end
+
+  defp value({nth, duration}, :group) when is_list(duration) do
+    [value(nth, :group), "G", duration_units(duration), "U"]
+  end
+
+  defp value(parts, :selection) do
+    ["L", selection(parts), "N"]
+  end
 
   # A second and its fraction are one number, with one sign.
   defp value({second, {microseconds, precision}}, :second) when is_integer(second) do
     total = second * 1_000_000 + microseconds
-    sign = if total < 0, do: "-", else: ""
+
+    sign =
+      if total < 0 do
+        "-"
+      else
+        ""
+      end
 
     [
       sign,
@@ -181,35 +251,58 @@ defmodule Tempo.Writer do
     ]
   end
 
-  defp value({second, {microseconds, precision}}, :second),
-    do: [value(second, :second), ".", fraction(microseconds, precision)]
+  defp value({second, {microseconds, precision}}, :second) do
+    [value(second, :second), ".", fraction(microseconds, precision)]
+  end
 
-  defp value({month, :leap}, :traditional_month), do: [value(month, :traditional_month), "+"]
+  defp value({month, :leap}, :traditional_month) do
+    [value(month, :traditional_month), "+"]
+  end
 
   # A fraction of a unit other than the second (ISO 8601-2 §11.4, `PT1.5H`).
-  defp value(float, _unit) when is_float(float),
-    do: :erlang.float_to_binary(float, [:compact, decimals: 6])
+  defp value(float, _unit) when is_float(float) do
+    :erlang.float_to_binary(float, [:compact, decimals: 6])
+  end
 
-  defp value(integer, _unit) when is_integer(integer), do: Integer.to_string(integer)
+  defp value(integer, _unit) when is_integer(integer) do
+    Integer.to_string(integer)
+  end
 
-  defp value(list, unit) when is_list(list),
-    do: ["{", Enum.map_join(list, ",", &value(&1, unit)), "}"]
+  defp value(list, unit) when is_list(list) do
+    ["{", Enum.map_join(list, ",", &value(&1, unit)), "}"]
+  end
 
-  defp value(%Range{first: first, last: last, step: 1}, unit),
-    do: [value(first, unit), "..", value(last, unit)]
+  defp value(%Range{first: first, last: last, step: 1}, unit) do
+    [value(first, unit), "..", value(last, unit)]
+  end
 
-  defp value(%Range{first: first, last: last, step: step}, unit),
-    do: [value(first, unit), "..", value(last, unit), "//", Integer.to_string(step)]
+  defp value(%Range{first: first, last: last, step: step}, unit) do
+    [value(first, unit), "..", value(last, unit), "//", Integer.to_string(step)]
+  end
 
-  defp value(:any, _unit), do: "X*"
-  defp value({:mask, digits}, _unit), do: Enum.map(digits, &mask_digit/1)
+  defp value(:any, _unit) do
+    "X*"
+  end
 
-  defp value({number, annotations}, unit) when is_list(annotations),
-    do: [value(number, unit), annotations(annotations)]
+  defp value({:mask, digits}, _unit) do
+    Enum.map(digits, &mask_digit/1)
+  end
 
-  defp mask_digit(:x), do: "X"
-  defp mask_digit(:negative), do: "-"
-  defp mask_digit(digit), do: Integer.to_string(digit)
+  defp value({number, annotations}, unit) when is_list(annotations) do
+    [value(number, unit), annotations(annotations)]
+  end
+
+  defp mask_digit(:x) do
+    "X"
+  end
+
+  defp mask_digit(:negative) do
+    "-"
+  end
+
+  defp mask_digit(digit) do
+    Integer.to_string(digit)
+  end
 
   defp annotations(annotations) do
     [
@@ -256,8 +349,13 @@ defmodule Tempo.Writer do
   end
 
   # A group of clock units (`T2GT6HU`) is a clock component and written after T.
-  defp clock_component?(:group, {_nth, duration}), do: Unit.clock?(Unit.resolution(duration))
-  defp clock_component?(unit, _held), do: Unit.clock?(unit)
+  defp clock_component?(:group, {_nth, duration}) do
+    Unit.clock?(Unit.resolution(duration))
+  end
+
+  defp clock_component?(unit, _held) do
+    Unit.clock?(unit)
+  end
 
   # ── Selections ────────────────────────────────────────────────────────
 
@@ -286,16 +384,25 @@ defmodule Tempo.Writer do
 
   # ── Shifts, suffix, trailers ──────────────────────────────────────────
 
-  defp shift(nil), do: ""
+  defp shift(nil) do
+    ""
+  end
 
-  defp shift(hour: 0), do: "Z"
+  defp shift(hour: 0) do
+    "Z"
+  end
 
   # An offset of nothing is written as one, where `Z` asserts no local time.
   defp shift(shift) do
     if Enum.all?(shift, fn {_, value} -> value == 0 end) do
       "Z0H0M"
     else
-      sign = if Zone.shift_ticks(shift) < 0, do: "-", else: ""
+      sign =
+        if Zone.shift_ticks(shift) < 0 do
+          "-"
+        else
+          ""
+        end
 
       [
         "Z",
@@ -316,32 +423,60 @@ defmodule Tempo.Writer do
     ]
   end
 
-  defp zone_suffix(nil), do: ""
+  defp zone_suffix(nil) do
+    ""
+  end
 
-  defp zone_suffix(%Zone{name: name, critical: critical}) when is_binary(name),
-    do: ["[", flag(critical), name, "]"]
+  defp zone_suffix(%Zone{name: name, critical: critical}) when is_binary(name) do
+    ["[", flag(critical), name, "]"]
+  end
 
   defp zone_suffix(%Zone{offset: minutes, critical: critical}) when is_integer(minutes) do
-    sign = if minutes < 0, do: "-", else: "+"
+    sign =
+      if minutes < 0 do
+        "-"
+      else
+        "+"
+      end
+
     ["[", flag(critical), sign, two(div(abs(minutes), 60)), ":", two(rem(abs(minutes), 60)), "]"]
   end
 
-  defp flag(true), do: "!"
-  defp flag(false), do: ""
+  defp flag(true) do
+    "!"
+  end
 
-  defp two(number), do: String.pad_leading(Integer.to_string(number), 2, "0")
+  defp flag(false) do
+    ""
+  end
 
-  defp week_start_suffix(nil), do: ""
-  defp week_start_suffix(day), do: ["[u-fw=", Tempo.Calendar.week_start_name(day), "]"]
+  defp two(number) do
+    String.pad_leading(Integer.to_string(number), 2, "0")
+  end
 
-  defp calendar_suffix(nil), do: ""
-  defp calendar_suffix(identifier), do: ["[u-ca=", identifier, "]"]
+  defp week_start_suffix(nil) do
+    ""
+  end
+
+  defp week_start_suffix(day) do
+    ["[u-fw=", Tempo.Calendar.week_start_name(day), "]"]
+  end
+
+  defp calendar_suffix(nil) do
+    ""
+  end
+
+  defp calendar_suffix(identifier) do
+    ["[u-ca=", identifier, "]"]
+  end
 
   defp tags_suffix(%{ixdtf_tags: tags}) when is_map(tags) do
     Enum.map(tags, fn {key, values} -> ["[", key, "=", Enum.join(values, "-"), "]"] end)
   end
 
-  defp tags_suffix(_metadata), do: ""
+  defp tags_suffix(_metadata) do
+    ""
+  end
 
   # ── Intervals, recurrences, sets, durations ───────────────────────────
 
@@ -365,30 +500,41 @@ defmodule Tempo.Writer do
 
         if same_axis?(from_rest, first) and
              Unit.inherited(from_units, first) == shared_units and
-             same_marks?(from, to, Keyword.keys(shared_units)),
-           do: %{to | form: {:value, kept}},
-           else: to
+             same_marks?(from, to, Keyword.keys(shared_units)) do
+          %{to | form: {:value, kept}}
+        else
+          to
+        end
 
       _rests ->
         to
     end
   end
 
-  defp abbreviated(to, _from), do: to
+  defp abbreviated(to, _from) do
+    to
+  end
 
   # The ends go on in the same unit after what they share: a week date and a
   # calendar date of one year are written whole.
-  defp same_axis?([], _first), do: true
-  defp same_axis?([{unit, _} | _], first), do: unit == first
+  defp same_axis?([], _first) do
+    true
+  end
+
+  defp same_axis?([{unit, _} | _], first) do
+    unit == first
+  end
 
   # The reader gives the inherited units the start's marks, so an end whose
   # shared units are marked otherwise is written whole.
-  defp same_marks?(from, to, units),
-    do: Map.take(from.qualifications || %{}, units) == Map.take(to.qualifications || %{}, units)
+  defp same_marks?(from, to, units) do
+    Map.take(from.qualifications || %{}, units) == Map.take(to.qualifications || %{}, units)
+  end
 
   # A second is not split from its fraction: `T10H30M45.5S/T45.6S`, not `/T0.6S`.
-  defp shared_prefix([{:second, held} | _], [{:second, held} | [{:microsecond, _}]], _previous),
-    do: 0
+  defp shared_prefix([{:second, held} | _], [{:second, held} | [{:microsecond, _}]], _previous) do
+    0
+  end
 
   # An end with a time of day is written from its hour, whatever it shares
   # with the start: `T9H0M0S/T9H59M59S`, not `/T59M59S`.
@@ -397,26 +543,58 @@ defmodule Tempo.Writer do
   end
 
   defp shared_prefix([{unit, held} | from], [{unit, held} | to], previous) do
-    if chained?(unit, previous), do: 1 + shared_prefix(from, to, unit), else: 0
+    if chained?(unit, previous) do
+      1 + shared_prefix(from, to, unit)
+    else
+      0
+    end
   end
 
-  defp shared_prefix(_from, _to, _previous), do: 0
+  defp shared_prefix(_from, _to, _previous) do
+    0
+  end
 
-  defp chained?(_unit, nil), do: true
-  defp chained?(unit, previous), do: Unit.child(previous) == unit
+  defp chained?(_unit, nil) do
+    true
+  end
 
-  defp count(count) when is_integer(count), do: Integer.to_string(count)
-  defp count(_bound), do: ""
+  defp chained?(unit, previous) do
+    Unit.child(previous) == unit
+  end
 
-  defp until(%Tempo{} = until), do: ["/", body(until)]
-  defp until(_bound), do: ""
+  defp count(count) when is_integer(count) do
+    Integer.to_string(count)
+  end
 
-  defp rule(nil, _bound), do: ""
-  defp rule(parts, _bound), do: ["/F", "L", selection(parts), "N"]
+  defp count(_bound) do
+    ""
+  end
 
-  defp members(members), do: members |> Enum.map(&member/1) |> Enum.intersperse(",")
+  defp until(%Tempo{} = until) do
+    ["/", body(until)]
+  end
 
-  defp member({:except, member}), do: ["^", body(member)]
+  defp until(_bound) do
+    ""
+  end
+
+  defp rule(nil, _bound) do
+    ""
+  end
+
+  defp rule(parts, _bound) do
+    ["/F", "L", selection(parts), "N"]
+  end
+
+  defp members(members) do
+    members
+    |> Enum.map(&member/1)
+    |> Enum.intersperse(",")
+  end
+
+  defp member({:except, member}) do
+    ["^", body(member)]
+  end
 
   # A member whose last unit holds one range is written as a range of values (`2020Y..2022Y`).
   defp member(%Tempo{form: {:value, units}} = member) do
@@ -435,15 +613,33 @@ defmodule Tempo.Writer do
     end
   end
 
-  defp member(member), do: body(member)
+  defp member(member) do
+    body(member)
+  end
 
-  defp filter(:even), do: "e"
-  defp filter(:odd), do: "o"
-  defp filter(:leap), do: "l"
-  defp filter(:common), do: "c"
+  defp filter(:even) do
+    "e"
+  end
 
-  defp duration(%Duration{units: []}), do: "PT0S"
-  defp duration(%Duration{units: units}), do: ["P", duration_units(units)]
+  defp filter(:odd) do
+    "o"
+  end
+
+  defp filter(:leap) do
+    "l"
+  end
+
+  defp filter(:common) do
+    "c"
+  end
+
+  defp duration(%Duration{units: []}) do
+    "PT0S"
+  end
+
+  defp duration(%Duration{units: units}) do
+    ["P", duration_units(units)]
+  end
 
   defp duration_units(units) do
     units
@@ -480,19 +676,36 @@ defmodule Tempo.Writer do
     end
   end
 
-  defp parts(%Tempo{form: {:value, _}}), do: []
+  defp parts(%Tempo{form: {:value, _}}) do
+    []
+  end
 
-  defp parts(%Tempo{form: {:span, from, to}}),
-    do: Enum.filter([from, to], &match?(%Tempo{}, &1)) |> Enum.flat_map(&[&1 | parts(&1)])
+  defp parts(%Tempo{form: {:span, from, to}}) do
+    Enum.filter([from, to], &match?(%Tempo{}, &1))
+    |> Enum.flat_map(&[&1 | parts(&1)])
+  end
 
-  defp parts(%Tempo{form: {:every, first, _, _}}), do: [first | parts(first)]
+  defp parts(%Tempo{form: {:every, first, _, _}}) do
+    [first | parts(first)]
+  end
 
-  defp parts(%Tempo{form: {kind, members}}) when kind in [:all, :one],
-    do: Enum.flat_map(members, &member_parts/1)
+  defp parts(%Tempo{form: {kind, members}}) when kind in [:all, :one] do
+    Enum.flat_map(members, &member_parts/1)
+  end
 
-  defp parts(%Tempo{form: {:when, member, _}}), do: [member | parts(member)]
+  defp parts(%Tempo{form: {:when, member, _}}) do
+    [member | parts(member)]
+  end
 
-  defp member_parts({:except, member}), do: [member | parts(member)]
-  defp member_parts(%Duration{}), do: []
-  defp member_parts(%Tempo{} = member), do: [member | parts(member)]
+  defp member_parts({:except, member}) do
+    [member | parts(member)]
+  end
+
+  defp member_parts(%Duration{}) do
+    []
+  end
+
+  defp member_parts(%Tempo{} = member) do
+    [member | parts(member)]
+  end
 end

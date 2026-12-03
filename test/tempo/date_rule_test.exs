@@ -247,7 +247,11 @@ defmodule Tempo.DateRuleTest do
 
     test "is marked as a substitute day" do
       {:ok, added} = DateRule.parse("01-01 and if sunday then next monday")
-      metadata = added |> RecurrenceSet.members() |> Enum.map(&Tempo.metadata/1)
+
+      metadata =
+        added
+        |> RecurrenceSet.members()
+        |> Enum.map(&Tempo.metadata/1)
 
       assert metadata == [%{}, %{substitute: true}]
     end
@@ -276,7 +280,7 @@ defmodule Tempo.DateRuleTest do
         DateRule.parse("substitutes 01-01 if saturday, sunday then next monday", observed: :none)
 
       assert Tempo.to_iso8601!(substitute) == "{}"
-      assert RecurrenceSet.members(substitute) == []
+      assert [] = RecurrenceSet.members(substitute)
     end
 
     test "is one of three, and parse/2 takes no other option" do

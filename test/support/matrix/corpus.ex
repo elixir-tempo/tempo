@@ -273,8 +273,13 @@ defmodule Tempo.Matrix.Corpus do
 
   """
   @spec read(entry()) :: {:ok, term()} | {:error, Exception.t()}
-  def read(%{value: value}), do: {:ok, value}
-  def read(%{error: exception}), do: {:error, exception}
+  def read(%{value: value}) do
+    {:ok, value}
+  end
+
+  def read(%{error: exception}) do
+    {:error, exception}
+  end
 
   def read(%{text: text, calendar: nil}) do
     Tempo.from_iso8601(text)
@@ -326,7 +331,9 @@ defmodule Tempo.Matrix.Corpus do
   """
   @spec built(term(), level(), Tempo.t() | {:ok, Tempo.t()} | {:error, Exception.t()}) ::
           entry()
-  def built(class, level, {:ok, value}), do: built(class, level, value)
+  def built(class, level, {:ok, value}) do
+    built(class, level, value)
+  end
 
   # What the builders refuse is an entry still, answered by its error.
   def built(class, level, {:error, exception}) do

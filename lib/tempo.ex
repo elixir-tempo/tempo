@@ -73,6 +73,11 @@ defmodule Tempo do
   # The days a week can be counted from by `day_of_week/2`.
   @week_starts [:default, :monday, :tuesday, :wednesday, :thursday, :friday, :saturday, :sunday]
 
+  # The units and parts of a value with no date, which a value moved to
+  # another calendar keeps as they are (`Tempo.to_calendar/2`).
+  @calendar_free [:day_of_week, :hour, :minute, :second, :microsecond]
+  @free_parts [:instance, :window, :roll | @calendar_free]
+
   @enforce_keys [:form]
   defstruct form: nil,
             calendar: Tempo.Calendar.default(),
@@ -87,25 +92,32 @@ defmodule Tempo do
   # raised by one that answers a bare value (decision 39).
   defguardp is_expression(value) when is_struct(value, __MODULE__) or is_struct(value, Duration)
 
-  defp not_an_expression(value),
-    do: {:error, ConversionError.exception(value: value, reason: :not_an_expression)}
+  defp not_an_expression(value) do
+    {:error, ConversionError.exception(value: value, reason: :not_an_expression)}
+  end
 
   # A unit a value is written in, as `trunc/2`, `round/2` and
   # `at_resolution/2` take one.
   defp a_unit(unit) do
-    if unit in Unit.order(),
-      do: :ok,
-      else: {:error, ArgumentError.exception("#{inspect(unit)} is not a unit of a value")}
+    if unit in Unit.order() do
+      :ok
+    else
+      {:error, ArgumentError.exception("#{inspect(unit)} is not a unit of a value")}
+    end
   end
 
   @spec not_an_expression!(term()) :: no_return()
-  defp not_an_expression!(value),
-    do: raise(ConversionError.exception(value: value, reason: :not_an_expression))
+  defp not_an_expression!(value) do
+    raise(ConversionError.exception(value: value, reason: :not_an_expression))
+  end
 
-  defp not_text(value),
-    do: {:error, ArgumentError.exception("text to read is a string, not #{inspect(value)}")}
+  defp not_text(value) do
+    {:error, ArgumentError.exception("text to read is a string, not #{inspect(value)}")}
+  end
 
-  defp not_a_zone(value), do: {:error, ZoneError.exception(zone: value, reason: :unknown)}
+  defp not_a_zone(value) do
+    {:error, ZoneError.exception(zone: value, reason: :unknown)}
+  end
 
   @typedoc "A unit a value is written in, or a label a day carries."
   @type unit ::
@@ -321,15 +333,19 @@ defmodule Tempo do
           {:ok, t() | Duration.t()} | {:error, error()}
   def from_iso8601(text, calendar_or_options \\ [])
 
-  def from_iso8601(text, calendar) when is_binary(text) and is_atom(calendar),
-    do: Reader.read(text, calendar: calendar)
+  def from_iso8601(text, calendar) when is_binary(text) and is_atom(calendar) do
+    Reader.read(text, calendar: calendar)
+  end
 
-  def from_iso8601(text, _calendar_or_options) when not is_binary(text), do: not_text(text)
+  def from_iso8601(text, _calendar_or_options) when not is_binary(text) do
+    not_text(text)
+  end
 
   # What is neither a calendar module nor a list of options is a calendar
   # given as something else, such as a CLDR calendar type in a string.
-  def from_iso8601(_text, other) when not is_list(other),
-    do: {:error, InvalidCalendarError.exception(calendar: other)}
+  def from_iso8601(_text, other) when not is_list(other) do
+    {:error, InvalidCalendarError.exception(calendar: other)}
+  end
 
   def from_iso8601(text, options) do
     with :ok <-
@@ -444,8 +460,13 @@ defmodule Tempo do
 
   """
   @spec to_iso8601(t() | Duration.t()) :: {:ok, String.t()} | {:error, error()}
-  def to_iso8601(expression) when is_expression(expression), do: Writer.to_iso8601(expression)
-  def to_iso8601(other), do: not_an_expression(other)
+  def to_iso8601(expression) when is_expression(expression) do
+    Writer.to_iso8601(expression)
+  end
+
+  def to_iso8601(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   Writes an expression as `to_iso8601/1` does, returning the text or raising.
@@ -529,7 +550,9 @@ defmodule Tempo do
   @spec parse(String.t(), keyword()) :: {:ok, t() | Duration.t()} | {:error, error()}
   def parse(text, options \\ [])
 
-  def parse(text, _options) when not is_binary(text), do: not_text(text)
+  def parse(text, _options) when not is_binary(text) do
+    not_text(text)
+  end
 
   def parse(text, options) do
     with :ok <-
@@ -598,8 +621,13 @@ defmodule Tempo do
 
   """
   @spec parse_duration(String.t()) :: {:ok, Duration.t()} | {:error, error()}
-  def parse_duration(text) when is_binary(text), do: Text.read(text, profile: :duration)
-  def parse_duration(other), do: not_text(other)
+  def parse_duration(text) when is_binary(text) do
+    Text.read(text, profile: :duration)
+  end
+
+  def parse_duration(other) do
+    not_text(other)
+  end
 
   # ── Construction ──────────────────────────────────────────────────────
 
@@ -688,8 +716,11 @@ defmodule Tempo do
 
   """
   @spec new(keyword() | map()) :: {:ok, t()} | {:error, error()}
-  def new(components) when is_map(components) and not is_struct(components),
-    do: components |> Map.to_list() |> new()
+  def new(components) when is_map(components) and not is_struct(components) do
+    components
+    |> Map.to_list()
+    |> new()
+  end
 
   def new(components) when is_list(components) do
     {frame, units} =
@@ -708,7 +739,10 @@ defmodule Tempo do
 
     with :ok <- offset_named(offset, "Tempo.new/1"),
          :ok <- disambiguation_named(disambiguation, "Tempo.new/1"),
-         {:ok, units} <- units |> Enum.map(&held_as_written/1) |> Unit.ordered(),
+         {:ok, units} <-
+           units
+           |> Enum.map(&held_as_written/1)
+           |> Unit.ordered(),
          {:ok, calendar} <-
            Tempo.Calendar.validate(Keyword.get(frame, :calendar, Tempo.Calendar.default())),
          units = Select.weekdays_named(units, calendar),
@@ -746,18 +780,28 @@ defmodule Tempo do
   end
 
   # A range alone is held as a list of it, as `{2020..2024}Y` is read.
-  defp held_as_written({unit, %Range{} = range}), do: {unit, [range]}
+  defp held_as_written({unit, %Range{} = range}) do
+    {unit, [range]}
+  end
 
   # An integer of microseconds is six digits of them, as `Time.new/4` reads one.
-  defp held_as_written({:microsecond, microsecond}) when is_integer(microsecond),
-    do: {:microsecond, {microsecond, 6}}
+  defp held_as_written({:microsecond, microsecond}) when is_integer(microsecond) do
+    {:microsecond, {microsecond, 6}}
+  end
 
-  defp held_as_written(part), do: part
+  defp held_as_written(part) do
+    part
+  end
 
   # A value's qualifications, each of a unit it has, as `?`, `~` and `%`
   # write them on that unit: `2026Y6~M` is `%{month: :approximate}`.
-  defp qualifications_of(nil, _units), do: {:ok, nil}
-  defp qualifications_of(qualifications, _units) when qualifications == %{}, do: {:ok, nil}
+  defp qualifications_of(nil, _units) do
+    {:ok, nil}
+  end
+
+  defp qualifications_of(qualifications, _units) when qualifications == %{} do
+    {:ok, nil}
+  end
 
   defp qualifications_of(%{} = qualifications, units) do
     held = Enum.map(units, fn {unit, _} -> unit end)
@@ -777,12 +821,12 @@ defmodule Tempo do
     end
   end
 
-  defp qualifications_of(other, _units),
-    do:
-      {:error,
-       ArgumentError.exception(
-         ":qualifications is a map of a value's units to their marks, not #{inspect(other)}"
-       )}
+  defp qualifications_of(other, _units) do
+    {:error,
+     ArgumentError.exception(
+       ":qualifications is a map of a value's units to their marks, not #{inspect(other)}"
+     )}
+  end
 
   @doc """
   Builds a value as `new/1` does, returning the value or raising.
@@ -982,7 +1026,9 @@ defmodule Tempo do
       ...>   Tempo.every(~o"P1Y",
       ...>     select: [selection: [event: "easter"], window: ~o"-P7D", day_of_week: 5, instance: -1]
       ...>   )
-      iex> good_friday |> Tempo.to_interval!(within: ~o"2026") |> Tempo.IntervalSet.map(&Tempo.Interval.from/1)
+      iex> good_friday
+      ...> |> Tempo.to_interval!(within: ~o"2026")
+      ...> |> Tempo.IntervalSet.map(&Tempo.Interval.from/1)
       [~o"2026-04-03"]
 
       iex> Tempo.every(~o"P1Y", from: ~o"{2026Y..2028Y}", select: [month: 7, day: 4])
@@ -992,7 +1038,9 @@ defmodule Tempo do
 
   """
   @spec every(Duration.t() | keyword(), keyword()) :: {:ok, t()} | {:error, error()}
-  def every(cadence, options \\ []), do: Build.every(cadence, options)
+  def every(cadence, options \\ []) do
+    Build.every(cadence, options)
+  end
 
   @doc """
   Builds a set one of whose members is meant: "in 1984, 1986 or 1988". It
@@ -1024,7 +1072,9 @@ defmodule Tempo do
 
   """
   @spec one_of([t()]) :: {:ok, t()} | {:error, error()}
-  def one_of(members), do: Build.one_of(members)
+  def one_of(members) do
+    Build.one_of(members)
+  end
 
   # ── Spans, members and walks ──────────────────────────────────────────
 
@@ -1107,15 +1157,20 @@ defmodule Tempo do
     end
   end
 
-  def to_interval(other, _options), do: not_an_expression(other)
+  def to_interval(other, _options) do
+    not_an_expression(other)
+  end
 
-  defp spanned(%Tempo.Duration{} = duration, _options),
-    do: {:error, ConversionError.exception(value: duration, reason: :bare_duration)}
+  defp spanned(%Tempo.Duration{} = duration, _options) do
+    {:error, ConversionError.exception(value: duration, reason: :bare_duration)}
+  end
 
   defp spanned(%__MODULE__{form: {:every, first, :infinity, _}} = recurrence, options) do
-    if Keyword.has_key?(options, :within) or domain?(first),
-      do: plural_interval(recurrence, options),
-      else: {:error, ConversionError.exception(value: recurrence, reason: :unbounded)}
+    if Keyword.has_key?(options, :within) or domain?(first) do
+      plural_interval(recurrence, options)
+    else
+      {:error, ConversionError.exception(value: recurrence, reason: :unbounded)}
+    end
   end
 
   defp spanned(%__MODULE__{} = expression, options) do
@@ -1133,16 +1188,24 @@ defmodule Tempo do
 
   # A plural expression with no window is unbounded where a member recurs with
   # no end: a rule with no start, or over a domain with an open range.
-  defp unbounded?(%__MODULE__{form: {:every, first, :infinity, _rule}}), do: not domain?(first)
+  defp unbounded?(%__MODULE__{form: {:every, first, :infinity, _rule}}) do
+    not domain?(first)
+  end
 
   # A set read from a stream holds its members as one, and may have no last
   # member; its walk refuses it, so only a set's listed members are asked.
   defp unbounded?(%__MODULE__{form: {kind, members}})
-       when kind in [:all, :one] and is_list(members),
-       do: Enum.any?(members, &unbounded?/1)
+       when kind in [:all, :one] and is_list(members) do
+    Enum.any?(members, &unbounded?/1)
+  end
 
-  defp unbounded?(%__MODULE__{form: {:when, member, _conditions}}), do: unbounded?(member)
-  defp unbounded?(_expression), do: false
+  defp unbounded?(%__MODULE__{form: {:when, member, _conditions}}) do
+    unbounded?(member)
+  end
+
+  defp unbounded?(_expression) do
+    false
+  end
 
   defp singular_interval(expression, options) do
     with {:ok, spans} <- Spans.spans(expression, options) do
@@ -1160,15 +1223,18 @@ defmodule Tempo do
     end
   end
 
-  defp bounded(enumerable, expression), do: Limit.take(enumerable, expression)
+  defp bounded(enumerable, expression) do
+    Limit.take(enumerable, expression)
+  end
 
-  defp set_of(spans, expression),
-    do: %__MODULE__{
+  defp set_of(spans, expression) do
+    %__MODULE__{
       form: {:all, spans},
       calendar: expression.calendar,
       zone: expression.zone,
       metadata: expression.metadata
     }
+  end
 
   @doc """
   `to_interval/2`, returning the interval or set or raising.
@@ -1249,7 +1315,9 @@ defmodule Tempo do
          do: bounded(members, expression)
   end
 
-  def members(other, _options), do: not_an_expression(other)
+  def members(other, _options) do
+    not_an_expression(other)
+  end
 
   @doc """
   An expression walked at a unit: the values of that unit its extent holds,
@@ -1304,7 +1372,9 @@ defmodule Tempo do
          do: Children.walk(expression, unit, options)
   end
 
-  def walk(other, _unit, _options), do: not_an_expression(other)
+  def walk(other, _unit, _options) do
+    not_an_expression(other)
+  end
 
   @doc """
   How many values of a unit an expression holds: the values `walk/3` gives,
@@ -1360,7 +1430,9 @@ defmodule Tempo do
          do: Children.count(expression, unit, options)
   end
 
-  def count(other, _unit, _options), do: not_an_expression(other)
+  def count(other, _unit, _options) do
+    not_an_expression(other)
+  end
 
   # ── Set operations ────────────────────────────────────────────────────
 
@@ -1445,8 +1517,9 @@ defmodule Tempo do
   @spec union(t(), t() | [t()], keyword()) :: {:ok, t()} | {:error, error()}
   def union(a, b, options \\ [])
 
-  def union(a, operands, options) when is_list(operands),
-    do: each_operand(&union/3, a, operands, options, "Tempo.union/3")
+  def union(a, operands, options) when is_list(operands) do
+    each_operand(&union/3, a, operands, options, "Tempo.union/3")
+  end
 
   def union(a, b, options) do
     with :ok <- Options.check(options, @set_options, "Tempo.union/3"),
@@ -1468,19 +1541,29 @@ defmodule Tempo do
   end
 
   defp united({:ok, frame, in_a, in_b}, a, _b, _options) do
-    members = in_a |> Algebra.merged(in_b) |> Stream.map(&Algebra.brought!(&1.span, frame))
+    members =
+      in_a
+      |> Algebra.merged(in_b)
+      |> Stream.map(&Algebra.brought!(&1.span, frame))
+
     {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
   end
 
-  defp united({:error, _exception} = error, _a, _b, _options), do: error
+  defp united({:error, _exception} = error, _a, _b, _options) do
+    error
+  end
 
   # A member kept whole is brought to the result's calendar, as the sweep's results are.
   # A recurrence over a domain (`R/{2020Y..2024Y}/P1Y/F…`) is bounded by it,
   # unless a range of the domain runs on with no end (`{1973Y/..}`), which is
   # no more bounded than a rule with no start.
-  defp domain?(first), do: Parts.bounded_domain?(first)
+  defp domain?(first) do
+    Parts.bounded_domain?(first)
+  end
 
-  defp in_frame(%__MODULE__{calendar: calendar} = span, %{calendar: calendar}), do: span
+  defp in_frame(%__MODULE__{calendar: calendar} = span, %{calendar: calendar}) do
+    span
+  end
 
   defp in_frame(%__MODULE__{} = span, %{calendar: calendar}) do
     case to_calendar(span, calendar) do
@@ -1537,11 +1620,13 @@ defmodule Tempo do
   @spec intersection(t(), t() | [t()], keyword()) :: {:ok, t()} | {:error, error()}
   def intersection(a, b, options \\ [])
 
-  def intersection(a, operands, options) when is_list(operands),
-    do: each_operand(&intersection/3, a, operands, options, "Tempo.intersection/3")
+  def intersection(a, operands, options) when is_list(operands) do
+    each_operand(&intersection/3, a, operands, options, "Tempo.intersection/3")
+  end
 
-  def intersection(a, b, options),
-    do: operate(:intersection, a, b, options, "Tempo.intersection/3")
+  def intersection(a, b, options) do
+    operate(:intersection, a, b, options, "Tempo.intersection/3")
+  end
 
   @doc """
   The difference of two expressions: every instant in the first and not the
@@ -1592,11 +1677,13 @@ defmodule Tempo do
   @spec difference(t(), t() | [t()], keyword()) :: {:ok, t()} | {:error, error()}
   def difference(a, b, options \\ [])
 
-  def difference(a, operands, options) when is_list(operands),
-    do: each_operand(&difference/3, a, operands, options, "Tempo.difference/3")
+  def difference(a, operands, options) when is_list(operands) do
+    each_operand(&difference/3, a, operands, options, "Tempo.difference/3")
+  end
 
-  def difference(a, b, options),
-    do: operate(:difference, a, b, options, "Tempo.difference/3")
+  def difference(a, b, options) do
+    operate(:difference, a, b, options, "Tempo.difference/3")
+  end
 
   # A list of operands is taken one by one, as 1.6 took it (decision 67):
   # united with each, intersected with each, each taken away in turn. An
@@ -1609,8 +1696,13 @@ defmodule Tempo do
     end
   end
 
-  defp continued({:ok, result}), do: {:cont, {:ok, result}}
-  defp continued(error), do: {:halt, error}
+  defp continued({:ok, result}) do
+    {:cont, {:ok, result}}
+  end
+
+  defp continued(error) do
+    {:halt, error}
+  end
 
   @doc """
   The symmetric difference of two expressions: every instant in exactly one
@@ -1644,8 +1736,9 @@ defmodule Tempo do
 
   """
   @spec symmetric_difference(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
-  def symmetric_difference(a, b, options \\ []),
-    do: operate(:symmetric_difference, a, b, options, "Tempo.symmetric_difference/3")
+  def symmetric_difference(a, b, options \\ []) do
+    operate(:symmetric_difference, a, b, options, "Tempo.symmetric_difference/3")
+  end
 
   @doc """
   The complement of an expression within a window: every instant of the
@@ -1679,7 +1772,9 @@ defmodule Tempo do
 
   """
   @spec complement(t(), keyword()) :: {:ok, t()} | {:error, error()}
-  def complement(a, _options) when not is_expression(a), do: not_an_expression(a)
+  def complement(a, _options) when not is_expression(a) do
+    not_an_expression(a)
+  end
 
   def complement(a, options) do
     with :ok <- Options.check(options, @set_options, "Tempo.complement/2"),
@@ -1724,9 +1819,9 @@ defmodule Tempo do
 
   """
   @spec members_overlapping(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
-  def members_overlapping(a, b, options \\ []),
-    do:
-      members_where(&Algebra.members_overlapping/2, a, b, options, "Tempo.members_overlapping/3")
+  def members_overlapping(a, b, options \\ []) do
+    members_where(&Algebra.members_overlapping/2, a, b, options, "Tempo.members_overlapping/3")
+  end
 
   @doc """
   The members of the first expression no instant of which is in the second,
@@ -1756,8 +1851,9 @@ defmodule Tempo do
 
   """
   @spec members_outside(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
-  def members_outside(a, b, options \\ []),
-    do: members_where(&Algebra.members_outside/2, a, b, options, "Tempo.members_outside/3")
+  def members_outside(a, b, options \\ []) do
+    members_where(&Algebra.members_outside/2, a, b, options, "Tempo.members_outside/3")
+  end
 
   @doc """
   The members of either expression no instant of which is in the other.
@@ -1815,31 +1911,50 @@ defmodule Tempo do
   # members are come to one at a time, in the order of time.
   defp operated(:bounded, operation, a, b, options) do
     with {:ok, frame, pa, pb} <- Algebra.aligned(a, b, options) do
-      spans = operation |> sweep(pa, pb, frame) |> Enum.map(&Algebra.written(&1, frame, options))
+      spans =
+        operation
+        |> sweep(pa, pb, frame)
+        |> Enum.map(&Algebra.written(&1, frame, options))
+
       {:ok, set_of(spans, %{a | calendar: frame.calendar, zone: frame.zone})}
     end
   end
 
   defp operated({:ok, frame, in_a, in_b}, operation, a, _b, options) do
     spans =
-      operation |> Algebra.swept(in_a, in_b) |> Stream.map(&Algebra.written(&1, frame, options))
+      operation
+      |> Algebra.swept(in_a, in_b)
+      |> Stream.map(&Algebra.written(&1, frame, options))
 
     {:ok, set_of(spans, %{a | calendar: frame.calendar, zone: frame.zone})}
   end
 
-  defp operated({:error, _exception} = error, _operation, _a, _b, _options), do: error
+  defp operated({:error, _exception} = error, _operation, _a, _b, _options) do
+    error
+  end
 
-  defp sweep(:intersection, pa, pb, frame), do: Algebra.intersection(pa, pb, frame)
-  defp sweep(:difference, pa, pb, frame), do: Algebra.difference(pa, pb, frame)
+  defp sweep(:intersection, pa, pb, frame) do
+    Algebra.intersection(pa, pb, frame)
+  end
 
-  defp sweep(:symmetric_difference, pa, pb, frame),
-    do: Algebra.symmetric_difference(pa, pb, frame)
+  defp sweep(:difference, pa, pb, frame) do
+    Algebra.difference(pa, pb, frame)
+  end
+
+  defp sweep(:symmetric_difference, pa, pb, frame) do
+    Algebra.symmetric_difference(pa, pb, frame)
+  end
 
   defp members_where(filter, a, b, options, function) do
     with :ok <- Options.check(options, @set_options, function),
          {:ok, a, b} <- Operand.expressions(a, b),
          {:ok, frame, pa, pb} <- Algebra.aligned(a, b, options) do
-      members = pa |> filter.(pb) |> Algebra.whole() |> Enum.map(&in_frame(&1.span, frame))
+      members =
+        pa
+        |> filter.(pb)
+        |> Algebra.whole()
+        |> Enum.map(&in_frame(&1.span, frame))
+
       {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
     end
   end
@@ -1894,7 +2009,11 @@ defmodule Tempo do
         disjoint?: "shares no instant with the second",
         equal?: "covers the same instants as the second"
       ] do
-    predicate = name |> Atom.to_string() |> String.trim_trailing("?") |> String.to_atom()
+    predicate =
+      name
+      |> Atom.to_string()
+      |> String.trim_trailing("?")
+      |> String.to_atom()
 
     @doc """
     Whether the first expression #{doc}. Both are read as the time they
@@ -2034,16 +2153,21 @@ defmodule Tempo do
     end
   end
 
-  defp compared_by!(by) when by in [:start_and_end, :start], do: by
+  defp compared_by!(by) when by in [:start_and_end, :start] do
+    by
+  end
 
-  defp compared_by!(other),
-    do: raise(ArgumentError, ":by is :start_and_end or :start, not #{inspect(other)}")
+  defp compared_by!(other) do
+    raise(ArgumentError, ":by is :start_and_end or :start, not #{inspect(other)}")
+  end
 
-  defp compare_positions(:start_and_end, {start, stop}, {start, other_stop}),
-    do: Scale.compare(stop, other_stop)
+  defp compare_positions(:start_and_end, {start, stop}, {start, other_stop}) do
+    Scale.compare(stop, other_stop)
+  end
 
-  defp compare_positions(_by, {start, _}, {other_start, _}),
-    do: Scale.compare(start, other_start)
+  defp compare_positions(_by, {start, _}, {other_start, _}) do
+    Scale.compare(start, other_start)
+  end
 
   # ── Certainty ─────────────────────────────────────────────────────────
 
@@ -2087,8 +2211,13 @@ defmodule Tempo do
   """
   @spec certainty(Tempo.Allen.predicate() | Allen.relation(), t(), t()) ::
           :certain | :possible | :impossible | {:error, error()}
-  def certainty(_predicate, a, _b) when not is_expression(a), do: not_an_expression(a)
-  def certainty(_predicate, _a, b) when not is_expression(b), do: not_an_expression(b)
+  def certainty(_predicate, a, _b) when not is_expression(a) do
+    not_an_expression(a)
+  end
+
+  def certainty(_predicate, _a, b) when not is_expression(b) do
+    not_an_expression(b)
+  end
 
   def certainty(predicate, a, b) do
     with :ok <- known_predicate(predicate),
@@ -2142,7 +2271,9 @@ defmodule Tempo do
 
   """
   @spec certainly?(Tempo.Allen.predicate() | Allen.relation(), t(), t()) :: boolean()
-  def certainly?(predicate, a, b), do: verdict(certainty(predicate, a, b)) == :certain
+  def certainly?(predicate, a, b) do
+    verdict(certainty(predicate, a, b)) == :certain
+  end
 
   @doc """
   Whether a predicate holds between two expressions for some reading of them.
@@ -2168,31 +2299,46 @@ defmodule Tempo do
 
   """
   @spec possibly?(Tempo.Allen.predicate() | Allen.relation(), t(), t()) :: boolean()
-  def possibly?(predicate, a, b), do: verdict(certainty(predicate, a, b)) in [:certain, :possible]
+  def possibly?(predicate, a, b) do
+    verdict(certainty(predicate, a, b)) in [:certain, :possible]
+  end
 
   defp known_predicate(predicate) do
-    if predicate in Allen.predicates() or predicate in Allen.relations(),
-      do: :ok,
-      else:
-        {:error,
-         ArgumentError.exception(
-           "a predicate is one of #{inspect(Allen.predicates())} or an Allen relation, not #{inspect(predicate)}"
-         )}
+    if predicate in Allen.predicates() or predicate in Allen.relations() do
+      :ok
+    else
+      {:error,
+       ArgumentError.exception(
+         "a predicate is one of #{inspect(Allen.predicates())} or an Allen relation, not #{inspect(predicate)}"
+       )}
+    end
   end
 
   # Every pairing of readings is judged, so there may be no more pairings than values at once.
   defp few_enough(readings_a, readings_b, expression) do
-    if length(readings_a) * length(readings_b) > Limit.values(),
-      do: {:error, ConversionError.exception(value: expression, reason: :too_many_values)},
-      else: :ok
+    if length(readings_a) * length(readings_b) > Limit.values() do
+      {:error, ConversionError.exception(value: expression, reason: :too_many_values)}
+    else
+      :ok
+    end
   end
 
-  defp verdict({:error, exception}), do: raise(exception)
-  defp verdict(verdict), do: verdict
+  defp verdict({:error, exception}) do
+    raise(exception)
+  end
+
+  defp verdict(verdict) do
+    verdict
+  end
 
   # A predicate's answer, or the error it raises.
-  defp answered(answer) when is_boolean(answer), do: answer
-  defp answered({:error, exception}), do: raise(exception)
+  defp answered(answer) when is_boolean(answer) do
+    answer
+  end
+
+  defp answered({:error, exception}) do
+    raise(exception)
+  end
 
   # ── Frames ────────────────────────────────────────────────────────────
 
@@ -2254,10 +2400,13 @@ defmodule Tempo do
 
   """
   @spec to_calendar(t(), module()) :: {:ok, t()} | {:error, error()}
-  def to_calendar(other, _calendar) when not is_struct(other, __MODULE__),
-    do: not_an_expression(other)
+  def to_calendar(other, _calendar) when not is_struct(other, __MODULE__) do
+    not_an_expression(other)
+  end
 
-  def to_calendar(%__MODULE__{calendar: calendar} = expression, calendar), do: {:ok, expression}
+  def to_calendar(%__MODULE__{calendar: calendar} = expression, calendar) do
+    {:ok, expression}
+  end
 
   def to_calendar(%__MODULE__{} = expression, calendar) do
     with {:ok, calendar} <- Tempo.Calendar.validate(calendar) do
@@ -2271,10 +2420,13 @@ defmodule Tempo do
 
   # A rule with no end is converted as a rule: it is selected in its own
   # calendar, and each of its spans read in the other (decision 40).
-  defp read_in(%__MODULE__{form: {:when, rule, read_in: _}}, calendar),
-    do: read_in(rule, calendar)
+  defp read_in(%__MODULE__{form: {:when, rule, read_in: _}}, calendar) do
+    read_in(rule, calendar)
+  end
 
-  defp read_in(%__MODULE__{calendar: calendar} = rule, calendar), do: rule
+  defp read_in(%__MODULE__{calendar: calendar} = rule, calendar) do
+    rule
+  end
 
   defp read_in(%__MODULE__{} = rule, calendar) do
     %__MODULE__{
@@ -2307,9 +2459,6 @@ defmodule Tempo do
       {:error, ConversionError.exception(value: expression, reason: :needs_a_year)}
     end
   end
-
-  @calendar_free [:day_of_week, :hour, :minute, :second, :microsecond]
-  @free_parts [:instance, :window, :roll | @calendar_free]
 
   defp no_date?(%__MODULE__{form: {:value, units}}) do
     Enum.all?(units, &free_unit?/1)
@@ -2444,13 +2593,16 @@ defmodule Tempo do
       iex> Tempo.week(~o"2026-06-20")
       25
 
-      iex> ~o"2026-W25[u-fw=sun]" |> Tempo.to_interval!() |> Tempo.to_calendar!(Calendar.ISO)
+      iex> ~o"2026-W25[u-fw=sun]"
+      ...> |> Tempo.to_interval!()
+      ...> |> Tempo.to_calendar!(Calendar.ISO)
       ~o"2026-06-21/2026-06-27"
 
   """
   @spec to_week_start(t(), 1..7) :: {:ok, t()} | {:error, error()}
-  def to_week_start(other, _day) when not is_struct(other, __MODULE__),
-    do: not_an_expression(other)
+  def to_week_start(other, _day) when not is_struct(other, __MODULE__) do
+    not_an_expression(other)
+  end
 
   def to_week_start(%__MODULE__{calendar: calendar} = expression, day) do
     with {:ok, calendar} <- Tempo.Calendar.with_week_start(calendar, day),
@@ -2488,7 +2640,9 @@ defmodule Tempo do
     end
   end
 
-  def week_start(other), do: not_an_expression!(other)
+  def week_start(other) do
+    not_an_expression!(other)
+  end
 
   # A span's ends written in the calendar at day resolution, or at the clock's where they have one.
   defp converted_span(
@@ -2512,7 +2666,12 @@ defmodule Tempo do
     case Spans.extent(span) do
       {:ok, {start, _} = extent} when is_integer(start) ->
         candidate = Spans.at_position(start, original, :start, span.calendar, span.zone)
-        if same_extent?(candidate, extent), do: candidate, else: span
+
+        if same_extent?(candidate, extent) do
+          candidate
+        else
+          span
+        end
 
       _ ->
         span
@@ -2636,8 +2795,9 @@ defmodule Tempo do
 
   """
   @spec in_territory(t(), atom() | String.t()) :: {:ok, t()} | {:error, error()}
-  def in_territory(other, _territory) when not is_struct(other, __MODULE__),
-    do: not_an_expression(other)
+  def in_territory(other, _territory) when not is_struct(other, __MODULE__) do
+    not_an_expression(other)
+  end
 
   def in_territory(%__MODULE__{} = expression, territory) do
     with {:ok, territory} <- Tempo.Territory.resolve(territory),
@@ -2683,7 +2843,9 @@ defmodule Tempo do
     end
   end
 
-  defp seasons_placed(other, _options), do: {:ok, other}
+  defp seasons_placed(other, _options) do
+    {:ok, other}
+  end
 
   # The territory an option names: `:territory` itself, or the territory of
   # a `:locale`, which is read as a locale (`"ar"` is Arabic, and Egypt).
@@ -2726,8 +2888,13 @@ defmodule Tempo do
 
   """
   @spec shift_zone(t(), String.t()) :: {:ok, t()} | {:error, error()}
-  def shift_zone(other, _zone) when not is_struct(other, __MODULE__), do: not_an_expression(other)
-  def shift_zone(_expression, zone) when not is_binary(zone), do: not_a_zone(zone)
+  def shift_zone(other, _zone) when not is_struct(other, __MODULE__) do
+    not_an_expression(other)
+  end
+
+  def shift_zone(_expression, zone) when not is_binary(zone) do
+    not_a_zone(zone)
+  end
 
   def shift_zone(%__MODULE__{} = expression, zone) do
     with :ok <- zoned(expression),
@@ -2745,9 +2912,11 @@ defmodule Tempo do
   end
 
   defp zoned(%__MODULE__{} = expression) do
-    if Spans.frame(expression) == :utc,
-      do: :ok,
-      else: {:error, FrameError.exception(a: expression, b: nil, reason: :floating)}
+    if Spans.frame(expression) == :utc do
+      :ok
+    else
+      {:error, FrameError.exception(a: expression, b: nil, reason: :floating)}
+    end
   end
 
   # A span's ends read on the new zone's clock to the minute, or to the hour
@@ -2815,7 +2984,9 @@ defmodule Tempo do
 
   """
   @spec time_zone_database() :: Calendar.time_zone_database()
-  def time_zone_database, do: Zone.database()
+  def time_zone_database do
+    Zone.database()
+  end
 
   @doc """
   One value placed on another: a date at a time of day, a time of day on a
@@ -2874,8 +3045,9 @@ defmodule Tempo do
     end
   end
 
-  def at(%__MODULE__{form: {:value, _}} = value, %__MODULE__{form: {:span, _, _}} = span),
-    do: at(span, value)
+  def at(%__MODULE__{form: {:value, _}} = value, %__MODULE__{form: {:span, _, _}} = span) do
+    at(span, value)
+  end
 
   def at(%__MODULE__{form: {:value, a}} = value, %__MODULE__{form: {:value, b}} = other) do
     case {Unit.anchored?(a), Unit.anchored?(b)} do
@@ -2903,20 +3075,25 @@ defmodule Tempo do
   end
 
   def at(%__MODULE__{} = value, %__MODULE__{form: {kind, _, _, _}} = recurrence)
-      when kind == :every,
-      do: at(recurrence, value)
+      when kind == :every do
+    at(recurrence, value)
+  end
 
-  def at(%__MODULE__{} = value, %__MODULE__{form: {kind, _}} = set) when kind in [:all, :one],
-    do: at(set, value)
+  def at(%__MODULE__{} = value, %__MODULE__{form: {kind, _}} = set) when kind in [:all, :one] do
+    at(set, value)
+  end
 
-  def at(%__MODULE__{} = a, %__MODULE__{} = b),
-    do: {:error, FrameError.exception(a: a, b: b, reason: :several)}
+  def at(%__MODULE__{} = a, %__MODULE__{} = b) do
+    {:error, FrameError.exception(a: a, b: b, reason: :several)}
+  end
 
-  def at(%__MODULE__{}, other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  def at(%__MODULE__{}, other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  end
 
-  def at(other, _value),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  def at(other, _value) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  end
 
   defp each_at(members, other) do
     Enum.reduce_while(members, {:ok, []}, fn member, {:ok, acc} ->
@@ -2927,8 +3104,13 @@ defmodule Tempo do
     end)
   end
 
-  defp placed_end(%__MODULE__{} = value, other), do: at(other, value)
-  defp placed_end(other, _value), do: {:ok, other}
+  defp placed_end(%__MODULE__{} = value, other) do
+    at(other, value)
+  end
+
+  defp placed_end(other, _value) do
+    {:ok, other}
+  end
 
   # The coarser value's units above the finer's first unit, the chain between
   # filled with its first values, then the finer's units whole. A finer value
@@ -2951,7 +3133,9 @@ defmodule Tempo do
     composed(value, other, coarse, fine)
   end
 
-  defp composed(value, _other, _coarse, []), do: {:ok, value}
+  defp composed(value, _other, _coarse, []) do
+    {:ok, value}
+  end
 
   defp composed(value, other, coarse, fine) do
     first = Unit.coarsest(fine)
@@ -3010,7 +3194,9 @@ defmodule Tempo do
 
   """
   @spec on(t(), t()) :: {:ok, t()} | {:error, error()}
-  def on(value, other), do: at(other, value)
+  def on(value, other) do
+    at(other, value)
+  end
 
   # ── Day starts ────────────────────────────────────────────────────────
 
@@ -3057,8 +3243,13 @@ defmodule Tempo do
 
   """
   @spec day_start(t() | Duration.t()) :: {:ok, t()} | {:error, error()}
-  def day_start(expression) when is_expression(expression), do: DayStart.project(expression)
-  def day_start(other), do: not_an_expression(other)
+  def day_start(expression) when is_expression(expression) do
+    DayStart.project(expression)
+  end
+
+  def day_start(other) do
+    not_an_expression(other)
+  end
 
   # ── Arithmetic ────────────────────────────────────────────────────────
 
@@ -3186,7 +3377,9 @@ defmodule Tempo do
     end
   end
 
-  def shift(other, _by, _options), do: not_an_expression(other)
+  def shift(other, _by, _options) do
+    not_an_expression(other)
+  end
 
   defp shift_by(expression, by, options) when is_list(by) do
     {skipping, units} = Keyword.pop(by, :skipping)
@@ -3211,8 +3404,9 @@ defmodule Tempo do
     end
   end
 
-  defp shift_by(_expression, by, _options),
-    do: {:error, ConversionError.exception(value: by, reason: :not_a_duration)}
+  defp shift_by(_expression, by, _options) do
+    {:error, ConversionError.exception(value: by, reason: :not_a_duration)}
+  end
 
   defp skipping_disambiguated do
     {:error,
@@ -3222,12 +3416,17 @@ defmodule Tempo do
      )}
   end
 
-  defp busy_set(%__MODULE__{} = busy), do: busy
+  defp busy_set(%__MODULE__{} = busy) do
+    busy
+  end
 
-  defp busy_set([%__MODULE__{} = first | _] = members),
-    do: %__MODULE__{form: {:all, members}, calendar: first.calendar, zone: first.zone}
+  defp busy_set([%__MODULE__{} = first | _] = members) do
+    %__MODULE__{form: {:all, members}, calendar: first.calendar, zone: first.zone}
+  end
 
-  defp busy_set(other), do: other
+  defp busy_set(other) do
+    other
+  end
 
   @doc """
   An expression written to a coarser unit: its units through that one, so
@@ -3295,7 +3494,9 @@ defmodule Tempo do
     end
   end
 
-  def trunc(other, _unit), do: not_an_expression(other)
+  def trunc(other, _unit) do
+    not_an_expression(other)
+  end
 
   @doc """
   A value rounded to the nearest period of a unit: the period it starts in,
@@ -3369,7 +3570,9 @@ defmodule Tempo do
     end
   end
 
-  def round(other, _unit, _options), do: not_an_expression(other)
+  def round(other, _unit, _options) do
+    not_an_expression(other)
+  end
 
   defp rounding_named(rounding) when rounding in [:nearest, :later, :earlier] do
     :ok
@@ -3476,8 +3679,13 @@ defmodule Tempo do
   @spec extend(t(), unit() | nil) :: {:ok, t()} | {:error, error()}
   def extend(expression, unit \\ nil)
 
-  def extend(expression, unit) when is_expression(expression), do: Shift.extend(expression, unit)
-  def extend(other, _unit), do: not_an_expression(other)
+  def extend(expression, unit) when is_expression(expression) do
+    Shift.extend(expression, unit)
+  end
+
+  def extend(other, _unit) do
+    not_an_expression(other)
+  end
 
   @doc """
   A value written at a unit: truncated to a coarser one as `trunc/2`
@@ -3518,7 +3726,9 @@ defmodule Tempo do
     with :ok <- a_unit(unit), do: Shift.at_resolution(expression, unit)
   end
 
-  def at_resolution(other, _unit), do: not_an_expression(other)
+  def at_resolution(other, _unit) do
+    not_an_expression(other)
+  end
 
   @doc """
   A value split into its date and its time of day, each keeping the value's
@@ -3548,8 +3758,13 @@ defmodule Tempo do
 
   """
   @spec split(t()) :: {t() | nil, t() | nil} | {:error, error()}
-  def split(value) when is_expression(value), do: Shift.split(value)
-  def split(other), do: not_an_expression(other)
+  def split(value) when is_expression(value) do
+    Shift.split(value)
+  end
+
+  def split(other) do
+    not_an_expression(other)
+  end
 
   # ── Lengths ───────────────────────────────────────────────────────────
 
@@ -3595,8 +3810,13 @@ defmodule Tempo do
 
   """
   @spec duration(t() | Duration.t()) :: Duration.t() | :infinity | {:error, error()}
-  def duration(expression) when is_expression(expression), do: Measure.duration(expression)
-  def duration(other), do: not_an_expression(other)
+  def duration(expression) when is_expression(expression) do
+    Measure.duration(expression)
+  end
+
+  def duration(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   The duration from the start of one value to the start of another, in
@@ -3739,10 +3959,13 @@ defmodule Tempo do
 
     """
     @spec unquote(name)(t(), Duration.t()) :: boolean() | {:error, error()}
-    def unquote(name)(expression, duration) when is_expression(expression),
-      do: Measure.holds?(unquote(comparison), expression, duration)
+    def unquote(name)(expression, duration) when is_expression(expression) do
+      Measure.holds?(unquote(comparison), expression, duration)
+    end
 
-    def unquote(name)(other, _duration), do: not_an_expression(other)
+    def unquote(name)(other, _duration) do
+      not_an_expression(other)
+    end
   end
 
   # ── Parts ─────────────────────────────────────────────────────────────
@@ -3782,10 +4005,13 @@ defmodule Tempo do
 
     """
     @spec unquote(name)(t()) :: integer() | nil
-    def unquote(name)(expression) when is_expression(expression),
-      do: Parts.part(expression, unquote(unit))
+    def unquote(name)(expression) when is_expression(expression) do
+      Parts.part(expression, unquote(unit))
+    end
 
-    def unquote(name)(other), do: not_an_expression!(other)
+    def unquote(name)(other) do
+      not_an_expression!(other)
+    end
   end
 
   @doc """
@@ -3838,10 +4064,13 @@ defmodule Tempo do
     |> Parts.weekday(starting_on, Map.get(expression, :calendar))
   end
 
-  def day_of_week(expression, starting_on) when is_expression(expression),
-    do: raise(ArgumentError, "a week starts on a day, as :monday, not #{inspect(starting_on)}")
+  def day_of_week(expression, starting_on) when is_expression(expression) do
+    raise(ArgumentError, "a week starts on a day, as :monday, not #{inspect(starting_on)}")
+  end
 
-  def day_of_week(other, _starting_on), do: not_an_expression!(other)
+  def day_of_week(other, _starting_on) do
+    not_an_expression!(other)
+  end
 
   @doc """
   The day of the year an expression names, counted from the year's first
@@ -3866,10 +4095,13 @@ defmodule Tempo do
 
   """
   @spec day_of_year(t()) :: pos_integer() | nil
-  def day_of_year(expression) when is_expression(expression),
-    do: Parts.part(expression, :day_of_year)
+  def day_of_year(expression) when is_expression(expression) do
+    Parts.part(expression, :day_of_year)
+  end
 
-  def day_of_year(other), do: not_an_expression!(other)
+  def day_of_year(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   The quarter of the year an expression lies in, 1 to 4.
@@ -3893,10 +4125,13 @@ defmodule Tempo do
 
   """
   @spec quarter_of_year(t()) :: 1..4 | nil
-  def quarter_of_year(expression) when is_expression(expression),
-    do: Parts.part(expression, :quarter)
+  def quarter_of_year(expression) when is_expression(expression) do
+    Parts.part(expression, :quarter)
+  end
 
-  def quarter_of_year(other), do: not_an_expression!(other)
+  def quarter_of_year(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   Whether the year an expression names is a leap year of its calendar.
@@ -3922,8 +4157,13 @@ defmodule Tempo do
 
   """
   @spec leap_year?(t()) :: boolean() | {:error, error()}
-  def leap_year?(expression) when is_expression(expression), do: Parts.leap_year?(expression)
-  def leap_year?(other), do: not_an_expression(other)
+  def leap_year?(expression) when is_expression(expression) do
+    Parts.leap_year?(expression)
+  end
+
+  def leap_year?(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   The number of days in the month an expression names, in its calendar.
@@ -3949,10 +4189,13 @@ defmodule Tempo do
 
   """
   @spec days_in_month(t()) :: {:ok, pos_integer()} | {:error, error()}
-  def days_in_month(expression) when is_expression(expression),
-    do: Parts.days_in_month(expression)
+  def days_in_month(expression) when is_expression(expression) do
+    Parts.days_in_month(expression)
+  end
 
-  def days_in_month(other), do: not_an_expression(other)
+  def days_in_month(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   The unit an expression is written to: the finest unit of a value, of an
@@ -3984,8 +4227,13 @@ defmodule Tempo do
 
   """
   @spec resolution(t() | Duration.t()) :: unit() | nil
-  def resolution(expression) when is_expression(expression), do: Parts.resolution(expression)
-  def resolution(other), do: not_an_expression!(other)
+  def resolution(expression) when is_expression(expression) do
+    Parts.resolution(expression)
+  end
+
+  def resolution(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   Whether an expression has a year, so a place on the time line. A value
@@ -4012,8 +4260,13 @@ defmodule Tempo do
 
   """
   @spec anchored?(t()) :: boolean()
-  def anchored?(expression) when is_expression(expression), do: Parts.anchored?(expression)
-  def anchored?(other), do: not_an_expression!(other)
+  def anchored?(expression) when is_expression(expression) do
+    Parts.anchored?(expression)
+  end
+
+  def anchored?(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   Whether an expression is floating: a reading of a clock with no zone and
@@ -4041,8 +4294,13 @@ defmodule Tempo do
 
   """
   @spec floating?(t()) :: boolean()
-  def floating?(expression) when is_expression(expression), do: not Parts.zoned?(expression)
-  def floating?(other), do: not_an_expression!(other)
+  def floating?(expression) when is_expression(expression) do
+    not Parts.zoned?(expression)
+  end
+
+  def floating?(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   Whether an expression carries a zone or a time shift, so a place on the
@@ -4076,8 +4334,13 @@ defmodule Tempo do
 
   """
   @spec zoned?(t()) :: boolean()
-  def zoned?(expression) when is_expression(expression), do: Parts.zoned?(expression)
-  def zoned?(other), do: not_an_expression!(other)
+  def zoned?(expression) when is_expression(expression) do
+    Parts.zoned?(expression)
+  end
+
+  def zoned?(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   Whether every end an expression has is written: an interval with an open
@@ -4109,8 +4372,13 @@ defmodule Tempo do
 
   """
   @spec bounded?(t() | Duration.t()) :: boolean()
-  def bounded?(expression) when is_expression(expression), do: Parts.bounded?(expression)
-  def bounded?(other), do: not_an_expression!(other)
+  def bounded?(expression) when is_expression(expression) do
+    Parts.bounded?(expression)
+  end
+
+  def bounded?(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   Whether an expression covers no time: a set with no members.
@@ -4133,8 +4401,13 @@ defmodule Tempo do
 
   """
   @spec empty?(t()) :: boolean()
-  def empty?(expression) when is_expression(expression), do: Parts.empty?(expression)
-  def empty?(other), do: not_an_expression!(other)
+  def empty?(expression) when is_expression(expression) do
+    Parts.empty?(expression)
+  end
+
+  def empty?(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   The qualifications of a value: which of its units are uncertain (`?`),
@@ -4159,8 +4432,13 @@ defmodule Tempo do
 
   """
   @spec qualification(t()) :: qualifications()
-  def qualification(%__MODULE__{qualifications: qualifications}), do: qualifications
-  def qualification(other), do: not_an_expression!(other)
+  def qualification(%__MODULE__{qualifications: qualifications}) do
+    qualifications
+  end
+
+  def qualification(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   The qualification of one unit of a value: whether it is uncertain (`?`),
@@ -4187,12 +4465,17 @@ defmodule Tempo do
 
   """
   @spec qualification(t(), unit()) :: :uncertain | :approximate | :both | nil
-  def qualification(%__MODULE__{qualifications: nil}, _unit), do: nil
+  def qualification(%__MODULE__{qualifications: nil}, _unit) do
+    nil
+  end
 
-  def qualification(%__MODULE__{qualifications: qualifications}, unit),
-    do: Map.get(qualifications, unit)
+  def qualification(%__MODULE__{qualifications: qualifications}, unit) do
+    Map.get(qualifications, unit)
+  end
 
-  def qualification(other, _unit), do: not_an_expression!(other)
+  def qualification(other, _unit) do
+    not_an_expression!(other)
+  end
 
   @doc """
   The metadata an expression carries: a map, empty by default.
@@ -4210,13 +4493,20 @@ defmodule Tempo do
       iex> Tempo.metadata(~o"2026-06-15")
       %{}
 
-      iex> ~o"2026-06-15" |> Tempo.put_metadata(%{room: "A"}) |> Tempo.metadata()
+      iex> ~o"2026-06-15"
+      ...> |> Tempo.put_metadata(%{room: "A"})
+      ...> |> Tempo.metadata()
       %{room: "A"}
 
   """
   @spec metadata(t()) :: map()
-  def metadata(%__MODULE__{metadata: metadata}), do: metadata
-  def metadata(other), do: not_an_expression!(other)
+  def metadata(%__MODULE__{metadata: metadata}) do
+    metadata
+  end
+
+  def metadata(other) do
+    not_an_expression!(other)
+  end
 
   @doc """
   An expression with metadata merged into what it carries.
@@ -4234,18 +4524,26 @@ defmodule Tempo do
 
   ### Examples
 
-      iex> ~o"2026-06-15" |> Tempo.put_metadata(%{room: "A"}) |> Tempo.put_metadata(%{owner: "Ann"}) |> Tempo.metadata()
+      iex> ~o"2026-06-15"
+      ...> |> Tempo.put_metadata(%{room: "A"})
+      ...> |> Tempo.put_metadata(%{owner: "Ann"})
+      ...> |> Tempo.metadata()
       %{room: "A", owner: "Ann"}
 
   """
   @spec put_metadata(t(), map()) :: t()
-  def put_metadata(%__MODULE__{metadata: existing} = expression, metadata) when is_map(metadata),
-    do: %{expression | metadata: Map.merge(existing, metadata)}
+  def put_metadata(%__MODULE__{metadata: existing} = expression, metadata)
+      when is_map(metadata) do
+    %{expression | metadata: Map.merge(existing, metadata)}
+  end
 
-  def put_metadata(%__MODULE__{}, metadata),
-    do: raise(ArgumentError, "metadata is a map, not #{inspect(metadata)}")
+  def put_metadata(%__MODULE__{}, metadata) do
+    raise(ArgumentError, "metadata is a map, not #{inspect(metadata)}")
+  end
 
-  def put_metadata(other, _metadata), do: not_an_expression!(other)
+  def put_metadata(other, _metadata) do
+    not_an_expression!(other)
+  end
 
   # ── Selection ─────────────────────────────────────────────────────────
 
@@ -4317,8 +4615,9 @@ defmodule Tempo do
   @spec select(t(), term(), keyword()) :: {:ok, t()} | {:error, error()}
   def select(base, selector, options \\ [])
 
-  def select(base, _selector, _options) when not is_struct(base, __MODULE__),
-    do: not_an_expression(base)
+  def select(base, _selector, _options) when not is_struct(base, __MODULE__) do
+    not_an_expression(base)
+  end
 
   def select(base, selector, options) do
     with :ok <- Options.check(options, [:within, :locale], "Tempo.select/3"),
@@ -4339,9 +4638,17 @@ defmodule Tempo do
   end
 
   # A selector may be given as the `{:ok, _}` that `workdays/2` and `weekends/1` return.
-  defp selector({:ok, selector}), do: {:ok, selector}
-  defp selector({:error, _} = error), do: error
-  defp selector(selector), do: {:ok, selector}
+  defp selector({:ok, selector}) do
+    {:ok, selector}
+  end
+
+  defp selector({:error, _} = error) do
+    error
+  end
+
+  defp selector(selector) do
+    {:ok, selector}
+  end
 
   @doc """
   `select/3`, returning the set or raising.
@@ -4361,7 +4668,9 @@ defmodule Tempo do
 
   ### Examples
 
-      iex> ~o"2026-06" |> Tempo.select!(~o"5K") |> Tempo.IntervalSet.count()
+      iex> ~o"2026-06"
+      ...> |> Tempo.select!(~o"5K")
+      ...> |> Tempo.IntervalSet.count()
       4
 
   """
@@ -4411,7 +4720,9 @@ defmodule Tempo do
 
   """
   @spec workdays(term(), keyword()) :: {:ok, Workdays.t()} | {:error, error()}
-  def workdays(territory \\ nil, options \\ []), do: Workdays.new(territory, options)
+  def workdays(territory \\ nil, options \\ []) do
+    Workdays.new(territory, options)
+  end
 
   @doc """
   `workdays/2`, returning the workdays or raising: for a territory written
@@ -4519,7 +4830,9 @@ defmodule Tempo do
       end
     end
 
-    def unquote(name)(other, _territory), do: not_an_expression!(other)
+    def unquote(name)(other, _territory) do
+      not_an_expression!(other)
+    end
   end
 
   @doc """
@@ -4560,7 +4873,9 @@ defmodule Tempo do
     with {:ok, workdays} <- Workdays.new(territory), do: Workdays.add(value, count, workdays)
   end
 
-  def add_workdays(other, _count, _territory), do: not_an_expression(other)
+  def add_workdays(other, _count, _territory) do
+    not_an_expression(other)
+  end
 
   @doc """
   The first workday after a value.
@@ -4593,7 +4908,9 @@ defmodule Tempo do
     with {:ok, workdays} <- Workdays.new(territory), do: Workdays.step(value, 1, workdays)
   end
 
-  def next_workday(other, _territory), do: not_an_expression(other)
+  def next_workday(other, _territory) do
+    not_an_expression(other)
+  end
 
   @doc """
   The last workday before a value.
@@ -4626,7 +4943,9 @@ defmodule Tempo do
     with {:ok, workdays} <- Workdays.new(territory), do: Workdays.step(value, -1, workdays)
   end
 
-  def previous_workday(other, _territory), do: not_an_expression(other)
+  def previous_workday(other, _territory) do
+    not_an_expression(other)
+  end
 
   @doc """
   The nearest workday to a value: the value itself when it is one, else the
@@ -4663,7 +4982,9 @@ defmodule Tempo do
     with {:ok, workdays} <- Workdays.new(territory), do: Workdays.nearest(value, workdays)
   end
 
-  def nearest_workday(other, _territory), do: not_an_expression(other)
+  def nearest_workday(other, _territory) do
+    not_an_expression(other)
+  end
 
   @doc """
   A value rolled to a workday by a business day convention: itself when it
@@ -4746,7 +5067,9 @@ defmodule Tempo do
     with {:ok, workdays} <- Workdays.new(territory), do: Workdays.count(expression, workdays)
   end
 
-  def count_workdays(other, _territory), do: not_an_expression(other)
+  def count_workdays(other, _territory) do
+    not_an_expression(other)
+  end
 
   # ── Elixir's dates and times ──────────────────────────────────────────
 
@@ -4859,10 +5182,13 @@ defmodule Tempo do
 
     """
     @spec unquote(name)(unquote(struct).t()) :: t()
-    def unquote(name)(%unquote(struct){} = value), do: from_elixir!(value)
+    def unquote(name)(%unquote(struct){} = value) do
+      from_elixir!(value)
+    end
 
-    def unquote(name)(other),
-      do: raise(ConversionError.exception(value: other, reason: :not_an_elixir_value))
+    def unquote(name)(other) do
+      raise(ConversionError.exception(value: other, reason: :not_an_elixir_value))
+    end
   end
 
   @doc """
@@ -4920,7 +5246,9 @@ defmodule Tempo do
     with {:ok, resolved} <- to_interval(span), do: Interop.to(resolved)
   end
 
-  def to_elixir(value), do: Interop.to(value)
+  def to_elixir(value) do
+    Interop.to(value)
+  end
 
   @doc """
   The `Date` of a value written to the day or finer, on any axis.
@@ -4946,8 +5274,13 @@ defmodule Tempo do
 
   """
   @spec to_date(t()) :: {:ok, Date.t()} | {:error, error()}
-  def to_date(value) when is_expression(value), do: Interop.to_date(value)
-  def to_date(other), do: not_an_expression(other)
+  def to_date(value) when is_expression(value) do
+    Interop.to_date(value)
+  end
+
+  def to_date(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   The `Time` of a value with a time of day; units it does not write are zero.
@@ -4970,8 +5303,13 @@ defmodule Tempo do
 
   """
   @spec to_time(t()) :: {:ok, Time.t()} | {:error, error()}
-  def to_time(value) when is_expression(value), do: Interop.to_time(value)
-  def to_time(other), do: not_an_expression(other)
+  def to_time(value) when is_expression(value) do
+    Interop.to_time(value)
+  end
+
+  def to_time(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   The `NaiveDateTime` of a value written to the day or finer; units it does
@@ -4995,8 +5333,13 @@ defmodule Tempo do
 
   """
   @spec to_naive_datetime(t()) :: {:ok, NaiveDateTime.t()} | {:error, error()}
-  def to_naive_datetime(value) when is_expression(value), do: Interop.to_naive(value)
-  def to_naive_datetime(other), do: not_an_expression(other)
+  def to_naive_datetime(value) when is_expression(value) do
+    Interop.to_naive(value)
+  end
+
+  def to_naive_datetime(other) do
+    not_an_expression(other)
+  end
 
   @doc """
   The `DateTime` of a value with a zone or a time shift.
@@ -5022,8 +5365,13 @@ defmodule Tempo do
 
   """
   @spec to_datetime(t()) :: {:ok, DateTime.t()} | {:error, error()}
-  def to_datetime(value) when is_expression(value), do: Interop.to_datetime(value)
-  def to_datetime(other), do: not_an_expression(other)
+  def to_datetime(value) when is_expression(value) do
+    Interop.to_datetime(value)
+  end
+
+  def to_datetime(other) do
+    not_an_expression(other)
+  end
 
   # ── Now ───────────────────────────────────────────────────────────────
 
@@ -5051,8 +5399,14 @@ defmodule Tempo do
   """
   @spec now(String.t()) :: {:ok, t()} | {:error, error()}
   def now(zone \\ "Etc/UTC")
-  def now(zone) when is_binary(zone), do: Interop.now(zone)
-  def now(other), do: not_a_zone(other)
+
+  def now(zone) when is_binary(zone) do
+    Interop.now(zone)
+  end
+
+  def now(other) do
+    not_a_zone(other)
+  end
 
   @doc """
   The current second in UTC.
@@ -5315,10 +5669,16 @@ defmodule Tempo do
          do: Format.to_relative_string(expression, options)
   end
 
-  defp relative_unit(unit) when unit in @relative_units, do: :ok
+  defp relative_unit(unit) when unit in @relative_units do
+    :ok
+  end
 
   defp relative_unit(unit) do
-    counted = @relative_units |> Enum.reject(&is_nil/1) |> Enum.map_join(", ", &inspect/1)
+    counted =
+      @relative_units
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map_join(", ", &inspect/1)
+
     message = "Tempo.to_relative_string/2 does not count in #{inspect(unit)}: it counts in "
     {:error, ArgumentError.exception(message <> counted)}
   end
@@ -5338,7 +5698,9 @@ defmodule Tempo do
     end
   end
 
-  defp from_in_calendar(_other, options), do: {:ok, options}
+  defp from_in_calendar(_other, options) do
+    {:ok, options}
+  end
 
   @doc """
   A description of an expression in prose: what it is, the time it covers,
@@ -5354,15 +5716,23 @@ defmodule Tempo do
 
   ### Examples
 
-      iex> Tempo.explain(~o"2026-06-15") |> String.split("\\n") |> hd()
+      iex> Tempo.explain(~o"2026-06-15")
+      ...> |> String.split("\\n")
+      ...> |> hd()
       "A value written to the day: Jun 15, 2026."
 
-      iex> Tempo.explain(~o"1984/1986") |> String.split("\\n") |> Enum.take(2)
+      iex> Tempo.explain(~o"1984/1986")
+      ...> |> String.split("\\n")
+      ...> |> Enum.take(2)
       ["An interval: 1984 – 1986.", "It covers 1984Y through 1986Y."]
 
   """
   @spec explain(term()) :: String.t()
-  def explain(expression), do: expression |> Explain.lines() |> Enum.join("\n")
+  def explain(expression) do
+    expression
+    |> Explain.lines()
+    |> Enum.join("\n")
+  end
 
   # ── Mapping ───────────────────────────────────────────────────────────
 
@@ -5401,12 +5771,16 @@ defmodule Tempo do
   @spec try_map(Enumerable.t(), (t() -> t() | {:ok, t()} | {:error, error()})) ::
           {:ok, t()} | {:error, error()}
   def try_map(enumerable, fun) when is_function(fun, 1) do
-    if Enumerable.impl_for(enumerable),
-      do: mapping(enumerable, fun),
-      else: {:error, not_enumerable(enumerable)}
+    if Enumerable.impl_for(enumerable) do
+      mapping(enumerable, fun)
+    else
+      {:error, not_enumerable(enumerable)}
+    end
   end
 
-  def try_map(_enumerable, fun), do: {:error, not_a_function(fun)}
+  def try_map(_enumerable, fun) do
+    {:error, not_a_function(fun)}
+  end
 
   defp mapping(enumerable, fun) do
     enumerable
@@ -5428,20 +5802,26 @@ defmodule Tempo do
     |> mapped()
   end
 
-  defp not_enumerable(enumerable),
-    do: ArgumentError.exception("an enumerable of expressions, not #{inspect(enumerable)}")
+  defp not_enumerable(enumerable) do
+    ArgumentError.exception("an enumerable of expressions, not #{inspect(enumerable)}")
+  end
 
-  defp not_a_function(fun),
-    do: ArgumentError.exception("a function of one argument, not #{inspect(fun)}")
+  defp not_a_function(fun) do
+    ArgumentError.exception("a function of one argument, not #{inspect(fun)}")
+  end
 
-  defp mapped({:ok, []}), do: {:ok, %__MODULE__{form: {:all, []}}}
+  defp mapped({:ok, []}) do
+    {:ok, %__MODULE__{form: {:all, []}}}
+  end
 
   defp mapped({:ok, reversed}) do
     [first | _] = results = Enum.reverse(reversed)
     {:ok, %__MODULE__{form: {:all, results}, calendar: first.calendar, zone: first.zone}}
   end
 
-  defp mapped(error), do: error
+  defp mapped(error) do
+    error
+  end
 
   @doc """
   `try_map/2`, returning the set or raising.
@@ -5457,7 +5837,9 @@ defmodule Tempo do
 
   ### Examples
 
-      iex> [~o"2025-07-04", ~o"2026-07-04"] |> Tempo.map(&Tempo.nearest_workday(&1, :US)) |> Tempo.IntervalSet.count()
+      iex> [~o"2025-07-04", ~o"2026-07-04"]
+      ...> |> Tempo.map(&Tempo.nearest_workday(&1, :US))
+      ...> |> Tempo.IntervalSet.count()
       2
 
   """
@@ -5575,9 +5957,11 @@ defmodule Tempo do
     arguments = Macro.generate_arguments(arity, __MODULE__)
 
     head =
-      if default == :none,
-        do: arguments,
-        else: List.update_at(arguments, -1, &quote(do: unquote(&1) \\ unquote(default)))
+      if default == :none do
+        arguments
+      else
+        List.update_at(arguments, -1, &quote(do: unquote(&1) \\ unquote(default)))
+      end
 
     @doc """
     `#{name}/#{arity}`, returning its answer or raising the error.
@@ -5606,10 +5990,19 @@ defmodule Tempo do
     end
   end
 
-  defp zone_of(nil), do: {:ok, nil}
-  defp zone_of(%Zone{} = zone), do: {:ok, zone}
-  defp zone_of(name) when is_binary(name), do: Zone.named(name)
+  defp zone_of(nil) do
+    {:ok, nil}
+  end
 
-  defp zone_of(other),
-    do: {:error, ZoneError.exception(zone: other, reason: :unknown)}
+  defp zone_of(%Zone{} = zone) do
+    {:ok, zone}
+  end
+
+  defp zone_of(name) when is_binary(name) do
+    Zone.named(name)
+  end
+
+  defp zone_of(other) do
+    {:error, ZoneError.exception(zone: other, reason: :unknown)}
+  end
 end

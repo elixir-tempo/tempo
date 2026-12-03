@@ -40,7 +40,11 @@ defmodule Tempo.Reader do
     with {:ok, body, suffix} <- split_suffix(text),
          {:ok, calendar} <- calendar(suffix, options, text),
          {:ok, calendar} <- week_start(suffix, calendar, text),
-         {:ok, expression} <- body |> normalised() |> expression(text) |> suffix_inside(),
+         {:ok, expression} <-
+           body
+           |> normalised()
+           |> expression(text)
+           |> suffix_inside(),
          framed = in_frame(expression, calendar, suffix),
          {:ok, expression} <- overflow(framed, options[:overflow]),
          offsets_resolved = Offset.resolved(expression, Keyword.get(options, :offset, :reject)),
@@ -64,15 +68,25 @@ defmodule Tempo.Reader do
   # With a territory named, a season of 21 to 24 is given its months there
   # as it is read, before the order of an interval's ends is held to: the
   # autumn of a year comes before its spring south of the equator.
-  defp seasons_placed(expression, nil), do: {:ok, expression}
+  defp seasons_placed(expression, nil) do
+    {:ok, expression}
+  end
 
-  defp seasons_placed(%Tempo{} = expression, territory),
-    do: Season.in_territory(expression, territory)
+  defp seasons_placed(%Tempo{} = expression, territory) do
+    Season.in_territory(expression, territory)
+  end
 
-  defp seasons_placed(duration, _territory), do: {:ok, duration}
+  defp seasons_placed(duration, _territory) do
+    {:ok, duration}
+  end
 
-  defp validated({:ok, expression}), do: Validate.run(expression)
-  defp validated({:error, _exception} = error), do: error
+  defp validated({:ok, expression}) do
+    Validate.run(expression)
+  end
+
+  defp validated({:error, _exception} = error) do
+    error
+  end
 
   # A zone, a calendar or a tag written on an end of an interval, on a member
   # of a set or on a recurrence's start: the reader stops at it, and says
@@ -85,10 +99,16 @@ defmodule Tempo.Reader do
       not String.ends_with?(text, rest) and
         Regex.match?(~r/\[!?(?:[A-Za-z_][^\[\]{},]*|[+-]\d\d(?::?\d\d)?)\]/, rest)
 
-    if inside?, do: {:error, %{error | reason: @suffix_inside}}, else: {:error, error}
+    if inside? do
+      {:error, %{error | reason: @suffix_inside}}
+    else
+      {:error, error}
+    end
   end
 
-  defp suffix_inside(read), do: read
+  defp suffix_inside(read) do
+    read
+  end
 
   # ISO 8601-1 §3.4.2 writes the hyphen as U+2010 and the minus as U+2212 where
   # the character set has them; RFC 3339 §5.6 lets `T` and `Z` be lower case
@@ -119,7 +139,9 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp written_calendar(%{calendar: nil}, given, _text), do: {:ok, given}
+  defp written_calendar(%{calendar: nil}, given, _text) do
+    {:ok, given}
+  end
 
   defp written_calendar(%{calendar: name}, _given, text) do
     case Tempo.Calendar.from_identifier(name) do
@@ -129,50 +151,72 @@ defmodule Tempo.Reader do
   end
 
   # `[u-fw=sun]`: the calendar's weeks begin on the day named.
-  defp week_start(%{week_start: nil}, calendar, _text), do: {:ok, calendar}
+  defp week_start(%{week_start: nil}, calendar, _text) do
+    {:ok, calendar}
+  end
 
   defp week_start(%{week_start: name}, calendar, text) do
     case Tempo.Calendar.week_start_named(name) do
-      {:ok, day} -> calendar |> Tempo.Calendar.with_week_start(day) |> week_start_read(name, text)
-      :error -> week_start_read(:error, name, text)
+      {:ok, day} ->
+        calendar
+        |> Tempo.Calendar.with_week_start(day)
+        |> week_start_read(name, text)
+
+      :error ->
+        week_start_read(:error, name, text)
     end
   end
 
-  defp week_start_read({:ok, calendar}, _name, _text), do: {:ok, calendar}
-
-  defp week_start_read(:error, name, text),
-    do:
-      {:error,
-       ParseError.exception(
-         text: text,
-         reason:
-           "[u-fw=#{name}] names no day a week begins on: it is one of mon, tue, wed, thu, fri, sat and sun"
-       )}
-
-  defp week_start_read({:error, %ArgumentError{}}, name, text),
-    do:
-      {:error,
-       ParseError.exception(
-         text: text,
-         reason:
-           "[u-fw=#{name}] is written for the Gregorian calendar only: another calendar has its own weeks"
-       )}
-
-  # The expression's calendar, zone and tags are every part's (law 5).
-  defp in_frame(%Duration{} = duration, _calendar, _suffix), do: duration
-
-  defp in_frame(%Tempo{} = expression, calendar, suffix) do
-    metadata = if suffix.tags == %{}, do: %{}, else: %{ixdtf_tags: suffix.tags}
-    framed(expression, calendar, suffix.zone) |> Map.put(:metadata, metadata)
+  defp week_start_read({:ok, calendar}, _name, _text) do
+    {:ok, calendar}
   end
 
-  defp framed(%Duration{} = duration, _calendar, _zone), do: duration
+  defp week_start_read(:error, name, text) do
+    {:error,
+     ParseError.exception(
+       text: text,
+       reason:
+         "[u-fw=#{name}] names no day a week begins on: it is one of mon, tue, wed, thu, fri, sat and sun"
+     )}
+  end
+
+  defp week_start_read({:error, %ArgumentError{}}, name, text) do
+    {:error,
+     ParseError.exception(
+       text: text,
+       reason:
+         "[u-fw=#{name}] is written for the Gregorian calendar only: another calendar has its own weeks"
+     )}
+  end
+
+  # The expression's calendar, zone and tags are every part's (law 5).
+  defp in_frame(%Duration{} = duration, _calendar, _suffix) do
+    duration
+  end
+
+  defp in_frame(%Tempo{} = expression, calendar, suffix) do
+    metadata =
+      if suffix.tags == %{} do
+        %{}
+      else
+        %{ixdtf_tags: suffix.tags}
+      end
+
+    framed(expression, calendar, suffix.zone)
+    |> Map.put(:metadata, metadata)
+  end
+
+  defp framed(%Duration{} = duration, _calendar, _zone) do
+    duration
+  end
 
   defp framed(%Tempo{form: form} = expression, calendar, zone) do
     %{expression | calendar: calendar, zone: zone, form: framed_form(form, calendar, zone)}
   end
 
-  defp framed_form({:value, _} = form, _, _), do: form
+  defp framed_form({:value, _} = form, _, _) do
+    form
+  end
 
   # An end written with no time shift takes its start's (ISO 8601-1 §5.5.1),
   # and an end written 24:00 on a date is the next day's first instant
@@ -185,22 +229,33 @@ defmodule Tempo.Reader do
      Spans.next_day_from_end_of_day(framed_to)}
   end
 
-  defp framed_form({:every, first, bound, rule}, calendar, zone),
-    do: {:every, framed(first, calendar, zone), framed_end(bound, calendar, zone), rule}
+  defp framed_form({:every, first, bound, rule}, calendar, zone) do
+    {:every, framed(first, calendar, zone), framed_end(bound, calendar, zone), rule}
+  end
 
-  defp framed_form({kind, members}, calendar, zone) when kind in [:all, :one],
-    do: {kind, Enum.map(members, &framed_member(&1, calendar, zone))}
+  defp framed_form({kind, members}, calendar, zone) when kind in [:all, :one] do
+    {kind, Enum.map(members, &framed_member(&1, calendar, zone))}
+  end
 
-  defp framed_form({:when, member, conditions}, calendar, zone),
-    do: {:when, framed(member, calendar, zone), conditions}
+  defp framed_form({:when, member, conditions}, calendar, zone) do
+    {:when, framed(member, calendar, zone), conditions}
+  end
 
-  defp framed_end(%Tempo{} = value, calendar, zone), do: framed(value, calendar, zone)
-  defp framed_end(other, _calendar, _zone), do: other
+  defp framed_end(%Tempo{} = value, calendar, zone) do
+    framed(value, calendar, zone)
+  end
 
-  defp framed_member({:except, member}, calendar, zone),
-    do: {:except, framed(member, calendar, zone)}
+  defp framed_end(other, _calendar, _zone) do
+    other
+  end
 
-  defp framed_member(member, calendar, zone), do: framed(member, calendar, zone)
+  defp framed_member({:except, member}, calendar, zone) do
+    {:except, framed(member, calendar, zone)}
+  end
+
+  defp framed_member(member, calendar, zone) do
+    framed(member, calendar, zone)
+  end
 
   # ── expression = recurrence / set / interval / duration / value ───────
 
@@ -220,15 +275,26 @@ defmodule Tempo.Reader do
   end
 
   defp expression(<<open, _::binary>> = body, text) when open in [?{, ?[] do
-    if set?(body), do: set(body, text), else: interval_or_single(body, text)
+    if set?(body) do
+      set(body, text)
+    else
+      interval_or_single(body, text)
+    end
   end
 
-  defp expression(body, text), do: interval_or_single(body, text)
+  defp expression(body, text) do
+    interval_or_single(body, text)
+  end
 
   # A set is braces or brackets closed with nothing after them but a filter letter;
   # a brace followed by a designator is a set in a unit of a value (`{1,3}M`).
   defp set?(<<open, rest::binary>>) do
-    close = if open == ?{, do: "}", else: "]"
+    close =
+      if open == ?{ do
+        "}"
+      else
+        "]"
+      end
 
     case split_top(rest, close) do
       [_inside, after_close] -> after_close in ["", "e", "o", "l", "c"]
@@ -257,9 +323,17 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp duration(<<"P", _::binary>> = body), do: whole_duration(body)
-  defp duration(<<"-P", _::binary>> = body), do: whole_duration(body)
-  defp duration(_body), do: :error
+  defp duration(<<"P", _::binary>> = body) do
+    whole_duration(body)
+  end
+
+  defp duration(<<"-P", _::binary>> = body) do
+    whole_duration(body)
+  end
+
+  defp duration(_body) do
+    :error
+  end
 
   defp whole_duration(body) do
     case Tempo.Reader.Duration.read(body) do
@@ -299,12 +373,21 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp furthest(_explicit, {:ok, read, ""}), do: {:ok, read, ""}
+  defp furthest(_explicit, {:ok, read, ""}) do
+    {:ok, read, ""}
+  end
 
-  defp furthest({:ok, _, rest} = explicit, {:ok, _, implied_rest} = implied),
-    do: if(byte_size(implied_rest) < byte_size(rest), do: implied, else: explicit)
+  defp furthest({:ok, _, rest} = explicit, {:ok, _, implied_rest} = implied) do
+    if byte_size(implied_rest) < byte_size(rest) do
+      implied
+    else
+      explicit
+    end
+  end
 
-  defp furthest(explicit, :error), do: explicit
+  defp furthest(explicit, :error) do
+    explicit
+  end
 
   defp build(%{units: units, qualifications: qualifications, shift: shift}) do
     %Tempo{form: {:value, units}, qualifications: qualifications, shift: shift}
@@ -320,8 +403,13 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp interval_end("..", _start, _text), do: {:ok, :open}
-  defp interval_end("", _start, _text), do: {:ok, :open}
+  defp interval_end("..", _start, _text) do
+    {:ok, :open}
+  end
+
+  defp interval_end("", _start, _text) do
+    {:ok, :open}
+  end
 
   defp interval_end(body, start, text) do
     case duration(body) do
@@ -368,12 +456,18 @@ defmodule Tempo.Reader do
     %{to | form: {:value, inherited ++ units}, qualifications: qualifications}
   end
 
-  defp inherit(to, _start), do: to
+  defp inherit(to, _start) do
+    to
+  end
 
-  defp start_units(%Tempo{form: {:value, units}}), do: units
+  defp start_units(%Tempo{form: {:value, units}}) do
+    units
+  end
 
   # The inherited units carry the start's marks; the end's own marks stay.
-  defp inherited_qualifications(nil, _inherited, own), do: own
+  defp inherited_qualifications(nil, _inherited, own) do
+    own
+  end
 
   defp inherited_qualifications(marks, inherited, own) do
     case Map.take(marks, Keyword.keys(inherited)) do
@@ -382,18 +476,24 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp one_duration(%Duration{}, %Duration{}, text),
-    do:
-      {:error,
-       ParseError.exception(text: text, reason: "an interval has a duration at one end at most")}
+  defp one_duration(%Duration{}, %Duration{}, text) do
+    {:error,
+     ParseError.exception(text: text, reason: "an interval has a duration at one end at most")}
+  end
 
-  defp one_duration(_from, _to, _text), do: :ok
+  defp one_duration(_from, _to, _text) do
+    :ok
+  end
 
   # ── recurrences ───────────────────────────────────────────────────────
 
-  defp count(<<"/", _::binary>> = rest, _text), do: {:ok, :infinity, rest}
+  defp count(<<"/", _::binary>> = rest, _text) do
+    {:ok, :infinity, rest}
+  end
 
-  defp count(rest, _text), do: Number.digits(rest)
+  defp count(rest, _text) do
+    Number.digits(rest)
+  end
 
   # `R[n]/first/second[/F…]`: the first two pieces are the interval of the
   # first occurrence (a domain set, a value, a duration or `..` as the start),
@@ -461,14 +561,21 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp recurrence_start(<<"^", _::binary>> = body, text), do: set(body, text)
+  defp recurrence_start(<<"^", _::binary>> = body, text) do
+    set(body, text)
+  end
 
-  defp recurrence_start(<<"..", filter::binary-size(1)>>, text) when filter in ~w(e o l c),
-    do: filtered(%Tempo{form: {:span, :open, :open}}, filter, text)
+  defp recurrence_start(<<"..", filter::binary-size(1)>>, text) when filter in ~w(e o l c) do
+    filtered(%Tempo{form: {:span, :open, :open}}, filter, text)
+  end
 
-  defp recurrence_start(body, text), do: interval_end(body, nil, text)
+  defp recurrence_start(body, text) do
+    interval_end(body, nil, text)
+  end
 
-  defp rule(nil, _text), do: {:ok, nil}
+  defp rule(nil, _text) do
+    {:ok, nil}
+  end
 
   defp rule(rule, text) do
     case eligibility(rule) do
@@ -477,8 +584,13 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp rule_parts({:ok, parts, ""}, _rule, _text), do: {:ok, parts}
-  defp rule_parts(_read, rule, text), do: rule_error(rule, text)
+  defp rule_parts({:ok, parts, ""}, _rule, _text) do
+    {:ok, parts}
+  end
+
+  defp rule_parts(_read, rule, text) do
+    rule_error(rule, text)
+  end
 
   defp rule_error(rule, text) do
     {:error,
@@ -491,7 +603,9 @@ defmodule Tempo.Reader do
 
   # `F2W`: the eligible intervals. Tempo reads the cadence from the interval,
   # so the count and the unit are accepted and set aside.
-  defp eligibility(<<"L", _::binary>> = rest), do: {:ok, nil, rest}
+  defp eligibility(<<"L", _::binary>> = rest) do
+    {:ok, nil, rest}
+  end
 
   defp eligibility(rest) do
     case Number.digits(rest) do
@@ -504,8 +618,13 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp selection_or_none(""), do: {:ok, nil, ""}
-  defp selection_or_none(rest), do: Selection.read(rest)
+  defp selection_or_none("") do
+    {:ok, nil, ""}
+  end
+
+  defp selection_or_none(rest) do
+    Selection.read(rest)
+  end
 
   # ── sets ──────────────────────────────────────────────────────────────
 
@@ -519,8 +638,19 @@ defmodule Tempo.Reader do
   end
 
   defp set(<<open, rest::binary>>, text) when open in [?{, ?[] do
-    close = if open == ?{, do: "}", else: "]"
-    kind = if open == ?{, do: :all, else: :one
+    close =
+      if open == ?{ do
+        "}"
+      else
+        "]"
+      end
+
+    kind =
+      if open == ?{ do
+        :all
+      else
+        :one
+      end
 
     case split_top(rest, close) do
       [inside, filter] ->
@@ -534,7 +664,9 @@ defmodule Tempo.Reader do
   end
 
   # An empty set, `{}`, is what a set operation leaves when nothing is shared.
-  defp members("", _text), do: {:ok, []}
+  defp members("", _text) do
+    {:ok, []}
+  end
 
   defp members(inside, text) do
     inside
@@ -554,12 +686,16 @@ defmodule Tempo.Reader do
   # A member that is a recurrence is read whole: a `..` in it is its open
   # start (`R/../P1Y/FL12M25DN`) or its domain's, and no range of the set's.
   defp member(<<"R", _::binary>> = body, text) do
-    if String.match?(body, ~r/\AR[0-9]*\//),
-      do: with({:ok, expression} <- expression(body, text), do: {:ok, [expression]}),
-      else: ranged_member(body, text)
+    if String.match?(body, ~r/\AR[0-9]*\//) do
+      with({:ok, expression} <- expression(body, text), do: {:ok, [expression]})
+    else
+      ranged_member(body, text)
+    end
   end
 
-  defp member(body, text), do: ranged_member(body, text)
+  defp member(body, text) do
+    ranged_member(body, text)
+  end
 
   # A member that is an interval with an open end, `2026-06-03/..` and
   # `../2026-06-03`, is that interval: its `..` is the end's, and no range's.
@@ -631,7 +767,9 @@ defmodule Tempo.Reader do
     end
   end
 
-  defp ranged(_first, _last, written, text), do: range_error(written, text)
+  defp ranged(_first, _last, written, text) do
+    range_error(written, text)
+  end
 
   defp range_error(written, text) do
     {:error,
@@ -642,14 +780,29 @@ defmodule Tempo.Reader do
      )}
   end
 
-  defp filtered(set, "", _text), do: {:ok, set}
-  defp filtered(set, "e", _text), do: {:ok, %Tempo{form: {:when, set, years: :even}}}
-  defp filtered(set, "o", _text), do: {:ok, %Tempo{form: {:when, set, years: :odd}}}
-  defp filtered(set, "l", _text), do: {:ok, %Tempo{form: {:when, set, years: :leap}}}
-  defp filtered(set, "c", _text), do: {:ok, %Tempo{form: {:when, set, years: :common}}}
+  defp filtered(set, "", _text) do
+    {:ok, set}
+  end
 
-  defp filtered(_set, rest, text),
-    do: {:error, ParseError.exception(text: text, rest: rest, reason: "text after the set")}
+  defp filtered(set, "e", _text) do
+    {:ok, %Tempo{form: {:when, set, years: :even}}}
+  end
+
+  defp filtered(set, "o", _text) do
+    {:ok, %Tempo{form: {:when, set, years: :odd}}}
+  end
+
+  defp filtered(set, "l", _text) do
+    {:ok, %Tempo{form: {:when, set, years: :leap}}}
+  end
+
+  defp filtered(set, "c", _text) do
+    {:ok, %Tempo{form: {:when, set, years: :common}}}
+  end
+
+  defp filtered(_set, rest, text) do
+    {:error, ParseError.exception(text: text, rest: rest, reason: "text after the set")}
+  end
 
   # ── splitting ─────────────────────────────────────────────────────────
 
@@ -660,7 +813,9 @@ defmodule Tempo.Reader do
     split_top(text, separator, 0, "", [])
   end
 
-  defp split_top("", _separator, _depth, current, acc), do: Enum.reverse([current | acc])
+  defp split_top("", _separator, _depth, current, acc) do
+    Enum.reverse([current | acc])
+  end
 
   defp split_top(text, separator, depth, current, acc) do
     size = byte_size(separator)
@@ -680,23 +835,44 @@ defmodule Tempo.Reader do
   end
 
   # The text of a selection up to and including its closing `N`, nested pairs counted.
-  defp selection_text(text), do: selection_text(text, 1, "")
-  defp selection_text("", _depth, acc), do: {acc, ""}
+  defp selection_text(text) do
+    selection_text(text, 1, "")
+  end
 
-  defp selection_text(<<"L", rest::binary>>, depth, acc),
-    do: selection_text(rest, depth + 1, acc <> "L")
+  defp selection_text("", _depth, acc) do
+    {acc, ""}
+  end
 
-  defp selection_text(<<"N", rest::binary>>, 1, acc), do: {acc <> "N", rest}
+  defp selection_text(<<"L", rest::binary>>, depth, acc) do
+    selection_text(rest, depth + 1, acc <> "L")
+  end
 
-  defp selection_text(<<"N", rest::binary>>, depth, acc),
-    do: selection_text(rest, depth - 1, acc <> "N")
+  defp selection_text(<<"N", rest::binary>>, 1, acc) do
+    {acc <> "N", rest}
+  end
 
-  defp selection_text(<<char::utf8, rest::binary>>, depth, acc),
-    do: selection_text(rest, depth, acc <> <<char::utf8>>)
+  defp selection_text(<<"N", rest::binary>>, depth, acc) do
+    selection_text(rest, depth - 1, acc <> "N")
+  end
+
+  defp selection_text(<<char::utf8, rest::binary>>, depth, acc) do
+    selection_text(rest, depth, acc <> <<char::utf8>>)
+  end
 
   # The code points of `{`, `[` and `(`, and of `}`, `]` and `)`.
-  defp opening(char) when char in [123, 91, 40], do: 1
-  defp opening(_char), do: 0
-  defp closing(char) when char in [125, 93, 41], do: 1
-  defp closing(_char), do: 0
+  defp opening(char) when char in [123, 91, 40] do
+    1
+  end
+
+  defp opening(_char) do
+    0
+  end
+
+  defp closing(char) when char in [125, 93, 41] do
+    1
+  end
+
+  defp closing(_char) do
+    0
+  end
 end

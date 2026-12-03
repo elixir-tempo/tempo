@@ -228,14 +228,23 @@ A sigil is a pattern, and a pattern cannot be written in a `when` clause: Elixir
 <!-- guides:skip -->
 ```elixir
 # Not allowed: match?/2 is not a guard.
-def summer?(value) when match?(~o"2026-06", value), do: true
+def summer?(value) when match?(~o"2026-06", value) do
+  true
+end
 
 # The pattern is the head.
-def june?(~o"2026-06"), do: true
-def june?(%Tempo{}), do: false
+def june?(~o"2026-06") do
+  true
+end
+
+def june?(%Tempo{}) do
+  false
+end
 
 # Or a comparison, when you want equality and not a leading match.
-def exactly_june?(value), do: value == ~o"2026-06"
+def exactly_june?(value) do
+  value == ~o"2026-06"
+end
 ```
 
 ## Errors at compile time

@@ -55,14 +55,22 @@ defmodule Tempo.GrammarTest do
     with {:ok, value} <- Tempo.from_iso8601(text),
          {:ok, written} <- Tempo.to_iso8601(value),
          {:ok, again} <- Tempo.from_iso8601(written) do
-      if again == value, do: :ok, else: {:differs, written}
+      if again == value do
+        :ok
+      else
+        {:differs, written}
+      end
     end
   end
 
   defp answered(text) do
     case Tempo.from_iso8601(text) do
       {:ok, value} ->
-        if match?({:ok, _}, Tempo.to_iso8601(value)), do: :ok, else: {:unwritable, value}
+        if match?({:ok, _}, Tempo.to_iso8601(value)) do
+          :ok
+        else
+          {:unwritable, value}
+        end
 
       {:error, %{__struct__: _}} ->
         :ok

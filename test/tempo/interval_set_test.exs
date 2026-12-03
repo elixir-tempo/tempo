@@ -8,7 +8,9 @@ defmodule Tempo.IntervalSetTest do
 
   alias Tempo.{Interval, IntervalSet, RecurrenceSet}
 
-  defp dates(set), do: IntervalSet.map(set, &{date(Interval.from(&1)), date(Interval.to(&1))})
+  defp dates(set) do
+    IntervalSet.map(set, &{date(Interval.from(&1)), date(Interval.to(&1))})
+  end
 
   defp date(value) do
     {:ok, date} = Tempo.to_date(value)
@@ -22,7 +24,9 @@ defmodule Tempo.IntervalSetTest do
       assert IntervalSet.count(weekly) == 3
       assert Interval.from(IntervalSet.first(weekly)) == ~o"2026-06-01"
 
-      assert weekly |> IntervalSet.members() |> Enum.map(&date(Interval.from(&1))) ==
+      assert weekly
+             |> IntervalSet.members()
+             |> Enum.map(&date(Interval.from(&1))) ==
                Enum.map(0..2, &Date.add(~D[2026-06-01], 7 * &1))
     end
 

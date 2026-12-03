@@ -13,11 +13,18 @@ defmodule Tempo.Event.Resolver do
         @behaviour Tempo.Event.Resolver
 
         @impl true
-        def known, do: ["fiscal-year-start"]
+        def known do
+          ["fiscal-year-start"]
+        end
 
         @impl true
-        def date("fiscal-year-start", year, _calendar), do: Date.new(year, 4, 1)
-        def date(_name, _year, _calendar), do: {:error, :unknown_event}
+        def date("fiscal-year-start", year, _calendar) do
+          Date.new(year, 4, 1)
+        end
+
+        def date(_name, _year, _calendar) do
+          {:error, :unknown_event}
+        end
       end
 
   """

@@ -18,27 +18,40 @@ defmodule Tempo.Parts do
   # on (decision 80): a value with a year is asked its day, and one that
   # holds the unit has it as written.
   def part(%Tempo{form: {:value, units}} = value, :day_of_week) do
-    if Unit.anchored?(units) and Unit.concrete?(units),
-      do: weekday_on(value, units),
-      else: held(value, units, :day_of_week)
+    if Unit.anchored?(units) and Unit.concrete?(units) do
+      weekday_on(value, units)
+    else
+      held(value, units, :day_of_week)
+    end
   end
 
-  def part(%Tempo{form: {:value, units}} = value, unit), do: held(value, units, unit)
+  def part(%Tempo{form: {:value, units}} = value, unit) do
+    held(value, units, unit)
+  end
 
-  def part(%Tempo{form: {:span, from, to}}, unit),
-    do: [from, to] |> Enum.filter(&match?(%Tempo{}, &1)) |> agreed(unit)
+  def part(%Tempo{form: {:span, from, to}}, unit) do
+    [from, to]
+    |> Enum.filter(&match?(%Tempo{}, &1))
+    |> agreed(unit)
+  end
 
-  def part(%Tempo{form: {:every, first, _, _}}, unit), do: part(first, unit)
+  def part(%Tempo{form: {:every, first, _, _}}, unit) do
+    part(first, unit)
+  end
 
   # A set read from a stream has no part its members are known to share.
   def part(%Tempo{form: {kind, members}}, _unit)
-      when kind in [:all, :one] and not is_list(members),
-      do: nil
+      when kind in [:all, :one] and not is_list(members) do
+    nil
+  end
 
-  def part(%Tempo{form: {kind, members}}, unit) when kind in [:all, :one],
-    do: agreed(members, unit)
+  def part(%Tempo{form: {kind, members}}, unit) when kind in [:all, :one] do
+    agreed(members, unit)
+  end
 
-  def part(_expression, _unit), do: nil
+  def part(_expression, _unit) do
+    nil
+  end
 
   defp weekday_on(value, units) do
     frame = Spans.frame_of(value)
@@ -64,10 +77,17 @@ defmodule Tempo.Parts do
     end
   end
 
-  defp agreed([], _unit), do: nil
+  defp agreed([], _unit) do
+    nil
+  end
 
   defp agreed(expressions, unit) do
-    case expressions |> Enum.map(&part(&1, unit)) |> Enum.uniq() do
+    parts =
+      expressions
+      |> Enum.map(&part(&1, unit))
+      |> Enum.uniq()
+
+    case parts do
       [one] -> one
       _several -> nil
     end
@@ -90,15 +110,23 @@ defmodule Tempo.Parts do
     case Expand.extent(plain(units), frame) do
       {:ok, {start, stop}} when is_integer(start) and is_integer(stop) ->
         period = Shift.period_units(start, unit, frame)
-        if within_period?(Expand.extent(period, frame), stop), do: Keyword.get(period, unit)
+
+        if within_period?(Expand.extent(period, frame), stop) do
+          Keyword.get(period, unit)
+        end
 
       _ ->
         nil
     end
   end
 
-  defp within_period?({:ok, {_, period_stop}}, stop), do: stop <= period_stop
-  defp within_period?(_error, _stop), do: false
+  defp within_period?({:ok, {_, period_stop}}, stop) do
+    stop <= period_stop
+  end
+
+  defp within_period?(_error, _stop) do
+    false
+  end
 
   # A clock unit counted from the end (`T-1H`) is read at the value's position on its clock.
   defp computed_clock(value, units, unit) do
@@ -114,8 +142,9 @@ defmodule Tempo.Parts do
     end
   end
 
-  defp date_unit?(unit),
-    do: unit in [:year, :month, :day, :week, :day_of_week, :day_of_year, :quarter]
+  defp date_unit?(unit) do
+    unit in [:year, :month, :day, :week, :day_of_week, :day_of_year, :quarter]
+  end
 
   defp plain(units) do
     Enum.map(units, fn
@@ -147,30 +176,58 @@ defmodule Tempo.Parts do
 
   @doc "The unit an expression is written to: its finest end or member."
   @spec resolution(Tempo.t() | Tempo.Duration.t()) :: Unit.t() | nil
-  def resolution(%Tempo{form: {:value, units}}), do: Unit.resolution(units)
+  def resolution(%Tempo{form: {:value, units}}) do
+    Unit.resolution(units)
+  end
 
-  def resolution(%Tempo{form: {:span, from, to}}),
-    do: [from, to] |> Enum.filter(&match?(%Tempo{}, &1)) |> Enum.map(&resolution/1) |> finest()
+  def resolution(%Tempo{form: {:span, from, to}}) do
+    [from, to]
+    |> Enum.filter(&match?(%Tempo{}, &1))
+    |> Enum.map(&resolution/1)
+    |> finest()
+  end
 
-  def resolution(%Tempo{form: {:every, first, _, _}}), do: resolution(first)
-  def resolution(%Tempo{form: {:when, member, _conditions}}), do: resolution(member)
+  def resolution(%Tempo{form: {:every, first, _, _}}) do
+    resolution(first)
+  end
 
-  def resolution(%Tempo{form: {_kind, members}}) when not is_list(members), do: nil
+  def resolution(%Tempo{form: {:when, member, _conditions}}) do
+    resolution(member)
+  end
+
+  def resolution(%Tempo{form: {_kind, members}}) when not is_list(members) do
+    nil
+  end
 
   # A set is written to its members' finest unit; what it leaves out is not
   # among them.
-  def resolution(%Tempo{form: {_kind, members}}),
-    do: members |> Enum.reject(&match?({:except, _}, &1)) |> Enum.map(&resolution/1) |> finest()
+  def resolution(%Tempo{form: {_kind, members}}) do
+    members
+    |> Enum.reject(&match?({:except, _}, &1))
+    |> Enum.map(&resolution/1)
+    |> finest()
+  end
 
-  def resolution(%Tempo.Duration{units: units}), do: units |> List.last() |> elem(0)
+  def resolution(%Tempo.Duration{units: units}) do
+    units
+    |> List.last()
+    |> elem(0)
+  end
 
   # An interval open at both ends is written to no unit.
-  defp finest(units), do: Enum.max_by(units, &index/1, fn -> nil end)
-  defp index(unit), do: Unit.rank(Unit.grain(unit)) || 0
+  defp finest(units) do
+    Enum.max_by(units, &index/1, fn -> nil end)
+  end
+
+  defp index(unit) do
+    Unit.rank(Unit.grain(unit)) || 0
+  end
 
   @doc "Whether an expression has a year, so a place on the time line."
   @spec anchored?(Tempo.t()) :: boolean()
-  def anchored?(%Tempo{} = expression), do: not match?({:cycle, _}, Spans.frame(expression))
+  def anchored?(%Tempo{} = expression) do
+    not match?({:cycle, _}, Spans.frame(expression))
+  end
 
   @doc "Whether an expression carries a zone or a time shift, its own or its ends' or members'."
   @spec zoned?(Tempo.t()) :: boolean()
@@ -257,7 +314,9 @@ defmodule Tempo.Parts do
   conditional member is as bounded as what it holds.
   """
   @spec bounded?(Tempo.t() | Duration.t()) :: boolean()
-  def bounded?(%Tempo{form: {:span, from, to}}), do: from != :open and to != :open
+  def bounded?(%Tempo{form: {:span, from, to}}) do
+    from != :open and to != :open
+  end
 
   def bounded?(%Tempo{form: {:every, first, :infinity, _rule}}) do
     bounded_domain?(first)
@@ -268,20 +327,27 @@ defmodule Tempo.Parts do
   end
 
   # What a set leaves out has no bearing on whether its members end.
-  def bounded?(%Tempo{form: {kind, members}}) when kind in [:all, :one] and is_list(members),
-    do: Enum.all?(members, &(match?({:except, _}, &1) or bounded?(&1)))
+  def bounded?(%Tempo{form: {kind, members}}) when kind in [:all, :one] and is_list(members) do
+    Enum.all?(members, &(match?({:except, _}, &1) or bounded?(&1)))
+  end
 
   # A set whose members are a stream has no end that is written.
-  def bounded?(%Tempo{form: {kind, _stream}}) when kind in [:all, :one], do: false
+  def bounded?(%Tempo{form: {kind, _stream}}) when kind in [:all, :one] do
+    false
+  end
 
   def bounded?(%Tempo{form: {:when, member, _conditions}}) do
     bounded?(member)
   end
 
-  def bounded?(%Tempo{}), do: true
+  def bounded?(%Tempo{}) do
+    true
+  end
 
   # A duration, as a member of a set of them, has no end to leave open.
-  def bounded?(%Duration{}), do: true
+  def bounded?(%Duration{}) do
+    true
+  end
 
   @doc """
   Whether the start of a recurrence is a domain whose years all end
@@ -320,7 +386,9 @@ defmodule Tempo.Parts do
 
   @doc "Whether an expression covers no time: a set with no members, a span of no length."
   @spec empty?(Tempo.t()) :: boolean()
-  def empty?(%Tempo{form: {:all, []}}), do: true
+  def empty?(%Tempo{form: {:all, []}}) do
+    true
+  end
 
   def empty?(%Tempo{form: {:span, _, _}} = span) do
     case Spans.extent(span) do
@@ -329,7 +397,9 @@ defmodule Tempo.Parts do
     end
   end
 
-  def empty?(%Tempo{}), do: false
+  def empty?(%Tempo{}) do
+    false
+  end
 
   @doc "The number of days in the month a value is in, through its calendar."
   @spec days_in_month(Tempo.t()) :: {:ok, pos_integer()} | {:error, Exception.t()}

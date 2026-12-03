@@ -37,21 +37,24 @@ defmodule Tempo.Explain do
 
   """
   @spec lines(term()) :: [String.t()]
-  def lines(%Duration{} = duration),
-    do: ["A duration, a length of time with no place on the time line: #{words(duration)}."]
+  def lines(%Duration{} = duration) do
+    ["A duration, a length of time with no place on the time line: #{words(duration)}."]
+  end
 
-  def lines(%Tempo{form: {kind, [%Duration{} | _] = members}}) when kind in [:all, :one],
-    do: [
+  def lines(%Tempo{form: {kind, [%Duration{} | _] = members}}) when kind in [:all, :one] do
+    [
       "A set of #{length(members)} durations: lengths of time, with no place on the time line."
     ]
+  end
 
   def lines(%Tempo{form: {kind, members}} = set)
-      when kind in [:all, :one] and not is_list(members),
-      do: [
-        "A set whose members are read as they are asked for: it may have no last member.",
-        "A `:within` window bounds it.",
-        frame(set)
-      ]
+      when kind in [:all, :one] and not is_list(members) do
+    [
+      "A set whose members are read as they are asked for: it may have no last member.",
+      "A `:within` window bounds it.",
+      frame(set)
+    ]
+  end
 
   def lines(%Tempo{} = expression) do
     [
@@ -66,7 +69,9 @@ defmodule Tempo.Explain do
     |> Enum.reject(&is_nil/1)
   end
 
-  def lines(other), do: ["#{inspect(other)} is not a value Tempo knows."]
+  def lines(other) do
+    ["#{inspect(other)} is not a value Tempo knows."]
+  end
 
   # ── What it is ────────────────────────────────────────────────────────
 
@@ -86,15 +91,25 @@ defmodule Tempo.Explain do
     end
   end
 
-  defp what(%Tempo{form: {:span, :open, :open}}),
-    do: "An interval open at both ends: all of time."
+  defp what(%Tempo{form: {:span, :open, :open}}) do
+    "An interval open at both ends: all of time."
+  end
 
-  defp what(%Tempo{form: {:span, :open, _}}), do: "An interval with an open start."
-  defp what(%Tempo{form: {:span, _, :open}}), do: "An interval with an open end."
-  defp what(%Tempo{form: {:span, _, _}} = span), do: "An interval#{worded(span)}."
+  defp what(%Tempo{form: {:span, :open, _}}) do
+    "An interval with an open start."
+  end
 
-  defp what(%Tempo{form: {:every, first, bound, rule}}),
-    do: "A recurrence#{bound_words(bound)}#{rule_words(rule, first)}."
+  defp what(%Tempo{form: {:span, _, :open}}) do
+    "An interval with an open end."
+  end
+
+  defp what(%Tempo{form: {:span, _, _}} = span) do
+    "An interval#{worded(span)}."
+  end
+
+  defp what(%Tempo{form: {:every, first, bound, rule}}) do
+    "A recurrence#{bound_words(bound)}#{rule_words(rule, first)}."
+  end
 
   defp what(%Tempo{form: {:all, members}}) do
     excluded = Enum.count(members, &match?({:except, _}, &1))
@@ -102,83 +117,145 @@ defmodule Tempo.Explain do
     "A set of #{members_words(length(members) - excluded)}, all of which it names#{less(excluded)}."
   end
 
-  defp what(%Tempo{form: {:one, members}}),
-    do: "A choice of #{length(members)} alternatives, one of which is meant."
+  defp what(%Tempo{form: {:one, members}}) do
+    "A choice of #{length(members)} alternatives, one of which is meant."
+  end
 
-  defp what(%Tempo{form: {:when, _, _}}),
-    do: "A member of a set whose occurrences depend on the other members'."
+  defp what(%Tempo{form: {:when, _, _}}) do
+    "A member of a set whose occurrences depend on the other members'."
+  end
 
-  defp members_words(1), do: "one member"
-  defp members_words(count), do: "#{count} members"
+  defp members_words(1) do
+    "one member"
+  end
+
+  defp members_words(count) do
+    "#{count} members"
+  end
 
   # What a set's exclusions take out of its members.
-  defp less(0), do: ""
-  defp less(1), do: ", less what one exclusion covers"
-  defp less(count), do: ", less what #{count} exclusions cover"
+  defp less(0) do
+    ""
+  end
+
+  defp less(1) do
+    ", less what one exclusion covers"
+  end
+
+  defp less(count) do
+    ", less what #{count} exclusions cover"
+  end
 
   # What a rule selects in each repeat, part by part as it is written.
-  defp rule_words(nil, _first), do: ""
+  defp rule_words(nil, _first) do
+    ""
+  end
 
-  defp rule_words(rule, %Tempo{calendar: calendar} = first),
-    do: ". In each repeat#{cadence_words(first)} it selects #{parts_words(rule, calendar)}"
+  defp rule_words(rule, %Tempo{calendar: calendar} = first) do
+    ". In each repeat#{cadence_words(first)} it selects #{parts_words(rule, calendar)}"
+  end
 
-  defp cadence_words(%Tempo{form: {:span, _, %Duration{} = cadence}}), do: " of #{words(cadence)}"
-  defp cadence_words(%Tempo{form: {:span, %Duration{} = cadence, _}}), do: " of #{words(cadence)}"
-  defp cadence_words(_first), do: ""
+  defp cadence_words(%Tempo{form: {:span, _, %Duration{} = cadence}}) do
+    " of #{words(cadence)}"
+  end
 
-  defp parts_words(parts, calendar), do: Enum.map_join(parts, ", ", &part_words(&1, calendar))
+  defp cadence_words(%Tempo{form: {:span, %Duration{} = cadence, _}}) do
+    " of #{words(cadence)}"
+  end
+
+  defp cadence_words(_first) do
+    ""
+  end
+
+  defp parts_words(parts, calendar) do
+    Enum.map_join(parts, ", ", &part_words(&1, calendar))
+  end
 
   # A day of the week is numbered from the day the calendar's weeks begin on
   # (decision 80), and named as the day it is.
-  defp part_words({:day_of_week, held}, calendar),
-    do: held_words(held, &weekday_named(&1, calendar))
+  defp part_words({:day_of_week, held}, calendar) do
+    held_words(held, &weekday_named(&1, calendar))
+  end
 
-  defp part_words({:instance, held}, _calendar), do: "the #{held_words(held, &nth/1)} of them"
-  defp part_words({:event, {name, _}}, _calendar), do: "the day of #{name}"
+  defp part_words({:instance, held}, _calendar) do
+    "the #{held_words(held, &nth/1)} of them"
+  end
 
-  defp part_words({:skip, :forward}, _calendar),
-    do: "a day or a month the year lacks taken as the next there is"
+  defp part_words({:event, {name, _}}, _calendar) do
+    "the day of #{name}"
+  end
 
-  defp part_words({:skip, :backward}, _calendar),
-    do: "a day or a month the year lacks taken as the last before it"
+  defp part_words({:skip, :forward}, _calendar) do
+    "a day or a month the year lacks taken as the next there is"
+  end
 
-  defp part_words({:roll, convention}, _calendar),
-    do: "each rolled to a weekday (#{String.replace(Atom.to_string(convention), "_", " ")})"
+  defp part_words({:skip, :backward}, _calendar) do
+    "a day or a month the year lacks taken as the last before it"
+  end
 
-  defp part_words({:selection, parts}, calendar), do: "(#{parts_words(parts, calendar)})"
+  defp part_words({:roll, convention}, _calendar) do
+    "each rolled to a weekday (#{String.replace(Atom.to_string(convention), "_", " ")})"
+  end
 
-  defp part_words({:all, each}, calendar),
-    do: "all of " <> Enum.map_join(each, " and ", &"(#{parts_words(&1, calendar)})")
+  defp part_words({:selection, parts}, calendar) do
+    "(#{parts_words(parts, calendar)})"
+  end
 
-  defp part_words({:window, %Duration{} = length}, _calendar),
-    do: "a window of #{Tempo.to_iso8601!(length)}"
+  defp part_words({:all, each}, calendar) do
+    "all of " <> Enum.map_join(each, " and ", &"(#{parts_words(&1, calendar)})")
+  end
 
-  defp part_words({:day_of_year, held}, _calendar),
-    do: "day #{held_words(held, &counted/1)} of the year"
+  defp part_words({:window, %Duration{} = length}, _calendar) do
+    "a window of #{Tempo.to_iso8601!(length)}"
+  end
 
-  defp part_words({unit, n}, _calendar) when is_integer(n) and n < 0,
-    do: "#{counted(n)} #{unit_name(unit)}"
+  defp part_words({:day_of_year, held}, _calendar) do
+    "day #{held_words(held, &counted/1)} of the year"
+  end
 
-  defp part_words({unit, held}, _calendar),
-    do: "#{unit_name(unit)} #{held_words(held, &counted/1)}"
+  defp part_words({unit, n}, _calendar) when is_integer(n) and n < 0 do
+    "#{counted(n)} #{unit_name(unit)}"
+  end
+
+  defp part_words({unit, held}, _calendar) do
+    "#{unit_name(unit)} #{held_words(held, &counted/1)}"
+  end
 
   # What a part holds, in words: one value, or a list of values and ranges.
-  defp held_words(held, word) when is_list(held),
-    do: held |> Enum.map(&run_words(&1, word)) |> listed()
+  defp held_words(held, word) when is_list(held) do
+    held
+    |> Enum.map(&run_words(&1, word))
+    |> listed()
+  end
 
-  defp held_words(held, word), do: run_words(held, word)
+  defp held_words(held, word) do
+    run_words(held, word)
+  end
 
-  defp run_words(%Range{first: first, last: last}, word), do: "#{word.(first)} to #{word.(last)}"
-  defp run_words(value, word), do: word.(value)
+  defp run_words(%Range{first: first, last: last}, word) do
+    "#{word.(first)} to #{word.(last)}"
+  end
 
-  defp listed([one]), do: one
+  defp run_words(value, word) do
+    word.(value)
+  end
 
-  defp listed(several),
-    do: Enum.join(Enum.drop(several, -1), ", ") <> " and " <> List.last(several)
+  defp listed([one]) do
+    one
+  end
+
+  defp listed(several) do
+    Enum.join(Enum.drop(several, -1), ", ") <> " and " <> List.last(several)
+  end
 
   # A day of the week ISO 8601 numbers, Monday 1, by its name.
-  defp weekday(day) when day in 1..7, do: Enum.at(@weekdays, day - 1)
-  defp weekday(day), do: counted(day)
+  defp weekday(day) when day in 1..7 do
+    Enum.at(@weekdays, day - 1)
+  end
+
+  defp weekday(day) do
+    counted(day)
+  end
 
   # A day the calendar numbers in its week, by its name.
   defp weekday_named(day, calendar) when day in 1..7 do
@@ -190,28 +267,73 @@ defmodule Tempo.Explain do
   end
 
   # A count from the end is said from the end.
-  defp counted(-1), do: "the last"
-  defp counted(n) when is_integer(n) and n < 0, do: "the #{ordinal(-n)} from the last"
-  defp counted(n) when is_integer(n), do: Integer.to_string(n)
-  defp counted(other), do: inspect(other)
+  defp counted(-1) do
+    "the last"
+  end
 
-  defp nth(-1), do: "last"
-  defp nth(n) when is_integer(n) and n < 0, do: "#{ordinal(-n)} from the last"
-  defp nth(n) when is_integer(n), do: ordinal(n)
-  defp nth(other), do: inspect(other)
+  defp counted(n) when is_integer(n) and n < 0 do
+    "the #{ordinal(-n)} from the last"
+  end
 
-  defp ordinal(n) when rem(n, 100) in 11..13, do: "#{n}th"
-  defp ordinal(n) when rem(n, 10) == 1, do: "#{n}st"
-  defp ordinal(n) when rem(n, 10) == 2, do: "#{n}nd"
-  defp ordinal(n) when rem(n, 10) == 3, do: "#{n}rd"
-  defp ordinal(n), do: "#{n}th"
+  defp counted(n) when is_integer(n) do
+    Integer.to_string(n)
+  end
 
-  defp masked?(units),
-    do: Enum.any?(units, fn {_, held} -> held == :any or match?({:mask, _}, held) end)
+  defp counted(other) do
+    inspect(other)
+  end
 
-  defp bound_words(count) when is_integer(count), do: " of #{count} occurrences"
-  defp bound_words(:infinity), do: " with no end"
-  defp bound_words(%Tempo{} = until), do: " until #{Tempo.to_iso8601!(until)}"
+  defp nth(-1) do
+    "last"
+  end
+
+  defp nth(n) when is_integer(n) and n < 0 do
+    "#{ordinal(-n)} from the last"
+  end
+
+  defp nth(n) when is_integer(n) do
+    ordinal(n)
+  end
+
+  defp nth(other) do
+    inspect(other)
+  end
+
+  defp ordinal(n) when rem(n, 100) in 11..13 do
+    "#{n}th"
+  end
+
+  defp ordinal(n) when rem(n, 10) == 1 do
+    "#{n}st"
+  end
+
+  defp ordinal(n) when rem(n, 10) == 2 do
+    "#{n}nd"
+  end
+
+  defp ordinal(n) when rem(n, 10) == 3 do
+    "#{n}rd"
+  end
+
+  defp ordinal(n) do
+    "#{n}th"
+  end
+
+  defp masked?(units) do
+    Enum.any?(units, fn {_, held} -> held == :any or match?({:mask, _}, held) end)
+  end
+
+  defp bound_words(count) when is_integer(count) do
+    " of #{count} occurrences"
+  end
+
+  defp bound_words(:infinity) do
+    " with no end"
+  end
+
+  defp bound_words(%Tempo{} = until) do
+    " until #{Tempo.to_iso8601!(until)}"
+  end
 
   defp worded(expression) do
     case Format.to_string(expression, []) do
@@ -228,22 +350,42 @@ defmodule Tempo.Explain do
   end
 
   # CLDR's thin and narrow spaces as plain ones, for a terminal.
-  defp plain(words), do: String.replace(words, [" ", " "], " ")
+  defp plain(words) do
+    String.replace(words, [" ", " "], " ")
+  end
 
-  defp plural_name({:microsecond, _precision}), do: "fractions of a second"
-  defp plural_name(unit), do: unit_name(unit) <> "s"
+  defp plural_name({:microsecond, _precision}) do
+    "fractions of a second"
+  end
 
-  defp unit_name({:microsecond, _precision}), do: "fraction of a second"
-  defp unit_name(unit), do: unit |> Atom.to_string() |> String.replace("_", " ")
+  defp plural_name(unit) do
+    unit_name(unit) <> "s"
+  end
+
+  defp unit_name({:microsecond, _precision}) do
+    "fraction of a second"
+  end
+
+  defp unit_name(unit) do
+    unit
+    |> Atom.to_string()
+    |> String.replace("_", " ")
+  end
 
   # ── What it covers ────────────────────────────────────────────────────
 
-  defp covers(%Tempo{form: {:one, _}}), do: nil
-  defp covers(%Tempo{form: {:span, :open, :open}}), do: nil
+  defp covers(%Tempo{form: {:one, _}}) do
+    nil
+  end
+
+  defp covers(%Tempo{form: {:span, :open, :open}}) do
+    nil
+  end
 
   # A recurrence with no start is placed by a window, whatever its rule names.
-  defp covers(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _, _}}),
-    do: "It has no start of its own; a `:within` window places it."
+  defp covers(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _, _}}) do
+    "It has no start of its own; a `:within` window places it."
+  end
 
   defp covers(%Tempo{} = expression) do
     cond do
@@ -266,22 +408,34 @@ defmodule Tempo.Explain do
     end
   end
 
-  defp covered({:ok, %Tempo{form: {:span, from, to}}}, _expression),
-    do: "It covers #{Tempo.to_iso8601!(from)} #{to_word(to)} #{Tempo.to_iso8601!(to)}."
-
-  defp covered({:ok, %Tempo{form: {:all, members}}}, %Tempo{form: {:value, units}}) do
-    if masked?(units),
-      do: "It is one of #{length(members)} values.",
-      else: "It names #{length(members)} values, each a span of its own."
+  defp covered({:ok, %Tempo{form: {:span, from, to}}}, _expression) do
+    "It covers #{Tempo.to_iso8601!(from)} #{to_word(to)} #{Tempo.to_iso8601!(to)}."
   end
 
-  defp covered({:ok, %Tempo{form: {:all, members}}}, _expression),
-    do: "It covers #{length(members)} spans."
+  defp covered({:ok, %Tempo{form: {:all, members}}}, %Tempo{form: {:value, units}}) do
+    if masked?(units) do
+      "It is one of #{length(members)} values."
+    else
+      "It names #{length(members)} values, each a span of its own."
+    end
+  end
 
-  defp covered(_error, _expression), do: nil
+  defp covered({:ok, %Tempo{form: {:all, members}}}, _expression) do
+    "It covers #{length(members)} spans."
+  end
+
+  defp covered(_error, _expression) do
+    nil
+  end
 
   # A date end is read through, a clock end is a boundary (law 9).
-  defp to_word(%Tempo{} = to), do: if(Spans.clock_resolution?(to), do: "to", else: "through")
+  defp to_word(%Tempo{} = to) do
+    if Spans.clock_resolution?(to) do
+      "to"
+    else
+      "through"
+    end
+  end
 
   # ── Frame ─────────────────────────────────────────────────────────────
 
@@ -315,15 +469,25 @@ defmodule Tempo.Explain do
     end
   end
 
-  defp qualified(%Tempo{qualifications: nil}), do: nil
+  defp qualified(%Tempo{qualifications: nil}) do
+    nil
+  end
 
   defp qualified(%Tempo{qualifications: qualifications}) do
     Enum.map(qualifications, fn {unit, how} -> "Its #{unit_name(unit)} is #{how_word(how)}." end)
   end
 
-  defp how_word(:uncertain), do: "uncertain"
-  defp how_word(:approximate), do: "approximate"
-  defp how_word(:both), do: "uncertain and approximate"
+  defp how_word(:uncertain) do
+    "uncertain"
+  end
+
+  defp how_word(:approximate) do
+    "approximate"
+  end
+
+  defp how_word(:both) do
+    "uncertain and approximate"
+  end
 
   # ── Walking ───────────────────────────────────────────────────────────
 

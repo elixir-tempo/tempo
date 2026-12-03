@@ -52,12 +52,16 @@ defmodule Tempo.Rfc5545Examples do
   end
 
   defp chunk(line, acc) do
-    if title?(line) and Enum.any?(acc, &String.contains?(&1, "==>")),
-      do: {:cont, Enum.reverse(acc), [line]},
-      else: {:cont, [line | acc]}
+    if title?(line) and Enum.any?(acc, &String.contains?(&1, "==>")) do
+      {:cont, Enum.reverse(acc), [line]}
+    else
+      {:cont, [line | acc]}
+    end
   end
 
-  defp title?(line), do: Regex.match?(~r/\A      [A-Za-z]/, line)
+  defp title?(line) do
+    Regex.match?(~r/\A      [A-Za-z]/, line)
+  end
 
   defp example(lines) do
     {title, rest} = Enum.split_while(lines, &(not String.contains?(&1, "DTSTART")))
@@ -67,7 +71,10 @@ defmodule Tempo.Rfc5545Examples do
     {occurrences, complete?} = occurrences(Enum.join(listed, " "), start)
 
     %{
-      title: title |> Enum.map_join(" ", &String.trim/1) |> String.trim_trailing(":"),
+      title:
+        title
+        |> Enum.map_join(" ", &String.trim/1)
+        |> String.trim_trailing(":"),
       start: start,
       rules: rules(properties),
       excluded: excluded(properties),
@@ -100,8 +107,13 @@ defmodule Tempo.Rfc5545Examples do
     |> Enum.map(&String.replace_prefix(&1, "RRULE:", ""))
   end
 
-  defp rule_part("or", acc), do: {:cont, Enum.join(Enum.reverse(acc)), []}
-  defp rule_part(part, acc), do: {:cont, [part | acc]}
+  defp rule_part("or", acc) do
+    {:cont, Enum.join(Enum.reverse(acc)), []}
+  end
+
+  defp rule_part(part, acc) do
+    {:cont, [part | acc]}
+  end
 
   # `(1997 9:00 AM EDT) September 2-30;October 1-25 (1997 9:00 AM EST) …`,
   # `(September 2, 1997 EDT) 09:00,12:00`, or `(1997 EDT) August 5,10`.
@@ -147,6 +159,13 @@ defmodule Tempo.Rfc5545Examples do
     end
   end
 
-  defp month(name), do: Enum.find_index(@months, &(&1 == name)) + 1
-  defp int(text), do: text |> String.trim() |> String.to_integer()
+  defp month(name) do
+    Enum.find_index(@months, &(&1 == name)) + 1
+  end
+
+  defp int(text) do
+    text
+    |> String.trim()
+    |> String.to_integer()
+  end
 end

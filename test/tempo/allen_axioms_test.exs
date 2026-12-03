@@ -74,8 +74,13 @@ defmodule Tempo.AllenAxiomsTest do
   end
 
   describe "spans of hours" do
-    defp hour(n), do: Tempo.new!(year: 2026, month: 6, day: 15, hour: n)
-    defp hours(from, to), do: Interval.new!(from: hour(from), to: hour(to))
+    defp hour(n) do
+      Tempo.new!(year: 2026, month: 6, day: 15, hour: n)
+    end
+
+    defp hours(from, to) do
+      Interval.new!(from: hour(from), to: hour(to))
+    end
 
     @hour_spans for from <- 0..5, to <- (from + 1)..6, do: {from, to}
 
@@ -121,7 +126,9 @@ defmodule Tempo.AllenAxiomsTest do
       )
     end
 
-    defp instants(from, to), do: Interval.new!(from: instant(from), to: instant(to))
+    defp instants(from, to) do
+      Interval.new!(from: instant(from), to: instant(to))
+    end
 
     # Ends a microsecond apart, a second apart and most of a minute apart.
     @instants [0, 1, 2, 999_999, 1_000_000, 1_000_001, 59_999_998, 59_999_999]

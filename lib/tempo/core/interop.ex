@@ -17,20 +17,29 @@ defmodule Tempo.Interop do
     with {:ok, tempo} <- converted(value), do: at_resolution(tempo, options[:resolution])
   end
 
-  defp at_resolution(tempo, nil), do: {:ok, tempo}
-  defp at_resolution(%Tempo{} = tempo, unit), do: Shift.at_resolution(tempo, unit)
-  defp at_resolution(other, _unit), do: {:ok, other}
+  defp at_resolution(tempo, nil) do
+    {:ok, tempo}
+  end
 
-  defp converted(%Date{year: y, month: m, day: d, calendar: calendar}),
-    do: {:ok, %Tempo{form: {:value, [year: y, month: m, day: d]}, calendar: calendar}}
+  defp at_resolution(%Tempo{} = tempo, unit) do
+    Shift.at_resolution(tempo, unit)
+  end
 
-  defp converted(%Time{} = time),
-    do: {:ok, %Tempo{form: {:value, clock(time)}}}
+  defp at_resolution(other, _unit) do
+    {:ok, other}
+  end
 
-  defp converted(%NaiveDateTime{year: y, month: m, day: d, calendar: calendar} = naive),
-    do:
-      {:ok,
-       %Tempo{form: {:value, [year: y, month: m, day: d] ++ clock(naive)}, calendar: calendar}}
+  defp converted(%Date{year: y, month: m, day: d, calendar: calendar}) do
+    {:ok, %Tempo{form: {:value, [year: y, month: m, day: d]}, calendar: calendar}}
+  end
+
+  defp converted(%Time{} = time) do
+    {:ok, %Tempo{form: {:value, clock(time)}}}
+  end
+
+  defp converted(%NaiveDateTime{year: y, month: m, day: d, calendar: calendar} = naive) do
+    {:ok, %Tempo{form: {:value, [year: y, month: m, day: d] ++ clock(naive)}, calendar: calendar}}
+  end
 
   defp converted(%DateTime{year: y, month: m, day: d, calendar: calendar} = datetime) do
     with {:ok, zone, shift} <- zone_of(datetime) do
@@ -59,23 +68,29 @@ defmodule Tempo.Interop do
     |> Duration.new()
   end
 
-  defp converted(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  defp converted(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
 
-  defp clock(%{hour: h, minute: m, second: s, microsecond: {_, 0}}),
-    do: [hour: h, minute: m, second: s]
+  defp clock(%{hour: h, minute: m, second: s, microsecond: {_, 0}}) do
+    [hour: h, minute: m, second: s]
+  end
 
-  defp clock(%{hour: h, minute: m, second: s, microsecond: {us, precision}}),
-    do: [hour: h, minute: m, second: s, microsecond: {us, precision}]
+  defp clock(%{hour: h, minute: m, second: s, microsecond: {us, precision}}) do
+    [hour: h, minute: m, second: s, microsecond: {us, precision}]
+  end
 
   # A `DateTime` in a zone the database has is in that zone. Any other says
   # its moment by its own offset, which is then its shift: UTC, a time zone
   # that is an offset (`"-05:00"`, as RFC 9557 and Localize name one), UTC
   # named beside an offset that is not zero, and a zone no database has.
-  defp zone_of(%DateTime{time_zone: "Etc/UTC", utc_offset: 0, std_offset: 0}),
-    do: {:ok, nil, [hour: 0]}
+  defp zone_of(%DateTime{time_zone: "Etc/UTC", utc_offset: 0, std_offset: 0}) do
+    {:ok, nil, [hour: 0]}
+  end
 
-  defp zone_of(%DateTime{time_zone: "Etc/UTC"} = datetime), do: {:ok, nil, own_shift(datetime)}
+  defp zone_of(%DateTime{time_zone: "Etc/UTC"} = datetime) do
+    {:ok, nil, own_shift(datetime)}
+  end
 
   defp zone_of(%DateTime{time_zone: name} = datetime) do
     case Zone.named(name) do
@@ -84,8 +99,9 @@ defmodule Tempo.Interop do
     end
   end
 
-  defp own_shift(%DateTime{utc_offset: utc_offset, std_offset: std_offset}),
-    do: Zone.shift_of((utc_offset + std_offset) * 1_000_000)
+  defp own_shift(%DateTime{utc_offset: utc_offset, std_offset: std_offset}) do
+    Zone.shift_of((utc_offset + std_offset) * 1_000_000)
+  end
 
   # A `DateTime` at the second showing of a reading its zone's clock shows
   # twice carries the shift of that showing, as a reading with no shift is
@@ -95,13 +111,17 @@ defmodule Tempo.Interop do
     Zone.at_showing(value, zone, seconds * 1_000_000 + microseconds)
   end
 
-  defp at_its_showing(value, _datetime), do: value
+  defp at_its_showing(value, _datetime) do
+    value
+  end
 
   # ── To Elixir ─────────────────────────────────────────────────────────
 
   @doc "The Elixir struct a value fills: a date, a time, a naive or a zoned date and time, a duration; and the range of dates an interval of two dates is."
   @spec to(Tempo.t() | Duration.t()) :: {:ok, struct()} | {:error, Exception.t()}
-  def to(%Duration{units: units}), do: {:ok, Elixir.Duration.new!(units)}
+  def to(%Duration{units: units}) do
+    {:ok, Elixir.Duration.new!(units)}
+  end
 
   # A value names a date when its year, month and day each read as one
   # number: a calendar date, an ordinal date, a week date or a date of a
@@ -125,8 +145,9 @@ defmodule Tempo.Interop do
     |> a_range(interval)
   end
 
-  def to(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  def to(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
 
   # An end is a date when it names a day and no time of day.
   defp a_date?(%Tempo{form: {:value, units}} = an_end) do
@@ -141,25 +162,45 @@ defmodule Tempo.Interop do
     match?({:ok, _year, _month, _day}, date_parts(value))
   end
 
-  defp placed(%Tempo{} = an_end, %Tempo{calendar: calendar}), do: %{an_end | calendar: calendar}
+  defp placed(%Tempo{} = an_end, %Tempo{calendar: calendar}) do
+    %{an_end | calendar: calendar}
+  end
 
-  defp a_range({:ok, %Date.Range{}} = range, _interval), do: range
+  defp a_range({:ok, %Date.Range{}} = range, _interval) do
+    range
+  end
 
-  defp a_range(_not_dates, interval),
-    do: {:error, ConversionError.exception(value: interval, reason: :not_an_elixir_value)}
+  defp a_range(_not_dates, interval) do
+    {:error, ConversionError.exception(value: interval, reason: :not_an_elixir_value)}
+  end
 
-  defp filled(value, true, true, true), do: to_datetime(value)
-  defp filled(value, true, true, false), do: to_naive(value)
-  defp filled(value, true, false, _zoned?), do: to_date(value)
-  defp filled(value, false, true, _zoned?), do: to_time(value)
+  defp filled(value, true, true, true) do
+    to_datetime(value)
+  end
 
-  defp filled(value, false, false, _zoned?),
-    do: {:error, ConversionError.exception(value: value, reason: :not_an_elixir_value)}
+  defp filled(value, true, true, false) do
+    to_naive(value)
+  end
+
+  defp filled(value, true, false, _zoned?) do
+    to_date(value)
+  end
+
+  defp filled(value, false, true, _zoned?) do
+    to_time(value)
+  end
+
+  defp filled(value, false, false, _zoned?) do
+    {:error, ConversionError.exception(value: value, reason: :not_an_elixir_value)}
+  end
 
   @doc "The date of a value written to the day or finer."
   @spec to_date(Tempo.t()) :: {:ok, Date.t()} | {:error, Exception.t()}
   def to_date(%Tempo{calendar: calendar} = value) do
-    with {:ok, y, m, d} <- date_parts(value), do: Date.new(y, m, d, calendar) |> named(value)
+    with {:ok, y, m, d} <- date_parts(value),
+         do:
+           Date.new(y, m, d, calendar)
+           |> named(value)
   end
 
   @doc "The time of day of a value with one: its clock units, the rest zero."
@@ -167,31 +208,38 @@ defmodule Tempo.Interop do
   def to_time(%Tempo{form: {:value, units}} = value) do
     if Keyword.has_key?(units, :hour) and Unit.concrete?(Unit.clock_units(units)) do
       {h, m, s, us} = clock_parts(units)
-      Time.new(h, m, s, us) |> named(value)
+
+      Time.new(h, m, s, us)
+      |> named(value)
     else
       {:error, ConversionError.exception(value: value, reason: :not_an_elixir_value)}
     end
   end
 
-  def to_time(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  def to_time(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
 
   @doc "The naive date and time of a value written to the day or finer: its clock units, the rest zero."
   @spec to_naive(Tempo.t()) :: {:ok, NaiveDateTime.t()} | {:error, Exception.t()}
   def to_naive(%Tempo{form: {:value, units}, calendar: calendar} = value) do
     with {:ok, y, mo, d} <- date_parts(value) do
       {h, m, s, us} = clock_parts(units)
-      NaiveDateTime.new(y, mo, d, h, m, s, us, calendar) |> named(value)
+
+      NaiveDateTime.new(y, mo, d, h, m, s, us, calendar)
+      |> named(value)
     end
   end
 
-  def to_naive(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  def to_naive(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
 
   @doc "The zoned date and time of a value with a zone or a shift."
   @spec to_datetime(Tempo.t()) :: {:ok, DateTime.t()} | {:error, Exception.t()}
-  def to_datetime(%Tempo{zone: nil, shift: nil} = value),
-    do: {:error, ConversionError.exception(value: value, reason: :floating)}
+  def to_datetime(%Tempo{zone: nil, shift: nil} = value) do
+    {:error, ConversionError.exception(value: value, reason: :floating)}
+  end
 
   # A shift written beside a zone gives the moment (RFC 9557 §3.4), and the
   # zone the clock that moment is shown on. Where the shift says which of
@@ -217,8 +265,11 @@ defmodule Tempo.Interop do
       when is_binary(name) do
     with {:ok, naive} <- to_naive(value),
          {:ok, {start, _stop}} when is_integer(start) <- Spans.extent(value),
-         {:ok, shown} <- at_tick(start, naive.microsecond, name) |> named(value) do
-      DateTime.convert(shown, calendar) |> named(value)
+         {:ok, shown} <-
+           at_tick(start, naive.microsecond, name)
+           |> named(value) do
+      DateTime.convert(shown, calendar)
+      |> named(value)
     end
   end
 
@@ -232,12 +283,17 @@ defmodule Tempo.Interop do
   def to_datetime(%Tempo{shift: shift} = value) when is_list(shift) do
     with {:ok, naive} <- to_naive(value) do
       seconds = div(Zone.shift_ticks(shift), 1_000_000)
-      {:ok, naive |> DateTime.from_naive!("Etc/UTC") |> DateTime.add(-seconds, :second)}
+
+      {:ok,
+       naive
+       |> DateTime.from_naive!("Etc/UTC")
+       |> DateTime.add(-seconds, :second)}
     end
   end
 
-  def to_datetime(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  def to_datetime(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
 
   # A UTC tick shown on a zone's clock, at the precision of a part of a second.
   defp at_tick(tick, {_microseconds, precision}, zone) do
@@ -270,18 +326,22 @@ defmodule Tempo.Interop do
     end
   end
 
-  defp date_parts(other),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  defp date_parts(other) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
 
   defp clock_parts(units) do
     {Keyword.get(units, :hour, 0), Keyword.get(units, :minute, 0), Keyword.get(units, :second, 0),
      Keyword.get(units, :microsecond, {0, 0})}
   end
 
-  defp named({:ok, struct}, _value), do: {:ok, struct}
+  defp named({:ok, struct}, _value) do
+    {:ok, struct}
+  end
 
-  defp named({:error, reason}, value),
-    do: {:error, ConversionError.exception(value: value, reason: reason)}
+  defp named({:error, reason}, value) do
+    {:error, ConversionError.exception(value: value, reason: reason)}
+  end
 
   # ── Now ───────────────────────────────────────────────────────────────
 

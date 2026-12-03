@@ -57,8 +57,13 @@ defmodule Tempo.DayStart do
     |> reversed()
   end
 
-  defp reversed({:ok, placed}), do: {:ok, Enum.reverse(placed)}
-  defp reversed(error), do: error
+  defp reversed({:ok, placed}) do
+    {:ok, Enum.reverse(placed)}
+  end
+
+  defp reversed(error) do
+    error
+  end
 
   # A set with no end is placed as it is walked; a span that cannot be
   # placed raises its error then, as a walk does. One with no start, a rule

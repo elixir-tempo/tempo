@@ -34,20 +34,31 @@ defmodule Tempo.SetOperationsMeasureTest do
 
   ## The measure: the cells of a line
 
-  defp cells(spans),
-    do: for([from, to] <- spans, cell <- from..(to - 1), into: MapSet.new(), do: cell)
+  @first_day ~D[2026-06-01]
 
-  defp expected(:union, a, b), do: MapSet.union(cells(a), cells(b))
-  defp expected(:intersection, a, b), do: MapSet.intersection(cells(a), cells(b))
-  defp expected(:difference, a, b), do: MapSet.difference(cells(a), cells(b))
+  @first_hour ~N[2026-06-01 09:00:00]
 
-  defp expected(:symmetric_difference, a, b),
-    do: MapSet.union(MapSet.difference(cells(a), cells(b)), MapSet.difference(cells(b), cells(a)))
+  defp cells(spans) do
+    for([from, to] <- spans, cell <- from..(to - 1), into: MapSet.new(), do: cell)
+  end
+
+  defp expected(:union, a, b) do
+    MapSet.union(cells(a), cells(b))
+  end
+
+  defp expected(:intersection, a, b) do
+    MapSet.intersection(cells(a), cells(b))
+  end
+
+  defp expected(:difference, a, b) do
+    MapSet.difference(cells(a), cells(b))
+  end
+
+  defp expected(:symmetric_difference, a, b) do
+    MapSet.union(MapSet.difference(cells(a), cells(b)), MapSet.difference(cells(b), cells(a)))
+  end
 
   ## The lines: a point as a value, and a member read back as its cells
-
-  @first_day ~D[2026-06-01]
-  @first_hour ~N[2026-06-01 09:00:00]
 
   # A day is a cell, and a span of days is written through its last day.
   defp day(slot, calendar \\ Calendar.ISO) do
@@ -74,20 +85,29 @@ defmodule Tempo.SetOperationsMeasureTest do
     Tempo.new!(year: at.year, month: at.month, day: at.day, hour: at.hour, zone: "Europe/Paris")
   end
 
-  defp span(:days, [from, to]), do: Interval.new!(from: day(from), to: day(to - 1))
+  defp span(:days, [from, to]) do
+    Interval.new!(from: day(from), to: day(to - 1))
+  end
 
-  defp span(:hebrew_days, [from, to]),
-    do: Interval.new!(from: day(from, Calendrical.Hebrew), to: day(to - 1, Calendrical.Hebrew))
+  defp span(:hebrew_days, [from, to]) do
+    Interval.new!(from: day(from, Calendrical.Hebrew), to: day(to - 1, Calendrical.Hebrew))
+  end
 
-  defp span(:hours, [from, to]), do: Interval.new!(from: hour(from), to: hour(to))
+  defp span(:hours, [from, to]) do
+    Interval.new!(from: hour(from), to: hour(to))
+  end
 
-  defp span(:utc_hours, [from, to]),
-    do: Interval.new!(from: hour(from, shift: [hour: 0]), to: hour(to, shift: [hour: 0]))
+  defp span(:utc_hours, [from, to]) do
+    Interval.new!(from: hour(from, shift: [hour: 0]), to: hour(to, shift: [hour: 0]))
+  end
 
-  defp span(:paris_hours, [from, to]),
-    do: Interval.new!(from: paris_hour(from), to: paris_hour(to))
+  defp span(:paris_hours, [from, to]) do
+    Interval.new!(from: paris_hour(from), to: paris_hour(to))
+  end
 
-  defp set(line, spans), do: IntervalSet.new!(Enum.map(spans, &span(line, &1)))
+  defp set(line, spans) do
+    IntervalSet.new!(Enum.map(spans, &span(line, &1)))
+  end
 
   # The cells a member covers, read with Elixir's own dates and times.
   defp member_cells(member, :days) do
@@ -108,21 +128,34 @@ defmodule Tempo.SetOperationsMeasureTest do
     Enum.to_list(instant_slot(from)..(instant_slot(to) - 1)//1)
   end
 
-  defp day_slot(%Date{} = date), do: Date.diff(Date.convert!(date, Calendar.ISO), @first_day)
-  defp hour_slot(%NaiveDateTime{} = at), do: div(NaiveDateTime.diff(at, @first_hour), 3600)
+  defp day_slot(%Date{} = date) do
+    Date.diff(Date.convert!(date, Calendar.ISO), @first_day)
+  end
 
-  defp instant_slot(%DateTime{} = at),
-    do: div(DateTime.diff(at, DateTime.from_naive!(@first_hour, "Etc/UTC")), 3600)
+  defp hour_slot(%NaiveDateTime{} = at) do
+    div(NaiveDateTime.diff(at, @first_hour), 3600)
+  end
+
+  defp instant_slot(%DateTime{} = at) do
+    div(DateTime.diff(at, DateTime.from_naive!(@first_hour, "Etc/UTC")), 3600)
+  end
 
   defp covered(set, reading) do
-    set |> IntervalSet.members() |> Enum.flat_map(&member_cells(&1, reading)) |> MapSet.new()
+    set
+    |> IntervalSet.members()
+    |> Enum.flat_map(&member_cells(&1, reading))
+    |> MapSet.new()
   end
 
   # The texts of the spans on a line, as the fixture gives them to a port,
   # are the texts of the spans built here.
   defp line_texts(line) do
     Map.new(@fixture["lines"][Atom.to_string(line)]["spans"], fn {key, _text} ->
-      [from, to] = key |> String.split("/") |> Enum.map(&String.to_integer/1)
+      [from, to] =
+        key
+        |> String.split("/")
+        |> Enum.map(&String.to_integer/1)
+
       {key, Tempo.to_iso8601!(span(line, [from, to]))}
     end)
   end
@@ -190,13 +223,21 @@ defmodule Tempo.SetOperationsMeasureTest do
   describe "two sets with no year, on the day's cycle" do
     # Times of day: a span from a later hour to an earlier one runs through
     # midnight, and is one member. A cell is an hour of the day.
-    defp hours_of(from, to) when from < to, do: Enum.to_list(from..(to - 1))
-    defp hours_of(from, to), do: Enum.to_list(from..23) ++ Enum.to_list(0..(to - 1)//1)
+    defp hours_of(from, to) when from < to do
+      Enum.to_list(from..(to - 1))
+    end
 
-    defp cycle_cells(spans),
-      do: for([from, to] <- spans, cell <- hours_of(from, to), into: MapSet.new(), do: cell)
+    defp hours_of(from, to) do
+      Enum.to_list(from..23) ++ Enum.to_list(0..(to - 1)//1)
+    end
 
-    defp time_of_day(hour), do: Tempo.new!(hour: hour)
+    defp cycle_cells(spans) do
+      for([from, to] <- spans, cell <- hours_of(from, to), into: MapSet.new(), do: cell)
+    end
+
+    defp time_of_day(hour) do
+      Tempo.new!(hour: hour)
+    end
 
     defp cycle_set(spans) do
       IntervalSet.new!(

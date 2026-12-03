@@ -20,10 +20,14 @@ defmodule Tempo.LazyTest do
       assert Enum.take(fifteenths(), 2) == [~o"2026-06-15", ~o"2026-07-15"]
       assert IntervalSet.first(fifteenths()) == ~o"2026-06-15"
 
-      assert fifteenths() |> IntervalSet.filter(&(Tempo.month(&1) == 7)) |> Enum.take(1) ==
+      assert fifteenths()
+             |> IntervalSet.filter(&(Tempo.month(&1) == 7))
+             |> Enum.take(1) ==
                [~o"2026-07-15"]
 
-      assert fifteenths() |> IntervalSet.map(&Tempo.month/1) |> Enum.take(3) == [6, 7, 8]
+      assert fifteenths()
+             |> IntervalSet.map(&Tempo.month/1)
+             |> Enum.take(3) == [6, 7, 8]
     end
 
     test "is bounded by a window" do

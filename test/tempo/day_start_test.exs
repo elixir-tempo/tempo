@@ -10,7 +10,9 @@ defmodule Tempo.DayStartTest do
   alias Calendrical.Hebrew
   alias Tempo.{ConversionError, DateRule, Interval, IntervalSet}
 
-  defp hebrew(text), do: Tempo.from_iso8601!(text <> "[u-ca=hebrew]")
+  defp hebrew(text) do
+    Tempo.from_iso8601!(text <> "[u-ca=hebrew]")
+  end
 
   defp instants(expression) do
     {:ok, instants} = Interval.instants(expression)
@@ -69,7 +71,10 @@ defmodule Tempo.DayStartTest do
     test "consecutive days meet, each ending where the next begins" do
       {:ok, days} = Tempo.day_start(hebrew("{5786Y7m15D,5786Y7m16D,5786Y7m17D}"))
 
-      spans = days |> IntervalSet.members() |> Enum.map(&instants/1)
+      spans =
+        days
+        |> IntervalSet.members()
+        |> Enum.map(&instants/1)
 
       for {{_from, to}, {next_from, _next_to}} <- Enum.zip(spans, tl(spans)) do
         assert DateTime.compare(to, next_from) == :eq
@@ -87,9 +92,15 @@ defmodule Tempo.DayStartTest do
         Tempo.every!(~o"P1Y", from: hebrew("5786Y1M1D"), select: [traditional_month: 7, day: 15])
 
       {:ok, walked} = Tempo.day_start(endless)
-      [first | _] = walked |> IntervalSet.walk() |> Enum.take(2)
 
-      assert first == IntervalSet.members(placed) |> hd()
+      [first | _] =
+        walked
+        |> IntervalSet.walk()
+        |> Enum.take(2)
+
+      assert first ==
+               IntervalSet.members(placed)
+               |> hd()
     end
   end
 

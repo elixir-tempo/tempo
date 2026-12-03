@@ -12,9 +12,21 @@ defmodule Tempo.SelectTest do
   # one engine for selectors, selections written in a value, repeat rules,
   # domains, exclusions and workdays.
 
-  defp days(result), do: result |> ok() |> IntervalSet.map(&Tempo.day/1)
-  defp texts(result), do: result |> ok() |> IntervalSet.map(&Tempo.to_iso8601!/1)
-  defp ok({:ok, value}), do: value
+  defp days(result) do
+    result
+    |> ok()
+    |> IntervalSet.map(&Tempo.day/1)
+  end
+
+  defp texts(result) do
+    result
+    |> ok()
+    |> IntervalSet.map(&Tempo.to_iso8601!/1)
+  end
+
+  defp ok({:ok, value}) do
+    value
+  end
 
   describe "select/3" do
     test "selects by the parts a value with no year names" do
@@ -73,7 +85,10 @@ defmodule Tempo.SelectTest do
       assert Enum.at(workdays, 5) == ~o"2026-06-22"
       assert IntervalSet.first(workdays) == ~o"2026-06-15"
 
-      assert workdays |> IntervalSet.walk() |> Enum.take(2) |> Enum.map(&Tempo.to_iso8601!/1) == [
+      assert workdays
+             |> IntervalSet.walk()
+             |> Enum.take(2)
+             |> Enum.map(&Tempo.to_iso8601!/1) == [
                "2026Y6M15D/2026Y6M15D",
                "2026Y6M16D/2026Y6M16D"
              ]
@@ -198,7 +213,8 @@ defmodule Tempo.SelectTest do
     end
 
     test "over a domain selects in each member, filtered" do
-      assert texts(Tempo.to_interval(~o"R/{2020Y..2024Y}/P1Y/FL12M25DN")) |> length() == 5
+      assert texts(Tempo.to_interval(~o"R/{2020Y..2024Y}/P1Y/FL12M25DN"))
+             |> length() == 5
 
       assert texts(Tempo.to_interval(~o"R/{2020Y..2024Y}e/P1Y/FL12M25DN")) == [
                "2020Y12M25D/2020Y12M25D",
@@ -366,8 +382,12 @@ defmodule Tempo.SelectTest do
   end
 
   describe "an ISO 8601-2 selection as the selector" do
-    defp selected(base, selector),
-      do: base |> Tempo.select(selector) |> ok() |> IntervalSet.members()
+    defp selected(base, selector) do
+      base
+      |> Tempo.select(selector)
+      |> ok()
+      |> IntervalSet.members()
+    end
 
     test "a computed event selects its day in each year" do
       assert selected(~o"2027", ~o"L(easter)eN") == [~o"2027-03-28"]

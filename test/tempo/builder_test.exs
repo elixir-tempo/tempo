@@ -14,23 +14,92 @@ defmodule Tempo.BuilderTest do
     {"R/../P1W", quote(do: every(:week))},
     {"R/../P2W", quote(do: every(week: 2))},
     {"R/../P1M", quote(do: every(~o"P1M"))},
-    {"R/../P1W/FL1KN", quote(do: every(:week) |> on(:monday))},
-    {"R/../P1W/FL{1,3,5}KN", quote(do: every(:week) |> on([:monday, :wednesday, :friday]))},
-    {"R/../P1M/FL1K2IN", quote(do: every(:month) |> on(:monday, nth: 2))},
-    {"R/../P1M/FL5K-1IN", quote(do: every(:month) |> on(:friday, nth: -1))},
-    {"R/../P1Y/FL12M25DN", quote(do: every(:year) |> on(month: 12, day: 25))},
-    {"R/../P1Y/FL(easter)eN", quote(do: every(:year) |> on(event: "easter"))},
-    {"R/../P1W/FL1KT9HN", quote(do: every(:week) |> on(:monday) |> at(hour: 9))},
-    {"R/../P1W/FL1KT9HN", quote(do: every(:week) |> at(hour: 9) |> on(:monday))},
-    {"R/../P1D/FLT9H30MN", quote(do: every(:day) |> at(~o"T09:30"))},
-    {"R/../P1M/FL-1DT17HN", quote(do: every(:month) |> on(day: -1) |> at(hour: 17))},
+    {"R/../P1W/FL1KN",
+     quote(
+       do:
+         every(:week)
+         |> on(:monday)
+     )},
+    {"R/../P1W/FL{1,3,5}KN",
+     quote(
+       do:
+         every(:week)
+         |> on([:monday, :wednesday, :friday])
+     )},
+    {"R/../P1M/FL1K2IN",
+     quote(
+       do:
+         every(:month)
+         |> on(:monday, nth: 2)
+     )},
+    {"R/../P1M/FL5K-1IN",
+     quote(
+       do:
+         every(:month)
+         |> on(:friday, nth: -1)
+     )},
+    {"R/../P1Y/FL12M25DN",
+     quote(
+       do:
+         every(:year)
+         |> on(month: 12, day: 25)
+     )},
+    {"R/../P1Y/FL(easter)eN",
+     quote(
+       do:
+         every(:year)
+         |> on(event: "easter")
+     )},
+    {"R/../P1W/FL1KT9HN",
+     quote(
+       do:
+         every(:week)
+         |> on(:monday)
+         |> at(hour: 9)
+     )},
+    {"R/../P1W/FL1KT9HN",
+     quote(
+       do:
+         every(:week)
+         |> at(hour: 9)
+         |> on(:monday)
+     )},
+    {"R/../P1D/FLT9H30MN",
+     quote(
+       do:
+         every(:day)
+         |> at(~o"T09:30")
+     )},
+    {"R/../P1M/FL-1DT17HN",
+     quote(
+       do:
+         every(:month)
+         |> on(day: -1)
+         |> at(hour: 17)
+     )},
     {"2026Y6ML1KN", quote(do: on(~o"2026-06", :monday))},
-    {"2026Y6ML1KT9HN", quote(do: ~o"2026-06" |> on(:monday) |> at(hour: 9))},
+    {"2026Y6ML1KT9HN",
+     quote(
+       do:
+         ~o"2026-06"
+         |> on(:monday)
+         |> at(hour: 9)
+     )},
     {"{2026Y6ML1KN,2026Y8ML1KN}", quote(do: on(~o"{2026-06,2026-08}", :monday))},
     {"R/2026-06-01/P1W/FL1KN",
-     quote(do: every(:week) |> on(:monday) |> starting(~o"2026-06-01"))},
+     quote(
+       do:
+         every(:week)
+         |> on(:monday)
+         |> starting(~o"2026-06-01")
+     )},
     {"R/2026-06-01/P1W/FL1KN",
-     quote(do: every(:week) |> starting(~o"2026-06-01") |> on(:monday))},
+     quote(
+       do:
+         every(:week)
+         |> starting(~o"2026-06-01")
+         |> on(:monday)
+     )},
     {"R10/2026-06-01/P1W/FL1KT9HN",
      quote(
        do:
@@ -50,11 +119,28 @@ defmodule Tempo.BuilderTest do
          |> on(:monday)
      )},
     {"R/2026-06-01/P1D/2026-06-30",
-     quote(do: every(:day) |> starting(~o"2026-06-01") |> until(~o"2026-06-30"))},
+     quote(
+       do:
+         every(:day)
+         |> starting(~o"2026-06-01")
+         |> until(~o"2026-06-30")
+     )},
     {"2026-06-01/2026-06-12", quote(do: until(~o"2026-06-01", ~o"2026-06-12"))},
-    {"R5/P1M/2026-06-01", quote(do: every(:month) |> ending(~o"2026-06-01") |> times(5))},
+    {"R5/P1M/2026-06-01",
+     quote(
+       do:
+         every(:month)
+         |> ending(~o"2026-06-01")
+         |> times(5)
+     )},
     {"R/../P1W/FL1KT9HN[Europe/Paris]",
-     quote(do: every(:week) |> on(:monday) |> at(hour: 9) |> in_zone("Europe/Paris"))},
+     quote(
+       do:
+         every(:week)
+         |> on(:monday)
+         |> at(hour: 9)
+         |> in_zone("Europe/Paris")
+     )},
     {"R10/2026-06-01T09:00/P1W[Europe/Paris]",
      quote(
        do:
@@ -64,10 +150,27 @@ defmodule Tempo.BuilderTest do
          |> times(10)
      )},
     {"R10/2026-06-01T09:00/P1W[+02:00]",
-     quote(do: every(:week) |> in_zone("+02:00") |> starting(~o"2026-06-01T09:00") |> times(10))},
+     quote(
+       do:
+         every(:week)
+         |> in_zone("+02:00")
+         |> starting(~o"2026-06-01T09:00")
+         |> times(10)
+     )},
     {"R/../P1Y/FL7M1DN[u-ca=hebrew]",
-     quote(do: every(:year) |> on(month: 7, day: 1) |> in_calendar(Calendrical.Hebrew))},
-    {"R/..l/P1Y/FL2M29DN", quote(do: every(:year) |> on(month: 2, day: 29) |> in_years(:leap))},
+     quote(
+       do:
+         every(:year)
+         |> on(month: 7, day: 1)
+         |> in_calendar(Calendrical.Hebrew)
+     )},
+    {"R/..l/P1Y/FL2M29DN",
+     quote(
+       do:
+         every(:year)
+         |> on(month: 2, day: 29)
+         |> in_years(:leap)
+     )},
     {"R/{2026Y..2030Y}e/P1Y/FL7M4DN",
      quote(
        do:
@@ -77,10 +180,27 @@ defmodule Tempo.BuilderTest do
          |> in_years(:even)
      )},
     {"R/{2026Y..2030Y}/P1Y/FL7M4DN",
-     quote(do: every(:year) |> on(month: 7, day: 4) |> in_years(2026..2030))},
+     quote(
+       do:
+         every(:year)
+         |> on(month: 7, day: 4)
+         |> in_years(2026..2030)
+     )},
     {"R/{2017Y..}l/P1Y/FL2M29DN",
-     quote(do: every(:year) |> on(month: 2, day: 29) |> in_years(from: 2017) |> in_years(:leap))},
-    {"R/../P1Y/FLL7KN/PT1HN", quote(do: every(:year) |> on(:sunday) |> lasting(hour: 1))},
+     quote(
+       do:
+         every(:year)
+         |> on(month: 2, day: 29)
+         |> in_years(from: 2017)
+         |> in_years(:leap)
+     )},
+    {"R/../P1Y/FLL7KN/PT1HN",
+     quote(
+       do:
+         every(:year)
+         |> on(:sunday)
+         |> lasting(hour: 1)
+     )},
     {"R/../P1Y/FL11MLL1K1IN/P1DN2KN",
      quote(
        do:
@@ -92,7 +212,12 @@ defmodule Tempo.BuilderTest do
          )
      )},
     {"R/2025-01-01/P1M/FL{1..5}K-1IN",
-     quote(do: every(:month) |> on(day_of_week: 1..5, instance: -1) |> starting(~o"2025-01-01"))},
+     quote(
+       do:
+         every(:month)
+         |> on(day_of_week: 1..5, instance: -1)
+         |> starting(~o"2025-01-01")
+     )},
     {"R/2025-01-01T00:00/P1M/FLL{1..5}K-1INT{9,10}HN",
      quote(
        do:
@@ -101,13 +226,37 @@ defmodule Tempo.BuilderTest do
          |> at(hour: [9, 10])
          |> starting(~o"2025-01-01T00:00")
      )},
-    {"R/../P1M/FLL1K2INT9HN", quote(do: every(:month) |> on(:monday, nth: 2) |> at(hour: 9))},
-    {"R/../P1Y/FL1M1K2IN", quote(do: every(:year) |> on(:monday, nth: 2) |> on(month: 1))},
+    {"R/../P1M/FLL1K2INT9HN",
+     quote(
+       do:
+         every(:month)
+         |> on(:monday, nth: 2)
+         |> at(hour: 9)
+     )},
+    {"R/../P1Y/FL1M1K2IN",
+     quote(
+       do:
+         every(:year)
+         |> on(:monday, nth: 2)
+         |> on(month: 1)
+     )},
     {"2026-06-15?", quote(do: uncertain(~o"2026-06-15"))},
     {"2026-06-15~", quote(do: approximate(~o"2026-06-15"))},
-    {"2026-06-15%", quote(do: ~o"2026-06-15" |> uncertain() |> approximate())},
+    {"2026-06-15%",
+     quote(
+       do:
+         ~o"2026-06-15"
+         |> uncertain()
+         |> approximate()
+     )},
     {"2026-?06-15", quote(do: uncertain(~o"2026-06-15", :month))},
-    {"2026Y6?M15~D", quote(do: ~o"2026-06-15" |> uncertain(:month) |> approximate(:day))},
+    {"2026Y6?M15~D",
+     quote(
+       do:
+         ~o"2026-06-15"
+         |> uncertain(:month)
+         |> approximate(:day)
+     )},
     {"1984?/2004~",
      quote(do: until(elem(uncertain(~o"1984"), 1), elem(approximate(~o"2004"), 1)))},
     {"{2026Y6M?,2026Y8M?}", quote(do: uncertain(~o"{2026-06,2026-08}"))},
@@ -117,9 +266,20 @@ defmodule Tempo.BuilderTest do
     {"2026Y6M2G10DU", quote(do: grouped(~o"2026-06", 2, day: 10))},
     {"2026Y6MX*D", quote(do: some(~o"2026-06", :day))},
     {"2026YX*M", quote(do: some(~o"2026", :month))},
-    {"2026YX*MX*D", quote(do: ~o"2026" |> some(:month) |> some(:day))},
+    {"2026YX*MX*D",
+     quote(
+       do:
+         ~o"2026"
+         |> some(:month)
+         |> some(:day)
+     )},
     {"{R/2026-06-01/P1W,^2026-06-08}",
-     quote(do: every(:week) |> starting(~o"2026-06-01") |> except(~o"2026-06-08"))},
+     quote(
+       do:
+         every(:week)
+         |> starting(~o"2026-06-01")
+         |> except(~o"2026-06-08")
+     )},
     {"{R/2026-06-01/P1W,^2026-06-08,^2026-06-15}",
      quote(
        do:
@@ -136,23 +296,15 @@ defmodule Tempo.BuilderTest do
     end
   end
 
-  # RFC 5545 section 3.8.5.3's examples, each rule built with the steps and
-  # held to the text the RRULE reads to with the example's DTSTART in New York.
-  defp new_york(year, month, day) do
-    Tempo.new!(
-      year: year,
-      month: month,
-      day: day,
-      hour: 9,
-      minute: 0,
-      second: 0,
-      zone: "America/New_York"
-    )
-  end
-
   @rfc5545 [
     {"FREQ=DAILY;COUNT=10", "R10/1997Y9M2DT9H0M0S/P1D/FLT9HN[America/New_York]",
-     quote(do: every(:day) |> at(hour: 9) |> starting(new_york(1997, 9, 2)) |> times(10))},
+     quote(
+       do:
+         every(:day)
+         |> at(hour: 9)
+         |> starting(new_york(1997, 9, 2))
+         |> times(10)
+     )},
     {"FREQ=DAILY;UNTIL=19971224T000000Z",
      "R/1997Y9M2DT9H0M0S/P1D/1997Y12M24DT0H0M0SZ/FLT9HN[America/New_York]",
      quote(
@@ -163,7 +315,13 @@ defmodule Tempo.BuilderTest do
          |> until(~o"1997-12-24T00:00:00Z")
      )},
     {"FREQ=DAILY;INTERVAL=10;COUNT=5", "R5/1997Y9M2DT9H0M0S/P10D/FLT9HN[America/New_York]",
-     quote(do: every(day: 10) |> at(hour: 9) |> starting(new_york(1997, 9, 2)) |> times(5))},
+     quote(
+       do:
+         every(day: 10)
+         |> at(hour: 9)
+         |> starting(new_york(1997, 9, 2))
+         |> times(5)
+     )},
     {"FREQ=YEARLY;UNTIL=20000131T140000Z;BYMONTH=1;BYDAY=SU,MO,TU,WE,TH,FR,SA",
      "R/1998Y1M1DT9H0M0S/P1Y/2000Y1M31DT14H0M0SZ/FL1M{7,1,2,3,4,5,6}KN[America/New_York]",
      quote(
@@ -178,7 +336,10 @@ defmodule Tempo.BuilderTest do
      "R10/1997Y9M2DT9H0M0S/P1W/FL{2,4}KN[America/New_York]",
      quote(
        do:
-         every(:week) |> on([:tuesday, :thursday]) |> starting(new_york(1997, 9, 2)) |> times(10)
+         every(:week)
+         |> on([:tuesday, :thursday])
+         |> starting(new_york(1997, 9, 2))
+         |> times(10)
      )},
     {"FREQ=WEEKLY;INTERVAL=2;UNTIL=19971224T000000Z;WKST=SU;BYDAY=MO,WE,FR",
      "R/1997Y9M1DT9H0M0S/P2W/1997Y12M24DT0H0M0SZ/FL{2,4,6}KN[America/New_York][u-fw=sun]",
@@ -192,7 +353,11 @@ defmodule Tempo.BuilderTest do
      )},
     {"FREQ=MONTHLY;COUNT=10;BYDAY=1FR", "R10/1997Y9M5DT9H0M0S/P1M/FL5K1IN[America/New_York]",
      quote(
-       do: every(:month) |> on(:friday, nth: 1) |> starting(new_york(1997, 9, 5)) |> times(10)
+       do:
+         every(:month)
+         |> on(:friday, nth: 1)
+         |> starting(new_york(1997, 9, 5))
+         |> times(10)
      )},
     {"FREQ=MONTHLY;INTERVAL=2;COUNT=10;BYDAY=1SU,-1SU",
      "R10/1997Y9M7DT9H0M0S/P2M/FL7K{1,-1}IN[America/New_York]",
@@ -204,7 +369,12 @@ defmodule Tempo.BuilderTest do
          |> times(10)
      )},
     {"FREQ=MONTHLY;BYMONTHDAY=-3", "R/1997Y9M28DT9H0M0S/P1M/FL-3DN[America/New_York]",
-     quote(do: every(:month) |> on(day: -3) |> starting(new_york(1997, 9, 28)))},
+     quote(
+       do:
+         every(:month)
+         |> on(day: -3)
+         |> starting(new_york(1997, 9, 28))
+     )},
     {"FREQ=YEARLY;INTERVAL=3;COUNT=10;BYYEARDAY=1,100,200",
      "R10/1997Y1M1DT9H0M0S/P3Y/FL{1,100,200}ON[America/New_York]",
      quote(
@@ -215,11 +385,28 @@ defmodule Tempo.BuilderTest do
          |> times(10)
      )},
     {"FREQ=YEARLY;BYDAY=20MO", "R/1997Y5M19DT9H0M0S/P1Y/FL1K20IN[America/New_York]",
-     quote(do: every(:year) |> on(:monday, nth: 20) |> starting(new_york(1997, 5, 19)))},
+     quote(
+       do:
+         every(:year)
+         |> on(:monday, nth: 20)
+         |> starting(new_york(1997, 5, 19))
+     )},
     {"FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO", "R/1997Y5M12DT9H0M0S/P1Y/FL20W1KN[America/New_York]",
-     quote(do: every(:year) |> on(week: 20) |> on(:monday) |> starting(new_york(1997, 5, 12)))},
+     quote(
+       do:
+         every(:year)
+         |> on(week: 20)
+         |> on(:monday)
+         |> starting(new_york(1997, 5, 12))
+     )},
     {"FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13", "R/1997Y9M2DT9H0M0S/P1M/FL13D5KN[America/New_York]",
-     quote(do: every(:month) |> on(day: 13) |> on(:friday) |> starting(new_york(1997, 9, 2)))},
+     quote(
+       do:
+         every(:month)
+         |> on(day: 13)
+         |> on(:friday)
+         |> starting(new_york(1997, 9, 2))
+     )},
     {"FREQ=YEARLY;INTERVAL=4;BYMONTH=11;BYDAY=TU;BYMONTHDAY=2,3,4,5,6,7,8",
      "R/1996Y11M5DT9H0M0S/P4Y/FL11M{2,3,4,5,6,7,8}D2KN[America/New_York]",
      quote(
@@ -239,7 +426,13 @@ defmodule Tempo.BuilderTest do
          |> times(3)
      )},
     {"FREQ=MINUTELY;INTERVAL=15;COUNT=6", "R6/1997Y9M2DT9H0M0S/PT15M/FLT0SN[America/New_York]",
-     quote(do: every(minute: 15) |> at(second: 0) |> starting(new_york(1997, 9, 2)) |> times(6))},
+     quote(
+       do:
+         every(minute: 15)
+         |> at(second: 0)
+         |> starting(new_york(1997, 9, 2))
+         |> times(6)
+     )},
     {"FREQ=DAILY;BYHOUR=9,10,11,12,13,14,15,16;BYMINUTE=0,20,40",
      "R/1997Y9M2DT9H0M0S/P1D/FLT{9,10,11,12,13,14,15,16}H{0,20,40}MN[America/New_York]",
      quote(
@@ -249,6 +442,20 @@ defmodule Tempo.BuilderTest do
          |> starting(new_york(1997, 9, 2))
      )}
   ]
+
+  # RFC 5545 section 3.8.5.3's examples, each rule built with the steps and
+  # held to the text the RRULE reads to with the example's DTSTART in New York.
+  defp new_york(year, month, day) do
+    Tempo.new!(
+      year: year,
+      month: month,
+      day: day,
+      hour: 9,
+      minute: 0,
+      second: 0,
+      zone: "America/New_York"
+    )
+  end
 
   for {{rule, text, built}, index} <- Enum.with_index(@rfc5545) do
     test "RFC 5545 #{index}: #{rule} is built as it is read" do
@@ -276,12 +483,19 @@ defmodule Tempo.BuilderTest do
 
   describe "what is built is used as what is read" do
     test "the second Monday of each month is the day Date says" do
-      {:ok, second_mondays} = every(:month) |> on(:monday, nth: 2)
+      {:ok, second_mondays} =
+        every(:month)
+        |> on(:monday, nth: 2)
 
       built =
         second_mondays
         |> Tempo.to_interval!(within: ~o"2026")
-        |> IntervalSet.map(&(&1 |> Interval.from() |> Tempo.to_date() |> elem(1)))
+        |> IntervalSet.map(
+          &(&1
+            |> Interval.from()
+            |> Tempo.to_date()
+            |> elem(1))
+        )
 
       expected =
         for month <- 1..12 do
@@ -293,12 +507,20 @@ defmodule Tempo.BuilderTest do
     end
 
     test "a time given to the second Monday is that time on each second Monday" do
-      {:ok, at_nine} = every(:month) |> on(:monday, nth: 2) |> at(hour: 9)
+      {:ok, at_nine} =
+        every(:month)
+        |> on(:monday, nth: 2)
+        |> at(hour: 9)
 
       built =
         at_nine
         |> Tempo.to_interval!(within: ~o"2026")
-        |> IntervalSet.map(&(&1 |> Interval.from() |> Tempo.to_naive_datetime() |> elem(1)))
+        |> IntervalSet.map(
+          &(&1
+            |> Interval.from()
+            |> Tempo.to_naive_datetime()
+            |> elem(1))
+        )
 
       expected =
         for month <- 1..12 do
@@ -314,9 +536,14 @@ defmodule Tempo.BuilderTest do
     end
 
     test "the Mondays of a month at nine are its Mondays, each at nine" do
-      {:ok, mondays} = ~o"2026-06" |> on(:monday) |> at(hour: 9)
+      {:ok, mondays} =
+        ~o"2026-06"
+        |> on(:monday)
+        |> at(hour: 9)
 
-      assert mondays |> Tempo.to_interval!() |> IntervalSet.map(&Interval.from/1) ==
+      assert mondays
+             |> Tempo.to_interval!()
+             |> IntervalSet.map(&Interval.from/1) ==
                [
                  ~o"2026-06-01T09",
                  ~o"2026-06-08T09",
@@ -329,10 +556,16 @@ defmodule Tempo.BuilderTest do
 
   describe "the steps of a recurrence's frame and end" do
     test "a zone given first places the start given after it" do
-      {:ok, paris} = every(:week) |> in_zone("Europe/Paris") |> starting(~o"2026-06-01T09:00")
+      {:ok, paris} =
+        every(:week)
+        |> in_zone("Europe/Paris")
+        |> starting(~o"2026-06-01T09:00")
 
       first =
-        paris |> Tempo.to_interval!(within: ~o"2026-06") |> IntervalSet.first() |> Interval.from()
+        paris
+        |> Tempo.to_interval!(within: ~o"2026-06")
+        |> IntervalSet.first()
+        |> Interval.from()
 
       {:ok, nine_in_paris} = Tempo.to_datetime(first)
 
@@ -358,7 +591,10 @@ defmodule Tempo.BuilderTest do
 
   describe "the steps of what a value says of itself" do
     test "a mark changes no span" do
-      {:ok, marked} = ~o"2026-06-15" |> uncertain() |> approximate(:day)
+      {:ok, marked} =
+        ~o"2026-06-15"
+        |> uncertain()
+        |> approximate(:day)
 
       assert Interval.instants(Tempo.to_interval!(marked)) ==
                Interval.instants(Tempo.to_interval!(~o"2026-06-15"))
@@ -376,7 +612,9 @@ defmodule Tempo.BuilderTest do
     test "some day of a month is each of its days" do
       {:ok, some_day} = some(~o"2026-02", :day)
 
-      assert some_day |> Tempo.to_interval!() |> IntervalSet.count() ==
+      assert some_day
+             |> Tempo.to_interval!()
+             |> IntervalSet.count() ==
                Date.days_in_month(~D[2026-02-01])
     end
 
@@ -409,7 +647,10 @@ defmodule Tempo.BuilderTest do
     end
 
     test "what selects nothing has no stretch" do
-      assert {:error, %ArgumentError{message: message}} = every(:year) |> lasting(day: 2)
+      assert {:error, %ArgumentError{message: message}} =
+               every(:year)
+               |> lasting(day: 2)
+
       assert message =~ "selects nothing yet"
       assert {:error, %ArgumentError{}} = lasting(~o"2026-06-01/2026-06-10", day: 2)
     end
@@ -417,7 +658,8 @@ defmodule Tempo.BuilderTest do
 
   describe "the step of a zone" do
     test "a set is placed in a zone, each member with it" do
-      assert ~o"{2026-06-15T10,2026-06-16T10}" |> in_zone("Europe/Paris") ==
+      assert ~o"{2026-06-15T10,2026-06-16T10}"
+             |> in_zone("Europe/Paris") ==
                {:ok, ~o"{2026-06-15T10,2026-06-16T10}[Europe/Paris]"}
     end
   end
@@ -426,38 +668,78 @@ defmodule Tempo.BuilderTest do
     test "passes through every step after it, unchanged" do
       {:error, error} = every(:fortnight)
 
-      assert every(:fortnight) |> on(:monday) |> at(hour: 9) == {:error, error}
+      assert every(:fortnight)
+             |> on(:monday)
+             |> at(hour: 9) == {:error, error}
     end
 
     test "is named for what cannot be built" do
-      assert {:error, %ArgumentError{message: message}} = every(:week) |> on(:someday)
+      assert {:error, %ArgumentError{message: message}} =
+               every(:week)
+               |> on(:someday)
+
       assert message =~ "weekday"
 
       assert {:error, %ArgumentError{message: message}} =
-               every(:week) |> on(:monday) |> on(:friday)
+               every(:week)
+               |> on(:monday)
+               |> on(:friday)
 
       assert message =~ ":day_of_week is already selected"
 
-      assert {:error, %ArgumentError{}} = every(:week) |> at(~o"2026-06-01T09")
-      assert {:error, %ArgumentError{}} = every(:month) |> on(:monday, nth: 0)
-      assert {:error, %ArgumentError{}} = every(:month) |> on(:monday, first: true)
+      assert {:error, %ArgumentError{}} =
+               every(:week)
+               |> at(~o"2026-06-01T09")
+
+      assert {:error, %ArgumentError{}} =
+               every(:month)
+               |> on(:monday, nth: 0)
+
+      assert {:error, %ArgumentError{}} =
+               every(:month)
+               |> on(:monday, first: true)
+
       assert {:error, %ArgumentError{}} = on(~o"2026-06-01/2026-06-30", :monday)
 
-      assert {:error, %ArgumentError{}} = every(:week) |> times(3) |> until(~o"2026-06-30")
-      assert {:error, %ArgumentError{}} = every(:week) |> times(0)
+      assert {:error, %ArgumentError{}} =
+               every(:week)
+               |> times(3)
+               |> until(~o"2026-06-30")
 
       assert {:error, %ArgumentError{}} =
-               every(:week) |> starting(~o"2026-06-01") |> ending(~o"2026-07-01")
+               every(:week)
+               |> times(0)
 
       assert {:error, %ArgumentError{}} =
-               every(:year) |> starting(~o"2026") |> in_calendar(Calendrical.Hebrew)
+               every(:week)
+               |> starting(~o"2026-06-01")
+               |> ending(~o"2026-07-01")
 
-      assert {:error, %ArgumentError{}} = every(:year) |> starting(~o"2026") |> in_years(:leap)
+      assert {:error, %ArgumentError{}} =
+               every(:year)
+               |> starting(~o"2026")
+               |> in_calendar(Calendrical.Hebrew)
+
+      assert {:error, %ArgumentError{}} =
+               every(:year)
+               |> starting(~o"2026")
+               |> in_years(:leap)
+
       assert {:error, %ArgumentError{}} = starting(~o"2026-06", ~o"2026-06-01")
-      assert {:error, %ArgumentError{}} = every(:week) |> except("2026-06-08")
-      assert {:error, %ArgumentError{}} = every(:week) |> with_metadata(:standup)
+
+      assert {:error, %ArgumentError{}} =
+               every(:week)
+               |> except("2026-06-08")
+
+      assert {:error, %ArgumentError{}} =
+               every(:week)
+               |> with_metadata(:standup)
+
       assert {:error, %Tempo.IntervalEndpointsError{}} = until(~o"2026-06-12", ~o"2026-06-01")
-      assert {:error, %Tempo.ZoneError{}} = every(:week) |> in_zone("Mars/Olympus_Mons")
+
+      assert {:error, %Tempo.ZoneError{}} =
+               every(:week)
+               |> in_zone("Mars/Olympus_Mons")
 
       assert {:error, %Tempo.ConversionError{reason: :not_an_expression}} =
                on(~D[2026-06-01], :monday)

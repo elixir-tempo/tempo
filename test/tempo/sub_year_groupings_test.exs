@@ -22,11 +22,18 @@ defmodule Tempo.SubYearGroupingsTest do
     {~o"2026-41", 7, 6}
   ]
 
-  defp first_of(year, month), do: NaiveDateTime.new!(Date.new!(year, month, 1), ~T[00:00:00])
+  defp first_of(year, month) do
+    NaiveDateTime.new!(Date.new!(year, month, 1), ~T[00:00:00])
+  end
 
   defp after_months(year, month, months) do
     next = month + months
-    if next > 12, do: first_of(year + 1, next - 12), else: first_of(year, next)
+
+    if next > 12 do
+      first_of(year + 1, next - 12)
+    else
+      first_of(year, next)
+    end
   end
 
   test "each grouping is the months the standard names" do

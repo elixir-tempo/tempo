@@ -16,12 +16,16 @@ defmodule Tempo.Text do
     with {:ok, read} <- Reader.read(text, options), do: of_profile(read, profile, text)
   end
 
-  defp of_profile(read, nil, _text), do: {:ok, read}
+  defp of_profile(read, nil, _text) do
+    {:ok, read}
+  end
 
   defp of_profile(read, profile, text) when profile in @profiles do
-    if profile?(read, profile),
-      do: {:ok, read},
-      else: {:error, ParseError.exception(text: text, rest: text, reason: not_a(profile))}
+    if profile?(read, profile) do
+      {:ok, read}
+    else
+      {:error, ParseError.exception(text: text, rest: text, reason: not_a(profile))}
+    end
   end
 
   defp of_profile(_read, profile, text) do
@@ -33,12 +37,25 @@ defmodule Tempo.Text do
      )}
   end
 
-  defp not_a(:interval), do: "not an interval"
-  defp not_a(profile), do: "not a #{profile}"
+  defp not_a(:interval) do
+    "not an interval"
+  end
 
-  defp profile?(%Duration{}, :duration), do: true
-  defp profile?(%Tempo{form: {kind, _, _}}, :interval) when kind == :span, do: true
-  defp profile?(%Tempo{form: {:every, _, _, _}}, :interval), do: true
+  defp not_a(profile) do
+    "not a #{profile}"
+  end
+
+  defp profile?(%Duration{}, :duration) do
+    true
+  end
+
+  defp profile?(%Tempo{form: {kind, _, _}}, :interval) when kind == :span do
+    true
+  end
+
+  defp profile?(%Tempo{form: {:every, _, _, _}}, :interval) do
+    true
+  end
 
   defp profile?(%Tempo{form: {:value, units}}, profile)
        when profile in [:date, :time, :datetime] do
@@ -50,26 +67,42 @@ defmodule Tempo.Text do
     end
   end
 
-  defp profile?(_read, _profile), do: false
+  defp profile?(_read, _profile) do
+    false
+  end
 
   @doc "Reads a text as ISO 8601, and failing that as a locale's words for a date, a time or a range."
   @spec parse(String.t(), keyword()) :: {:ok, Tempo.t() | Duration.t()} | {:error, Exception.t()}
   def parse(text, options) do
     case read(text, Keyword.take(options, [:calendar, :profile, :territory])) do
-      {:ok, read} -> {:ok, read}
-      {:error, %ParseError{} = error} -> text |> words(options, error) |> held_to(options, text)
-      {:error, _} = error -> error
+      {:ok, read} ->
+        {:ok, read}
+
+      {:error, %ParseError{} = error} ->
+        text
+        |> words(options, error)
+        |> held_to(options, text)
+
+      {:error, _} = error ->
+        error
     end
   end
 
   # What a locale's words read to is held to the profile as what ISO 8601 reads to is.
-  defp held_to({:ok, read}, options, text), do: of_profile(read, options[:profile], text)
-  defp held_to(error, _options, _text), do: error
+  defp held_to({:ok, read}, options, text) do
+    of_profile(read, options[:profile], text)
+  end
+
+  defp held_to(error, _options, _text) do
+    error
+  end
 
   # The locale's words, through Localize's parser, as the units they name.
   defp words(text, options, error) do
     as_fields =
-      options |> Keyword.take([:locale, :calendar, :reference_date]) |> Keyword.put(:as, :map)
+      options
+      |> Keyword.take([:locale, :calendar, :reference_date])
+      |> Keyword.put(:as, :map)
 
     case Tempo.Calendar.words(text, as_fields) do
       {:ok, {%{} = from, %{} = to}} -> between(from, to)

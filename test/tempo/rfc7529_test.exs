@@ -27,8 +27,14 @@ defmodule Tempo.Rfc7529Test do
   ]
 
   defp gregorian(occurrence) do
-    {:ok, date} = occurrence |> Interval.from() |> Tempo.to_date()
-    date |> Date.convert!(Calendar.ISO) |> Date.to_iso8601(:basic)
+    {:ok, date} =
+      occurrence
+      |> Interval.from()
+      |> Tempo.to_date()
+
+    date
+    |> Date.convert!(Calendar.ISO)
+    |> Date.to_iso8601(:basic)
   end
 
   describe "the standard's examples" do
@@ -38,7 +44,9 @@ defmodule Tempo.Rfc7529Test do
         listed = unquote(listed)
         {:ok, recurrence} = RRule.parse(unquote(rule), from: start)
 
-        assert recurrence |> Enum.take(length(listed)) |> Enum.map(&gregorian/1) == listed
+        assert recurrence
+               |> Enum.take(length(listed))
+               |> Enum.map(&gregorian/1) == listed
       end
     end
   end
@@ -114,7 +122,9 @@ defmodule Tempo.Rfc7529Test do
       Enum.map(members, &Tempo.to_iso8601!(Interval.from(&1)))
     end
 
-    defp monthly(parts), do: Tempo.every!(~o"P1M", from: ~o"2026-01-01", select: parts)
+    defp monthly(parts) do
+      Tempo.every!(~o"P1M", from: ~o"2026-01-01", select: parts)
+    end
 
     test "is read and written beside the day it moves, and built as it is read" do
       text = "R/2026Y1M1D/P1M/FL31D(backward)sT9HN"

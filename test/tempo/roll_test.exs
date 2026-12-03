@@ -27,7 +27,9 @@ defmodule Tempo.RollTest do
     IntervalSet.map(set, &{Tempo.month(&1), Tempo.day(&1)})
   end
 
-  defp monthly(parts), do: Tempo.every!(~o"P1M", from: ~o"2026-01-01", select: parts)
+  defp monthly(parts) do
+    Tempo.every!(~o"P1M", from: ~o"2026-01-01", select: parts)
+  end
 
   describe "a roll" do
     test "is read and written beside the day it rolls" do

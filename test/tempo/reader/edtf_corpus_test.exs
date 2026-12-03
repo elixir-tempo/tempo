@@ -70,7 +70,11 @@ defmodule Tempo.Reader.EdtfCorpusTest do
     with {:ok, value} <- Tempo.from_iso8601(text),
          {:ok, written} <- Tempo.to_iso8601(value),
          {:ok, again} <- Tempo.from_iso8601(written) do
-      if again == value, do: :ok, else: {:differs, written, again.form, value.form}
+      if again == value do
+        :ok
+      else
+        {:differs, written, again.form, value.form}
+      end
     end
   end
 end

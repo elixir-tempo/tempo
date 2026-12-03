@@ -123,7 +123,8 @@ Tempo.to_string!(~o"P1Y6M", locale: :de)
 And when a value puzzles you, ask it to explain itself:
 
 ```elixir
-Tempo.explain(~o"156X") |> IO.puts()
+Tempo.explain(~o"156X")
+|> IO.puts()
 ```
 
 ## Where next

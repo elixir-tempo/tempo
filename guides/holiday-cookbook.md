@@ -191,7 +191,10 @@ iex> Tempo.to_interval(~o"R/../P1Y/FLLL1M1D6KN/-P7DN5K1IN", within: ~o"2027")
 Several rule families do not change *which day* a holiday falls on but *which years* it fires: an "active" window, a "since" / "prior to" bound, a year cancelled outright, an even/odd or leap-year rule. Tempo writes these into the recurrence's **domain** — the `{…}` slot between the repeat and the cadence — as an inclusion set of years and year-ranges, with `^` marking a year to carve back out and a trailing `e` / `o` / `l` keeping only the even, odd or leap years. The holiday stays one expression that bounds itself: it is listed with no `:within` window and no set operation afterwards, and its text reads back.
 
 ```elixir
-iex> years = fn rule -> rule |> Tempo.to_interval!() |> Tempo.IntervalSet.map(&Tempo.year/1) end
+iex> years =
+...>   fn rule -> rule
+...>   |> Tempo.to_interval!()
+...>   |> Tempo.IntervalSet.map(&Tempo.year/1) end
 iex> years.(~o"R/{2020Y..2030Y,^2026Y,^2028Y}/P1Y/FL12M25DN")
 [2020, 2021, 2022, 2023, 2024, 2025, 2027, 2029, 2030]
 

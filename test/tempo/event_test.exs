@@ -11,12 +11,22 @@ defmodule Tempo.EventTest do
     @behaviour Tempo.Event.Resolver
 
     @impl true
-    def known, do: ["fiscal-year-start", "not-a-date", "refused"]
+    def known do
+      ["fiscal-year-start", "not-a-date", "refused"]
+    end
 
     @impl true
-    def date("fiscal-year-start", year, _calendar), do: Date.new(year, 4, 1)
-    def date("not-a-date", _year, _calendar), do: :tomorrow
-    def date("refused", _year, _calendar), do: {:error, :closed}
+    def date("fiscal-year-start", year, _calendar) do
+      Date.new(year, 4, 1)
+    end
+
+    def date("not-a-date", _year, _calendar) do
+      :tomorrow
+    end
+
+    def date("refused", _year, _calendar) do
+      {:error, :closed}
+    end
   end
 
   # Dates of the computus and of the sky, from published tables.

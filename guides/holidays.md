@@ -74,7 +74,10 @@ rules = for {name, rule} <- federal, do: Tempo.put_metadata(rule, %{name: name})
 iex> Tempo.IntervalSet.count(holidays)
 11
 
-iex> holidays |> Tempo.IntervalSet.members() |> Enum.take(3) |> Enum.map(&{Tempo.month(&1), Tempo.day(&1), Tempo.metadata(&1).name})
+iex> holidays
+...> |> Tempo.IntervalSet.members()
+...> |> Enum.take(3)
+...> |> Enum.map(&{Tempo.month(&1), Tempo.day(&1), Tempo.metadata(&1).name})
 [{1, 1, "New Year's Day"}, {1, 19, "Martin Luther King Jr. Day"}, {2, 16, "Presidents Day"}]
 ```
 

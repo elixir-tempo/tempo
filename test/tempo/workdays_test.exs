@@ -20,9 +20,13 @@ defmodule Tempo.WorkdaysTest do
     ])
   end
 
-  defp school_days, do: Tempo.workdays!(:AU, except: holidays())
+  defp school_days do
+    Tempo.workdays!(:AU, except: holidays())
+  end
 
-  defp days(set), do: IntervalSet.members(set)
+  defp days(set) do
+    IntervalSet.members(set)
+  end
 
   # The weekdays, Monday to Friday, from one date through another, as `Date` has them.
   defp weekdays(first, last) do

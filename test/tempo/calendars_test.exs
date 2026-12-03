@@ -9,7 +9,9 @@ defmodule Tempo.CalendarsTest do
   # iCalendar, JSCalendar and recurrence sets read through the one
   # occurrences engine (`plans/architecture-redesign.md`, section 18).
 
-  defp texts({:ok, set}), do: IntervalSet.map(set, &Tempo.to_iso8601!/1)
+  defp texts({:ok, set}) do
+    IntervalSet.map(set, &Tempo.to_iso8601!/1)
+  end
 
   describe "Tempo.ICal" do
     test "an all-day event is a span of days, written to its last day" do
@@ -68,7 +70,10 @@ defmodule Tempo.CalendarsTest do
 
       {:ok, set} = ICal.parse(ics)
       assert IntervalSet.map(set, &Tempo.day/1) == [1, 3, 4, 10]
-      assert IntervalSet.map(set, &Tempo.metadata(&1).summary) |> Enum.uniq() == ["Standup"]
+
+      assert IntervalSet.map(set, &Tempo.metadata(&1).summary)
+             |> Enum.uniq() == ["Standup"]
+
       assert Tempo.metadata(set).prodid == "-//Test//Test//EN"
     end
 
@@ -184,7 +189,9 @@ defmodule Tempo.CalendarsTest do
 
       {:ok, set} = JSCalendar.parse(json)
       assert IntervalSet.map(set, &Tempo.day/1) == [1, 8, 15]
-      assert texts({:ok, set}) |> hd() == "2026Y6M1DT9H0M0S/T9H30M0S[Europe/Paris]"
+
+      assert texts({:ok, set})
+             |> hd() == "2026Y6M1DT9H0M0S/T9H30M0S[Europe/Paris]"
     end
 
     test "a task takes no time, and a rule Tempo does not read is an error" do

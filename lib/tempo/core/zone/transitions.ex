@@ -39,7 +39,11 @@ defmodule Tempo.Zone.Transitions do
 
   @doc "The module that lists a database's changes, or nil for a database that lists none."
   @spec for_database(module()) :: module() | nil
-  def for_database(database), do: @known |> Map.merge(@configured) |> Map.get(database)
+  def for_database(database) do
+    @known
+    |> Map.merge(@configured)
+    |> Map.get(database)
+  end
 end
 
 defmodule Tempo.Zone.Transitions.Tz do
@@ -92,9 +96,11 @@ defmodule Tempo.Zone.Transitions.Tz do
   # not yet loaded has no version, and the table built from it is keyed so.
   @impl true
   def version do
-    if function_exported?(@provider, :iana_version, 0),
-      do: Function.capture(@provider, :iana_version, 0).(),
-      else: nil
+    if function_exported?(@provider, :iana_version, 0) do
+      Function.capture(@provider, :iana_version, 0).()
+    else
+      nil
+    end
   end
 
   # tz answers a tick with the first period in its list, latest first, that
@@ -117,7 +123,9 @@ defmodule Tempo.Zone.Transitions.Tz do
     extended(Enum.reverse(changes), periods, generated)
   end
 
-  defp listed({:error, _reason} = error, generated), do: {error, generated}
+  defp listed({:error, _reason} = error, generated) do
+    {error, generated}
+  end
 
   # The latest period carries a rule where the zone's changes go on: the
   # changes it makes are listed through `@extended_until`, past which the

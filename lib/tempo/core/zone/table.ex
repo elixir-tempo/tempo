@@ -183,11 +183,20 @@ defmodule Tempo.Zone.Table do
         :error -> Store.keep(key, built(name, database))
       end
 
-    if known?(table, until), do: table, else: Store.keep(key, grown(table, until + @growth))
+    if known?(table, until) do
+      table
+    else
+      Store.keep(key, grown(table, until + @growth))
+    end
   end
 
-  defp known?(%__MODULE__{known_until: :infinity}, _until), do: true
-  defp known?(%__MODULE__{known_until: known_until}, until), do: until < known_until
+  defp known?(%__MODULE__{known_until: :infinity}, _until) do
+    true
+  end
+
+  defp known?(%__MODULE__{known_until: known_until}, until) do
+    until < known_until
+  end
 
   defp version(database) do
     case Transitions.for_database(database) do
@@ -203,7 +212,9 @@ defmodule Tempo.Zone.Table do
     end
   end
 
-  defp changes(nil, _name), do: :none
+  defp changes(nil, _name) do
+    :none
+  end
 
   defp changes(module, name) do
     case module.changes([name]) do
@@ -223,11 +234,20 @@ defmodule Tempo.Zone.Table do
       name: name,
       database: database,
       ticks:
-        changes |> Enum.map(fn {from, _offset} -> whole(from) * @second end) |> List.to_tuple(),
+        changes
+        |> Enum.map(fn {from, _offset} -> whole(from) * @second end)
+        |> List.to_tuple(),
       offsets:
-        changes |> Enum.map(fn {_from, offset} -> whole(offset) * @second end) |> List.to_tuple(),
+        changes
+        |> Enum.map(fn {_from, offset} -> whole(offset) * @second end)
+        |> List.to_tuple(),
       initial: whole(first) * @second,
-      known_until: if(listed_until, do: listed_until * @second, else: :infinity)
+      known_until:
+        if listed_until do
+          listed_until * @second
+        else
+          :infinity
+        end
     }
   end
 
@@ -280,17 +300,22 @@ defmodule Tempo.Zone.Table do
 
   # The first second after `same`, and no later than `changed`, at which the
   # offset is no longer `offset`, by halving.
-  defp changed_at(name, database, offset, same, changed),
-    do: halve(name, database, offset, div(same, @second), div(changed, @second)) * @second
+  defp changed_at(name, database, offset, same, changed) do
+    halve(name, database, offset, div(same, @second), div(changed, @second)) * @second
+  end
 
-  defp halve(_name, _database, _offset, same, changed) when changed - same <= 1, do: changed
+  defp halve(_name, _database, _offset, same, changed) when changed - same <= 1 do
+    changed
+  end
 
   defp halve(name, database, offset, same, changed) do
     middle = same + div(changed - same, 2)
 
-    if asked_at(name, database, middle * @second) == offset,
-      do: halve(name, database, offset, middle, changed),
-      else: halve(name, database, offset, same, middle)
+    if asked_at(name, database, middle * @second) == offset do
+      halve(name, database, offset, middle, changed)
+    else
+      halve(name, database, offset, same, middle)
+    end
   end
 
   @doc "The offset the database has at a UTC tick, in ticks; a zone it does not have raises."
@@ -307,17 +332,25 @@ defmodule Tempo.Zone.Table do
     end
   end
 
-  defp iso_days(seconds),
-    do: {div(seconds, 86_400), {rem(seconds, 86_400) * @second, 86_400 * @second}}
+  defp iso_days(seconds) do
+    {div(seconds, 86_400), {rem(seconds, 86_400) * @second, 86_400 * @second}}
+  end
 
   # The database answers an offset in whole seconds, and the table holds
   # whole ticks: said so where one is read, for the analysis of the types.
-  defp whole(number) when is_integer(number), do: number
+  defp whole(number) when is_integer(number) do
+    number
+  end
 
   @doc "The reason of a `Tempo.ZoneError` for what a database answers of a zone it cannot."
   @spec error_reason(term()) :: :no_database | :unknown
-  def error_reason(:utc_only_time_zone_database), do: :no_database
-  def error_reason(_not_found), do: :unknown
+  def error_reason(:utc_only_time_zone_database) do
+    :no_database
+  end
+
+  def error_reason(_not_found) do
+    :unknown
+  end
 
   # ── Questions of a table ──────────────────────────────────────────────
 
@@ -336,21 +369,42 @@ defmodule Tempo.Zone.Table do
   with, to the change that ends it, or nil where none has.
   """
   @spec stretches(t(), tick(), tick()) :: [stretch(), ...]
-  def stretches(%__MODULE__{ticks: ticks} = table, from, to),
-    do: stretches_from(table, last_at_or_before(ticks, from), to)
+  def stretches(%__MODULE__{ticks: ticks} = table, from, to) do
+    stretches_from(table, last_at_or_before(ticks, from), to)
+  end
 
   # The stretch at an index and each next one that begins before `to`: a
   # walk from the one found, the changes about a reading being few.
   defp stretches_from(%__MODULE__{ticks: ticks} = table, index, to) do
-    if index + 1 < tuple_size(ticks) and elem(ticks, index + 1) < to,
-      do: [stretch(table, index) | stretches_from(table, index + 1, to)],
-      else: [stretch(table, index)]
+    if index + 1 < tuple_size(ticks) and elem(ticks, index + 1) < to do
+      [stretch(table, index) | stretches_from(table, index + 1, to)]
+    else
+      [stretch(table, index)]
+    end
   end
 
   defp stretch(%__MODULE__{ticks: ticks, offsets: offsets, initial: initial}, index) do
-    start = if index == -1, do: nil, else: whole(elem(ticks, index))
-    stop = if index + 1 < tuple_size(ticks), do: whole(elem(ticks, index + 1)), else: nil
-    offset = if index == -1, do: whole(initial), else: whole(elem(offsets, index))
+    start =
+      if index == -1 do
+        nil
+      else
+        whole(elem(ticks, index))
+      end
+
+    stop =
+      if index + 1 < tuple_size(ticks) do
+        whole(elem(ticks, index + 1))
+      else
+        nil
+      end
+
+    offset =
+      if index == -1 do
+        whole(initial)
+      else
+        whole(elem(offsets, index))
+      end
+
     {start, stop, offset}
   end
 
@@ -374,22 +428,30 @@ defmodule Tempo.Zone.Table do
   def first_change(%__MODULE__{ticks: ticks}, from, to) do
     index = last_at_or_before(ticks, from) + 1
 
-    if index < tuple_size(ticks) and elem(ticks, index) <= to,
-      do: whole(elem(ticks, index)),
-      else: nil
+    if index < tuple_size(ticks) and elem(ticks, index) <= to do
+      whole(elem(ticks, index))
+    else
+      nil
+    end
   end
 
   # The index of the last change at or before a tick, by halving; -1 where
   # the tick is before every change.
-  defp last_at_or_before(ticks, tick), do: search(ticks, tick, 0, tuple_size(ticks) - 1)
+  defp last_at_or_before(ticks, tick) do
+    search(ticks, tick, 0, tuple_size(ticks) - 1)
+  end
 
-  defp search(_ticks, _tick, low, high) when low > high, do: high
+  defp search(_ticks, _tick, low, high) when low > high do
+    high
+  end
 
   defp search(ticks, tick, low, high) do
     middle = div(low + high, 2)
 
-    if elem(ticks, middle) <= tick,
-      do: search(ticks, tick, middle + 1, high),
-      else: search(ticks, tick, low, middle - 1)
+    if elem(ticks, middle) <= tick do
+      search(ticks, tick, middle + 1, high)
+    else
+      search(ticks, tick, low, middle - 1)
+    end
   end
 end

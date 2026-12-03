@@ -22,7 +22,9 @@ defmodule Tempo.MatcherTest do
 
   # What the matcher picks in a period, held to what the engine picks: the
   # place of each occurrence and the span written, a shift and all.
-  defp compared(:engine, _placed, _parts), do: :engine
+  defp compared(:engine, _placed, _parts) do
+    :engine
+  end
 
   defp compared({:ok, picked}, placed, parts) do
     {:ok, engine} = Select.in_period(placed, parts, [])

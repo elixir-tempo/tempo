@@ -19,8 +19,9 @@ defmodule Tempo.OtherCalendarsTest do
   alias Calendrical.Reform.England
   alias Tempo.{Interval, IntervalSet}
 
-  defp value(%Date{year: year, month: month, day: day, calendar: calendar}),
-    do: Tempo.new!(year: year, month: month, day: day, calendar: calendar)
+  defp value(%Date{year: year, month: month, day: day, calendar: calendar}) do
+    Tempo.new!(year: year, month: month, day: day, calendar: calendar)
+  end
 
   defp date(%Tempo{} = value) do
     {:ok, date} = Tempo.to_date(value)
@@ -32,8 +33,15 @@ defmodule Tempo.OtherCalendarsTest do
     days
   end
 
-  defp gregorian(%Tempo{} = value), do: value |> date() |> Date.convert!(Calendar.ISO)
-  defp gregorian(%Date{} = date), do: Date.convert!(date, Calendar.ISO)
+  defp gregorian(%Tempo{} = value) do
+    value
+    |> date()
+    |> Date.convert!(Calendar.ISO)
+  end
+
+  defp gregorian(%Date{} = date) do
+    Date.convert!(date, Calendar.ISO)
+  end
 
   describe "a week date in a calendar of weeks" do
     test "built from its parts is the day its calendar says" do

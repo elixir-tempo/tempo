@@ -125,7 +125,9 @@ defmodule Tempo.RRule do
       {:ok, "R/2025Y1M1D/P1M/FL1K2IN"}
 
       iex> {:ok, rule} = Tempo.RRule.parse("FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25;COUNT=3", from: ~o"2026-01-01")
-      iex> rule |> Tempo.to_interval!() |> Tempo.IntervalSet.map(&Tempo.year/1)
+      iex> rule
+      ...> |> Tempo.to_interval!()
+      ...> |> Tempo.IntervalSet.map(&Tempo.year/1)
       [2026, 2027, 2028]
 
       iex> {:ok, rule} = Tempo.RRule.parse("FREQ=WEEKLY;INTERVAL=2;UNTIL=20221231", from: ~o"2022-12-05")
@@ -138,7 +140,9 @@ defmodule Tempo.RRule do
   @spec parse(String.t(), keyword()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
   def parse(text, options \\ [])
 
-  def parse("RRULE:" <> rest, options), do: parse(rest, options)
+  def parse("RRULE:" <> rest, options) do
+    parse(rest, options)
+  end
 
   def parse(text, options) when is_binary(text) do
     with :ok <- Options.check(options, [:from, :duration, :metadata], "Tempo.RRule.parse/2"),
@@ -146,7 +150,9 @@ defmodule Tempo.RRule do
          do: from_rule(rule, options)
   end
 
-  def parse(other, _options), do: {:error, argument("an RRULE is text, not #{inspect(other)}")}
+  def parse(other, _options) do
+    {:error, argument("an RRULE is text, not #{inspect(other)}")}
+  end
 
   @doc """
   `parse/2`, returning the recurrence or raising.
@@ -165,7 +171,8 @@ defmodule Tempo.RRule do
 
   ### Examples
 
-      iex> Tempo.RRule.parse!("FREQ=DAILY;COUNT=10", from: ~o"2026-06-01") |> Enum.count()
+      iex> Tempo.RRule.parse!("FREQ=DAILY;COUNT=10", from: ~o"2026-06-01")
+      ...> |> Enum.count()
       10
 
   """
@@ -206,8 +213,13 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp part("INTERVAL", value), do: positive(:interval, value)
-  defp part("COUNT", value), do: positive(:count, value)
+  defp part("INTERVAL", value) do
+    positive(:interval, value)
+  end
+
+  defp part("COUNT", value) do
+    positive(:count, value)
+  end
 
   defp part("UNTIL", value) do
     case Tempo.from_iso8601(value) do
@@ -217,11 +229,16 @@ defmodule Tempo.RRule do
   end
 
   defp part("BYDAY", value) do
-    entries = value |> String.split(",") |> Enum.map(&byday_entry/1)
+    entries =
+      value
+      |> String.split(",")
+      |> Enum.map(&byday_entry/1)
 
-    if Enum.all?(entries, &match?({_, day} when is_integer(day), &1)),
-      do: {:ok, :byday, entries},
-      else: {:error, argument("#{inspect(value)} is not a BYDAY list")}
+    if Enum.all?(entries, &match?({_, day} when is_integer(day), &1)) do
+      {:ok, :byday, entries}
+    else
+      {:error, argument("#{inspect(value)} is not a BYDAY list")}
+    end
   end
 
   defp part("WKST", value) do
@@ -233,7 +250,9 @@ defmodule Tempo.RRule do
 
   # RFC 7529: the calendar a rule counts in, what is taken for a day or a
   # month a year lacks, and a month number that may name a leap month (`5L`).
-  defp part("RSCALE", value), do: {:ok, :rscale, String.downcase(value)}
+  defp part("RSCALE", value) do
+    {:ok, :rscale, String.downcase(value)}
+  end
 
   defp part("SKIP", value) do
     case Map.fetch(@skips, String.upcase(value)) do
@@ -246,11 +265,16 @@ defmodule Tempo.RRule do
   end
 
   defp part("BYMONTH", value) do
-    months = value |> String.split(",") |> Enum.map(&month_number/1)
+    months =
+      value
+      |> String.split(",")
+      |> Enum.map(&month_number/1)
 
-    if :error in months,
-      do: {:error, argument("#{inspect(value)} is not a list of months")},
-      else: {:ok, :bymonth, months}
+    if :error in months do
+      {:error, argument("#{inspect(value)} is not a list of months")}
+    else
+      {:ok, :bymonth, months}
+    end
   end
 
   defp part(key, value) do
@@ -266,10 +290,12 @@ defmodule Tempo.RRule do
         {:ok, name, n}
 
       _ ->
-        {:error,
-         argument(
-           "#{name |> Atom.to_string() |> String.upcase()} wants a positive integer, not #{inspect(value)}"
-         )}
+        part =
+          name
+          |> Atom.to_string()
+          |> String.upcase()
+
+        {:error, argument("#{part} wants a positive integer, not #{inspect(value)}")}
     end
   end
 
@@ -282,11 +308,16 @@ defmodule Tempo.RRule do
   end
 
   defp integers(name, value) do
-    parsed = value |> String.split(",") |> Enum.map(&Integer.parse/1)
+    parsed =
+      value
+      |> String.split(",")
+      |> Enum.map(&Integer.parse/1)
 
-    if Enum.all?(parsed, &match?({_, ""}, &1)),
-      do: {:ok, name, Enum.map(parsed, &elem(&1, 0))},
-      else: {:error, argument("#{inspect(value)} is not a list of integers")}
+    if Enum.all?(parsed, &match?({_, ""}, &1)) do
+      {:ok, name, Enum.map(parsed, &elem(&1, 0))}
+    else
+      {:error, argument("#{inspect(value)} is not a list of integers")}
+    end
   end
 
   defp byday_entry(entry) do
@@ -299,7 +330,9 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp ordinal_of(""), do: {:ok, nil}
+  defp ordinal_of("") do
+    {:ok, nil}
+  end
 
   defp ordinal_of(text) do
     case Integer.parse(text) do
@@ -324,17 +357,20 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp checked(error), do: error
+  defp checked(error) do
+    error
+  end
 
   # A leap month is of a calendar that has one, which a rule names.
   defp leap_months_named(rule) do
     leap? = Enum.any?(Map.get(rule, :bymonth, []), &match?({_month, :leap}, &1))
 
-    if leap? and Map.get(rule, :rscale, "gregorian") in ["gregorian", "gregory"],
-      do:
-        {:error,
-         argument("a leap month (5L) is of a calendar that has one, named with RSCALE (RFC 7529)")},
-      else: :ok
+    if leap? and Map.get(rule, :rscale, "gregorian") in ["gregorian", "gregory"] do
+      {:error,
+       argument("a leap month (5L) is of a calendar that has one, named with RSCALE (RFC 7529)")}
+    else
+      :ok
+    end
   end
 
   # RFC 5545 section 3.3.10: the day a week starts on is significant in a
@@ -347,7 +383,9 @@ defmodule Tempo.RRule do
       (rule.freq == :year and Map.has_key?(rule, :byweekno))
   end
 
-  defp week_start_counts?(_rule), do: false
+  defp week_start_counts?(_rule) do
+    false
+  end
 
   # ── Rule to recurrence ────────────────────────────────────────────────
 
@@ -384,7 +422,9 @@ defmodule Tempo.RRule do
     end
   end
 
-  def from_rule(_rule, _options), do: {:error, argument("a rule needs a frequency")}
+  def from_rule(_rule, _options) do
+    {:error, argument("a rule needs a frequency")}
+  end
 
   @doc """
   `from_rule/2`, returning its answer or raising the error.
@@ -429,18 +469,30 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp in_scale(_rule, from), do: {:ok, from}
+  defp in_scale(_rule, from) do
+    {:ok, from}
+  end
 
-  defp scaled(nil, calendar), do: {:ok, {:calendar, calendar}}
-  defp scaled(%Tempo{} = from, calendar), do: Tempo.to_calendar(from, calendar)
-  defp scaled(other, _calendar), do: {:ok, other}
+  defp scaled(nil, calendar) do
+    {:ok, {:calendar, calendar}}
+  end
+
+  defp scaled(%Tempo{} = from, calendar) do
+    Tempo.to_calendar(from, calendar)
+  end
+
+  defp scaled(other, _calendar) do
+    {:ok, other}
+  end
 
   # The start a rule counts from, in the calendar whose weeks begin on the
   # rule's `WKST` where that day counts; with no start, the calendar alone.
   defp in_weeks_of(rule, from) do
-    if week_start_counts?(rule),
-      do: weeks_from(rule.wkst, from),
-      else: {:ok, from}
+    if week_start_counts?(rule) do
+      weeks_from(rule.wkst, from)
+    else
+      {:ok, from}
+    end
   end
 
   defp weeks_from(day, nil) do
@@ -458,7 +510,9 @@ defmodule Tempo.RRule do
          do: Tempo.to_calendar(from, calendar)
   end
 
-  defp weeks_from(_day, other), do: {:ok, other}
+  defp weeks_from(_day, other) do
+    {:ok, other}
+  end
 
   defp from_rule(%{freq: freq} = rule, from, options) do
     rule = with_start(rule, from)
@@ -486,8 +540,9 @@ defmodule Tempo.RRule do
   # day the week begins on, and what is taken for a day the year lacks.
   # Where each occurrence has a length the days are selected first and a
   # window opened from each, and it is the days that are so counted.
-  defp in_calendar([selection: selected, window: %Duration{} = length], calendar, rule),
-    do: [selection: in_calendar(selected, calendar, rule), window: length]
+  defp in_calendar([selection: selected, window: %Duration{} = length], calendar, rule) do
+    [selection: in_calendar(selected, calendar, rule), window: length]
+  end
 
   defp in_calendar(parts, calendar, rule) do
     parts
@@ -496,8 +551,13 @@ defmodule Tempo.RRule do
     |> with_skip(Map.get(rule, :skip))
   end
 
-  defp months_named(nil, _gregorian?), do: nil
-  defp months_named(parts, true), do: parts
+  defp months_named(nil, _gregorian?) do
+    nil
+  end
+
+  defp months_named(parts, true) do
+    parts
+  end
 
   defp months_named(parts, false) do
     Enum.map(parts, fn
@@ -515,7 +575,9 @@ defmodule Tempo.RRule do
     days ++ [skip: skip] ++ later
   end
 
-  defp with_skip(parts, _omit_or_none), do: parts
+  defp with_skip(parts, _omit_or_none) do
+    parts
+  end
 
   # RFC 5545 names a weekday as ISO 8601 numbers it, Monday 1; the rule's
   # calendar numbers the days of its week from the day its weeks begin on
@@ -547,25 +609,45 @@ defmodule Tempo.RRule do
     part
   end
 
-  defp each_day(held, numbered) when is_list(held), do: Enum.map(held, numbered)
-  defp each_day(held, numbered) when is_integer(held), do: numbered.(held)
-  defp each_day(held, _numbered), do: held
+  defp each_day(held, numbered) when is_list(held) do
+    Enum.map(held, numbered)
+  end
 
-  defp first_span(nil, cadence),
-    do: {:ok, %Tempo{form: {:span, :open, cadence}}}
+  defp each_day(held, numbered) when is_integer(held) do
+    numbered.(held)
+  end
 
-  defp first_span({:calendar, calendar}, cadence),
-    do: {:ok, %Tempo{form: {:span, :open, cadence}, calendar: calendar}}
+  defp each_day(held, _numbered) do
+    held
+  end
 
-  defp first_span(%Tempo{form: {:value, _}} = from, cadence),
-    do: {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
+  defp first_span(nil, cadence) do
+    {:ok, %Tempo{form: {:span, :open, cadence}}}
+  end
 
-  defp first_span(other, _cadence),
-    do: {:error, argument("the :from of a rule is a Tempo value, not #{inspect(other)}")}
+  defp first_span({:calendar, calendar}, cadence) do
+    {:ok, %Tempo{form: {:span, :open, cadence}, calendar: calendar}}
+  end
 
-  defp bound(%{count: count}), do: count
-  defp bound(%{until: until}), do: until
-  defp bound(_rule), do: :infinity
+  defp first_span(%Tempo{form: {:value, _}} = from, cadence) do
+    {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
+  end
+
+  defp first_span(other, _cadence) do
+    {:error, argument("the :from of a rule is a Tempo value, not #{inspect(other)}")}
+  end
+
+  defp bound(%{count: count}) do
+    count
+  end
+
+  defp bound(%{until: until}) do
+    until
+  end
+
+  defp bound(_rule) do
+    :infinity
+  end
 
   # What RFC 5545 §3.3.10 takes from DTSTART where the rule says nothing: the
   # weekday of a weekly rule, the day of a monthly one, the month and day of
@@ -580,40 +662,57 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp with_start(rule, _from), do: rule
+  defp with_start(rule, _from) do
+    rule
+  end
 
   defp with_date_of_start(:week, rule, _month, _day, {units, calendar}) do
-    if Map.has_key?(rule, :byday),
-      do: rule,
-      else: Map.put(rule, :byday, [{nil, weekday_of(units, calendar)}])
+    if Map.has_key?(rule, :byday) do
+      rule
+    else
+      Map.put(rule, :byday, [{nil, weekday_of(units, calendar)}])
+    end
   end
 
   defp with_date_of_start(:month, rule, _month, day, _start) do
-    if names_a_day?(rule), do: rule, else: Map.put(rule, :bymonthday, [day])
+    if names_a_day?(rule) do
+      rule
+    else
+      Map.put(rule, :bymonthday, [day])
+    end
   end
 
   defp with_date_of_start(:year, rule, month, day, {units, calendar}) do
-    if names_a_day?(rule) or Map.has_key?(rule, :byweekno),
-      do: rule,
-      else:
-        rule
-        |> Map.put_new(:bymonth, [month_of_start(calendar, units[:year], month)])
-        |> Map.put(:bymonthday, [day])
+    if names_a_day?(rule) or Map.has_key?(rule, :byweekno) do
+      rule
+    else
+      rule
+      |> Map.put_new(:bymonth, [month_of_start(calendar, units[:year], month)])
+      |> Map.put(:bymonthday, [day])
+    end
   end
 
-  defp with_date_of_start(_finer, rule, _month, _day, {units, _calendar}),
-    do: with_clock_of_start(rule, units)
+  defp with_date_of_start(_finer, rule, _month, _day, {units, _calendar}) do
+    with_clock_of_start(rule, units)
+  end
 
   # The month of a start as a rule names it: its number, and in a calendar
   # that is not the Gregorian the month as it is named, a leap month as one.
   defp month_of_start(calendar, year, month) do
-    if Calendars.gregorian?(calendar),
-      do: month,
-      else: named_month(Calendars.traditional_month(calendar, year, month), month)
+    if Calendars.gregorian?(calendar) do
+      month
+    else
+      named_month(Calendars.traditional_month(calendar, year, month), month)
+    end
   end
 
-  defp named_month({:error, _}, month), do: month
-  defp named_month(named, _month), do: named
+  defp named_month({:error, _}, month) do
+    month
+  end
+
+  defp named_month(named, _month) do
+    named
+  end
 
   # A rule finer than a week fires at the start's own reading of the unit
   # below its frequency: a daily rule at the start's hour, an hourly one at
@@ -631,8 +730,9 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp names_a_day?(rule),
-    do: Enum.any?([:bymonthday, :byday, :byyearday], &Map.has_key?(rule, &1))
+  defp names_a_day?(rule) do
+    Enum.any?([:bymonthday, :byday, :byyearday], &Map.has_key?(rule, &1))
+  end
 
   defp weekday_of(units, calendar) do
     Tempo.day_of_week(%Tempo{form: {:value, units}, calendar: calendar}, :monday)
@@ -684,10 +784,17 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp numbered_before_times(parts, nil, _in_each_month?), do: parts
+  defp numbered_before_times(parts, nil, _in_each_month?) do
+    parts
+  end
 
-  defp push_years(acc, %{byyear: years}), do: [{:year, years} | acc]
-  defp push_years(acc, _rule), do: acc
+  defp push_years(acc, %{byyear: years}) do
+    [{:year, years} | acc]
+  end
+
+  defp push_years(acc, _rule) do
+    acc
+  end
 
   defp push(acc, rule, key) do
     case Map.get(rule, key) do
@@ -702,13 +809,20 @@ defmodule Tempo.RRule do
   # where no BYSETPOS counts instead; nil for plain weekdays.
   defp numbered_weekday(%{byday: [{n, _} | _] = entries} = rule)
        when is_integer(n) and not is_map_key(rule, :bysetpos) do
-    case entries |> Enum.map(&elem(&1, 1)) |> Enum.uniq() do
+    days =
+      entries
+      |> Enum.map(&elem(&1, 1))
+      |> Enum.uniq()
+
+    case days do
       [day] -> {day, one_or_list(Enum.map(entries, &elem(&1, 0)))}
       _several -> nil
     end
   end
 
-  defp numbered_weekday(_rule), do: nil
+  defp numbered_weekday(_rule) do
+    nil
+  end
 
   defp push_byday(acc, %{byday: entries}, nil) do
     if Enum.any?(entries, fn {n, _} -> is_integer(n) end) do
@@ -721,9 +835,13 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp push_byday(acc, _rule, {day, _n}), do: [{:day_of_week, day} | acc]
+  defp push_byday(acc, _rule, {day, _n}) do
+    [{:day_of_week, day} | acc]
+  end
 
-  defp push_byday(acc, _rule, nil), do: acc
+  defp push_byday(acc, _rule, nil) do
+    acc
+  end
 
   # Numbered weekdays of several days (`2MO,2WE`), or beside a BYSETPOS
   # that counts among them all: a set of selections, one for each weekday,
@@ -734,28 +852,43 @@ defmodule Tempo.RRule do
     |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
     |> Enum.sort_by(fn {day, _} -> Enum.find_index(entries, &(elem(&1, 1) == day)) end)
     |> Enum.map(fn {day, numbers} ->
-      if nil in numbers,
-        do: [day_of_week: day],
-        else: [day_of_week: day, instance: one_or_list(numbers)]
+      if nil in numbers do
+        [day_of_week: day]
+      else
+        [day_of_week: day, instance: one_or_list(numbers)]
+      end
     end)
   end
 
-  defp push_instance(acc, %{bysetpos: positions}, _numbered),
-    do: [{:instance, one_or_list(positions)} | acc]
+  defp push_instance(acc, %{bysetpos: positions}, _numbered) do
+    [{:instance, one_or_list(positions)} | acc]
+  end
 
-  defp push_instance(acc, _rule, {_day, n}), do: [{:instance, n} | acc]
-  defp push_instance(acc, _rule, nil), do: acc
+  defp push_instance(acc, _rule, {_day, n}) do
+    [{:instance, n} | acc]
+  end
+
+  defp push_instance(acc, _rule, nil) do
+    acc
+  end
 
   # An occurrence's length is a window from each element the parts select,
   # ISO 8601-2 §12.10's `L…N/PT1H`.
-  defp windowed(parts, nil), do: parts
+  defp windowed(parts, nil) do
+    parts
+  end
 
   defp windowed(parts, %Duration{} = duration) do
     [selection: parts, window: duration]
   end
 
-  defp one_or_list([one]), do: one
-  defp one_or_list(list), do: list
+  defp one_or_list([one]) do
+    one
+  end
+
+  defp one_or_list(list) do
+    list
+  end
 
   # ── Recurrence to text ────────────────────────────────────────────────
 
@@ -811,11 +944,16 @@ defmodule Tempo.RRule do
         [scale, frequency, bound] ++
           by_parts ++ [skip_part(skip), week_start_part(r.calendar)]
 
-      {:ok, parts |> Enum.reject(&(&1 == "")) |> Enum.join(";")}
+      {:ok,
+       parts
+       |> Enum.reject(&(&1 == ""))
+       |> Enum.join(";")}
     end
   end
 
-  def to_string(other), do: {:error, no_rrule(other, :not_a_recurrence)}
+  def to_string(other) do
+    {:error, no_rrule(other, :not_a_recurrence)}
+  end
 
   # A recurrence whose weeks begin on another day than Monday says so.
   defp week_start_part(calendar) do
@@ -856,8 +994,13 @@ defmodule Tempo.RRule do
   # where it has a `SKIP`, which is given with an `RSCALE` and not without.
   # `:rfc5545` marks a rule counted in RFC 5545's own Gregorian calendar,
   # which is no calendar module.
-  defp scale_part(:rfc5545, nil, _r), do: {:ok, ""}
-  defp scale_part(:rfc5545, _skip, _r), do: {:ok, "RSCALE=GREGORIAN"}
+  defp scale_part(:rfc5545, nil, _r) do
+    {:ok, ""}
+  end
+
+  defp scale_part(:rfc5545, _skip, _r) do
+    {:ok, "RSCALE=GREGORIAN"}
+  end
 
   defp scale_part(calendar, _skip, r) do
     case Calendars.identifier(calendar) do
@@ -875,7 +1018,11 @@ defmodule Tempo.RRule do
       Enum.any?(Keyword.keys(units), &(&1 in @calendar_cadences)) or
         Enum.any?(Keyword.keys(picked(parts)), &(&1 in @calendar_parts))
 
-    if Calendars.gregorian?(calendar) or not calendar_counts?, do: :rfc5545, else: calendar
+    if Calendars.gregorian?(calendar) or not calendar_counts? do
+      :rfc5545
+    else
+      calendar
+    end
   end
 
   defp skip_and_parts(selection: selected, window: %Duration{} = length) do
@@ -883,10 +1030,17 @@ defmodule Tempo.RRule do
     {skip, [selection: selected, window: length]}
   end
 
-  defp skip_and_parts(parts), do: Keyword.pop(parts, :skip)
+  defp skip_and_parts(parts) do
+    Keyword.pop(parts, :skip)
+  end
 
-  defp skip_part(nil), do: ""
-  defp skip_part(skip), do: "SKIP=" <> String.upcase(Atom.to_string(skip))
+  defp skip_part(nil) do
+    ""
+  end
+
+  defp skip_part(skip) do
+    "SKIP=" <> String.upcase(Atom.to_string(skip))
+  end
 
   # A month by its name is `BYMONTH`'s number, a leap month with its `L`.
   defp months_numbered(parts) do
@@ -896,18 +1050,34 @@ defmodule Tempo.RRule do
     end)
   end
 
-  defp month_numbers(held) when is_list(held), do: Enum.map(held, &month_numbers/1)
-  defp month_numbers({month, :leap}), do: "#{month}L"
-  defp month_numbers(month), do: month
+  defp month_numbers(held) when is_list(held) do
+    Enum.map(held, &month_numbers/1)
+  end
+
+  defp month_numbers({month, :leap}) do
+    "#{month}L"
+  end
+
+  defp month_numbers(month) do
+    month
+  end
 
   # A domain says which periods a rule recurs in, and RFC 5545 has no part for it.
-  defp no_domain(%Tempo{form: form}, r) when elem(form, 0) in [:all, :one, :when],
-    do: {:error, no_rrule(r, :domain)}
+  defp no_domain(%Tempo{form: form}, r) when elem(form, 0) in [:all, :one, :when] do
+    {:error, no_rrule(r, :domain)}
+  end
 
-  defp no_domain(_from, _r), do: :ok
+  defp no_domain(_from, _r) do
+    :ok
+  end
 
-  defp picked(selection: parts, window: %Duration{}), do: parts
-  defp picked(parts), do: parts
+  defp picked(selection: parts, window: %Duration{}) do
+    parts
+  end
+
+  defp picked(parts) do
+    parts
+  end
 
   # A recurrence with no rule steps from its start by its cadence, and lands
   # on the last day of a month that lacks the start's day. RFC 5545 passes
@@ -922,19 +1092,31 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp in_every_period(_from, _cadence, _parts, _r), do: :ok
+  defp in_every_period(_from, _cadence, _parts, _r) do
+    :ok
+  end
 
-  defp frequency_part(%Duration{units: [{unit, 1}]}, _r) when is_map_key(@frequency_names, unit),
-    do: {:ok, "FREQ=#{@frequency_names[unit]}"}
+  defp frequency_part(%Duration{units: [{unit, 1}]}, _r)
+       when is_map_key(@frequency_names, unit) do
+    {:ok, "FREQ=#{@frequency_names[unit]}"}
+  end
 
   defp frequency_part(%Duration{units: [{unit, n}]}, _r)
-       when is_map_key(@frequency_names, unit) and n > 1,
-       do: {:ok, "FREQ=#{@frequency_names[unit]};INTERVAL=#{n}"}
+       when is_map_key(@frequency_names, unit) and n > 1 do
+    {:ok, "FREQ=#{@frequency_names[unit]};INTERVAL=#{n}"}
+  end
 
-  defp frequency_part(cadence, r), do: {:error, no_rrule(r, {:cadence, cadence})}
+  defp frequency_part(cadence, r) do
+    {:error, no_rrule(r, {:cadence, cadence})}
+  end
 
-  defp bound_part(count, _r) when is_integer(count), do: {:ok, "COUNT=#{count}"}
-  defp bound_part(:infinity, _r), do: {:ok, ""}
+  defp bound_part(count, _r) when is_integer(count) do
+    {:ok, "COUNT=#{count}"}
+  end
+
+  defp bound_part(:infinity, _r) do
+    {:ok, ""}
+  end
 
   defp bound_part(%Tempo{} = until, r) do
     with {:ok, text} <- until_text(%{until | zone: until.zone || r.zone}),
@@ -944,8 +1126,9 @@ defmodule Tempo.RRule do
   # RFC 5545 section 3.3.10: an `UNTIL` of a rule in a zone or at UTC is a
   # date with UTC time; one of a floating rule is a local time, and a date
   # is a date.
-  defp until_text(%Tempo{form: {:value, units}, zone: nil, shift: nil}),
-    do: {:ok, Enum.map_join(units, &until_unit/1)}
+  defp until_text(%Tempo{form: {:value, units}, zone: nil, shift: nil}) do
+    {:ok, Enum.map_join(units, &until_unit/1)}
+  end
 
   defp until_text(%Tempo{form: {:value, units}} = until) do
     if Keyword.has_key?(units, :hour) do
@@ -956,14 +1139,29 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp until_unit({:year, y}), do: padded(y, 4)
-  defp until_unit({unit, n}) when unit in [:month, :day, :minute, :second], do: padded(n, 2)
-  defp until_unit({:hour, h}), do: "T" <> padded(h, 2)
-  defp until_unit(_other), do: ""
+  defp until_unit({:year, y}) do
+    padded(y, 4)
+  end
 
-  defp padded(n, width), do: String.pad_leading(Integer.to_string(n), width, "0")
+  defp until_unit({unit, n}) when unit in [:month, :day, :minute, :second] do
+    padded(n, 2)
+  end
 
-  defp by_parts([selection: parts, window: %Duration{}], r), do: by_parts(parts, r)
+  defp until_unit({:hour, h}) do
+    "T" <> padded(h, 2)
+  end
+
+  defp until_unit(_other) do
+    ""
+  end
+
+  defp padded(n, width) do
+    String.pad_leading(Integer.to_string(n), width, "0")
+  end
+
+  defp by_parts([selection: parts, window: %Duration{}], r) do
+    by_parts(parts, r)
+  end
 
   defp by_parts(parts, r) do
     frequency = frequency_of(r)
@@ -995,8 +1193,10 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp weekday_and_position({[day_of_week: day, instance: n], rest}, _parts) when is_integer(day),
-    do: {day, n, rest}
+  defp weekday_and_position({[day_of_week: day, instance: n], rest}, _parts)
+       when is_integer(day) do
+    {day, n, rest}
+  end
 
   defp weekday_and_position(_no_numbered_weekday, parts) do
     {weekday, parts} = Keyword.pop(parts, :day_of_week)
@@ -1006,10 +1206,13 @@ defmodule Tempo.RRule do
 
   defp frequency_of(%Tempo{
          form: {:every, %Tempo{form: {:span, _, %Duration{units: [{unit, _}]}}}, _, _}
-       }),
-       do: unit
+       }) do
+    unit
+  end
 
-  defp frequency_of(_recurrence), do: nil
+  defp frequency_of(_recurrence) do
+    nil
+  end
 
   # RFC 5545 §3.3.10 gives each frequency the parts it may have: no day of
   # the month in a weekly rule, no day of the year in a daily, weekly or
@@ -1025,22 +1228,31 @@ defmodule Tempo.RRule do
         ] or (part == :week and frequency != :year)
       end)
 
-    if forbidden, do: {:error, no_rrule(r, {:part_at, forbidden, frequency})}, else: :ok
+    if forbidden do
+      {:error, no_rrule(r, {:part_at, forbidden, frequency})}
+    else
+      :ok
+    end
   end
 
   # A numbered weekday is of a monthly rule, or a yearly one with no week of
   # the year; a position alone, with no part to count among, is of none.
-  defp positioned(nil, instance, [], frequency, r) when not is_nil(instance),
-    do: {:error, no_rrule(r, {:part_at, :instance, frequency})}
+  defp positioned(nil, instance, [], frequency, r) when not is_nil(instance) do
+    {:error, no_rrule(r, {:part_at, :instance, frequency})}
+  end
 
   defp positioned(weekday, instance, parts, frequency, r)
        when is_integer(weekday) and not is_nil(instance) do
-    if frequency == :month or (frequency == :year and not Keyword.has_key?(parts, :week)),
-      do: :ok,
-      else: {:error, no_rrule(r, {:part_at, :instance, frequency})}
+    if frequency == :month or (frequency == :year and not Keyword.has_key?(parts, :week)) do
+      :ok
+    else
+      {:error, no_rrule(r, {:part_at, :instance, frequency})}
+    end
   end
 
-  defp positioned(_weekday, _instance, _parts, _frequency, _r), do: :ok
+  defp positioned(_weekday, _instance, _parts, _frequency, _r) do
+    :ok
+  end
 
   defp expressible(parts, r) do
     units = Keyword.values(@part_units)
@@ -1059,31 +1271,40 @@ defmodule Tempo.RRule do
     |> String.upcase()
   end
 
-  defp listed(held) when is_list(held),
-    do:
-      held
-      |> Enum.flat_map(fn
-        %Range{} = r -> Enum.to_list(r)
-        n -> [n]
-      end)
-      |> Enum.join(",")
+  defp listed(held) when is_list(held) do
+    held
+    |> Enum.flat_map(fn
+      %Range{} = r -> Enum.to_list(r)
+      n -> [n]
+    end)
+    |> Enum.join(",")
+  end
 
-  defp listed(held), do: Kernel.to_string(held)
+  defp listed(held) do
+    Kernel.to_string(held)
+  end
 
   # One weekday with one position is a numbered weekday; otherwise the
   # weekdays are plain and the positions BYSETPOS.
-  defp byday_parts(nil, nil), do: []
+  defp byday_parts(nil, nil) do
+    []
+  end
 
-  defp byday_parts({:all, each}, instance),
-    do: ["BYDAY=" <> Enum.map_join(each, ",", &weekday_codes/1)] ++ byday_parts(nil, instance)
+  defp byday_parts({:all, each}, instance) do
+    ["BYDAY=" <> Enum.map_join(each, ",", &weekday_codes/1)] ++ byday_parts(nil, instance)
+  end
 
-  defp byday_parts(nil, instance), do: ["BYSETPOS=#{listed(instance)}"]
+  defp byday_parts(nil, instance) do
+    ["BYSETPOS=#{listed(instance)}"]
+  end
 
-  defp byday_parts(day, instance) when is_integer(day) and is_integer(instance),
-    do: ["BYDAY=#{instance}#{@weekday_codes[day]}"]
+  defp byday_parts(day, instance) when is_integer(day) and is_integer(instance) do
+    ["BYDAY=#{instance}#{@weekday_codes[day]}"]
+  end
 
-  defp byday_parts(day, instances) when is_integer(day) and is_list(instances),
-    do: ["BYDAY=" <> Enum.map_join(instances, ",", &"#{&1}#{@weekday_codes[day]}")]
+  defp byday_parts(day, instances) when is_integer(day) and is_list(instances) do
+    ["BYDAY=" <> Enum.map_join(instances, ",", &"#{&1}#{@weekday_codes[day]}")]
+  end
 
   defp byday_parts(days, instance) do
     codes =
@@ -1098,13 +1319,21 @@ defmodule Tempo.RRule do
     ["BYDAY=#{codes}"] ++ byday_parts(nil, instance)
   end
 
-  defp weekday_codes(day_of_week: day), do: @weekday_codes[day]
+  defp weekday_codes(day_of_week: day) do
+    @weekday_codes[day]
+  end
 
-  defp weekday_codes(day_of_week: day, instance: numbers),
-    do: numbers |> List.wrap() |> Enum.map_join(",", &"#{&1}#{@weekday_codes[day]}")
+  defp weekday_codes(day_of_week: day, instance: numbers) do
+    numbers
+    |> List.wrap()
+    |> Enum.map_join(",", &"#{&1}#{@weekday_codes[day]}")
+  end
 
-  defp no_rrule(expression, what),
-    do: ConversionError.exception(value: expression, reason: {:no_rrule, what})
+  defp no_rrule(expression, what) do
+    ConversionError.exception(value: expression, reason: {:no_rrule, what})
+  end
 
-  defp argument(message), do: ArgumentError.exception(message)
+  defp argument(message) do
+    ArgumentError.exception(message)
+  end
 end

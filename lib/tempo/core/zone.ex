@@ -72,18 +72,29 @@ defmodule Tempo.Zone do
       when sign in [?+, ?-] do
     case {Integer.parse(hours), Integer.parse(minutes)} do
       {{h, ""}, {m, ""}} when m < 60 ->
-        {:ok, fixed(if(sign == ?-, do: -1, else: 1) * (h * 60 + m))}
+        {:ok,
+         fixed(
+           if sign == ?- do
+             -1
+           else
+             1
+           end * (h * 60 + m)
+         )}
 
       _not_an_offset ->
         named(text)
     end
   end
 
-  def written(name) when is_binary(name), do: named(name)
+  def written(name) when is_binary(name) do
+    named(name)
+  end
 
   @doc "A zone of a fixed offset, in minutes from UTC."
   @spec fixed(integer()) :: %__MODULE__{name: nil, offset: integer(), critical: false}
-  def fixed(minutes) when is_integer(minutes), do: %__MODULE__{offset: minutes}
+  def fixed(minutes) when is_integer(minutes) do
+    %__MODULE__{offset: minutes}
+  end
 
   @doc "An offset in ticks as a written shift: five hours behind UTC is `[hour: -5, minute: 0]`."
   @spec shift_of(tick()) :: [
@@ -91,14 +102,22 @@ defmodule Tempo.Zone do
           ...
         ]
   # No shift from UTC is held as it is read from `Z`.
-  def shift_of(0), do: [hour: 0]
+  def shift_of(0) do
+    [hour: 0]
+  end
 
   def shift_of(offset) do
     seconds = div(abs(offset), @second)
     units = [hour: div(seconds, 3600), minute: rem(div(seconds, 60), 60)]
 
     # An offset of a local mean time has seconds (`-07:52:58`), and keeps them.
-    units = if rem(seconds, 60) == 0, do: units, else: units ++ [second: rem(seconds, 60)]
+    units =
+      if rem(seconds, 60) == 0 do
+        units
+      else
+        units ++ [second: rem(seconds, 60)]
+      end
+
     signed(units, offset < 0)
   end
 
@@ -108,7 +127,9 @@ defmodule Tempo.Zone do
   minute: -30]` and five and a half hours behind `[hour: -5, minute: 30]`.
   """
   @spec signed(keyword(non_neg_integer()), boolean()) :: shift()
-  def signed(units, false), do: units
+  def signed(units, false) do
+    units
+  end
 
   def signed(units, true) do
     case Enum.split_while(units, fn {_unit, value} -> value == 0 end) do
@@ -134,7 +155,9 @@ defmodule Tempo.Zone do
 
   @doc "Whether a shift asserts a local time: any but `Z`, which names UTC and no offset of a place."
   @spec asserted?(shift() | nil) :: boolean()
-  def asserted?(shift), do: shift not in [nil, [hour: 0]]
+  def asserted?(shift) do
+    shift not in [nil, [hour: 0]]
+  end
 
   @doc "A written shift as ticks: `[hour: -5, minute: 30]` is five and a half hours behind UTC."
   @spec shift_ticks(shift()) :: tick()
@@ -145,7 +168,16 @@ defmodule Tempo.Zone do
         abs(whole(Keyword.get(shift, :second, 0)))
 
     sign =
-      shift |> Keyword.values() |> Enum.find(0, &(&1 != 0)) |> then(&if(&1 < 0, do: -1, else: 1))
+      shift
+      |> Keyword.values()
+      |> Enum.find(0, &(&1 != 0))
+      |> then(
+        &if &1 < 0 do
+          -1
+        else
+          1
+        end
+      )
 
     sign * magnitude * @second
   end
@@ -155,11 +187,13 @@ defmodule Tempo.Zone do
   @doc "The offsets, in ticks, a wall reading has in a zone: one, none in a gap, two in a fold."
   @spec offsets_at_wall(t(), tick()) ::
           [tick()] | {:gap, before_change :: tick(), after_change :: tick()}
-  def offsets_at_wall(%__MODULE__{offset: minutes}, _wall) when is_integer(minutes),
-    do: [minutes * 60 * @second]
+  def offsets_at_wall(%__MODULE__{offset: minutes}, _wall) when is_integer(minutes) do
+    [minutes * 60 * @second]
+  end
 
-  def offsets_at_wall(%__MODULE__{name: name}, wall),
-    do: offsets_at_wall_in(table(name, wall + @day), wall)
+  def offsets_at_wall(%__MODULE__{name: name}, wall) do
+    offsets_at_wall_in(table(name, wall + @day), wall)
+  end
 
   # A wall reading is shown at the offset of each stretch of the clock
   # within a day either side of it (an offset is less than a day) in which
@@ -190,8 +224,9 @@ defmodule Tempo.Zone do
     stretches
     |> Enum.chunk_every(2, 1, :discard)
     |> Enum.find_value(fn [{_, change, before}, {change, _, later}] ->
-      if before < later and change + before <= wall and wall < change + later,
-        do: {:gap, before, later}
+      if before < later and change + before <= wall and wall < change + later do
+        {:gap, before, later}
+      end
     end)
     |> case do
       nil -> raise ArgumentError, "the table of #{name} shows no reading at wall tick #{wall}"
@@ -208,7 +243,9 @@ defmodule Tempo.Zone do
     match?([_ | _], days_skipped_in(table(name, (day + 2) * @day), day, day + 1))
   end
 
-  def day_skipped?(_zone, _shift, _day), do: false
+  def day_skipped?(_zone, _shift, _day) do
+    false
+  end
 
   @doc """
   The days of a span of days, `[first, after_last)` on the day scale, that
@@ -216,10 +253,13 @@ defmodule Tempo.Zone do
   forward from before the day's first reading to after its last.
   """
   @spec days_skipped(t() | nil, shift() | nil, integer(), integer()) :: [integer()]
-  def days_skipped(%__MODULE__{name: name}, nil, first, after_last) when is_binary(name),
-    do: days_skipped_in(table(name, (after_last + 1) * @day), first, after_last)
+  def days_skipped(%__MODULE__{name: name}, nil, first, after_last) when is_binary(name) do
+    days_skipped_in(table(name, (after_last + 1) * @day), first, after_last)
+  end
 
-  def days_skipped(_zone, _shift, _first, _after_last), do: []
+  def days_skipped(_zone, _shift, _first, _after_last) do
+    []
+  end
 
   defp days_skipped_in(table, first, after_last) do
     table
@@ -241,16 +281,21 @@ defmodule Tempo.Zone do
 
   @doc "Whether a zone's clock skips a wall reading."
   @spec skipped?(t(), tick()) :: boolean()
-  def skipped?(%__MODULE__{} = zone, wall), do: match?({:gap, _, _}, offsets_at_wall(zone, wall))
+  def skipped?(%__MODULE__{} = zone, wall) do
+    match?({:gap, _, _}, offsets_at_wall(zone, wall))
+  end
 
   # ── Offsets and moments ───────────────────────────────────────────────
 
   @doc "The offset, in ticks, a zone has at a UTC tick."
   @spec offset_at_utc(t(), tick()) :: tick()
-  def offset_at_utc(%__MODULE__{offset: minutes}, _utc) when is_integer(minutes),
-    do: minutes * 60 * @second
+  def offset_at_utc(%__MODULE__{offset: minutes}, _utc) when is_integer(minutes) do
+    minutes * 60 * @second
+  end
 
-  def offset_at_utc(%__MODULE__{name: name}, utc), do: Table.offset_at(table(name, utc), utc)
+  def offset_at_utc(%__MODULE__{name: name}, utc) do
+    Table.offset_at(table(name, utc), utc)
+  end
 
   @doc """
   The offset a wall reading is placed by: the written shift where there is
@@ -258,8 +303,13 @@ defmodule Tempo.Zone do
   change where the clock skips the reading. No zone and no shift is UTC.
   """
   @spec offset_at_wall(t() | nil, shift() | nil, tick()) :: tick()
-  def offset_at_wall(_zone, shift, _wall) when is_list(shift), do: shift_ticks(shift)
-  def offset_at_wall(nil, nil, _wall), do: 0
+  def offset_at_wall(_zone, shift, _wall) when is_list(shift) do
+    shift_ticks(shift)
+  end
+
+  def offset_at_wall(nil, nil, _wall) do
+    0
+  end
 
   def offset_at_wall(%__MODULE__{} = zone, nil, wall) do
     case offsets_at_wall(zone, wall) do
@@ -312,14 +362,19 @@ defmodule Tempo.Zone do
 
   @doc "The UTC tick of a wall reading in a zone, placed as `offset_at_wall/3` places it."
   @spec utc_of_wall(t() | nil, shift() | nil, tick()) :: tick()
-  def utc_of_wall(zone, shift, wall), do: wall - offset_at_wall(zone, shift, wall)
+  def utc_of_wall(zone, shift, wall) do
+    wall - offset_at_wall(zone, shift, wall)
+  end
 
   @doc "The wall reading of a UTC tick in a zone, with the offset it has there."
   @spec wall_of_utc(t() | nil, shift() | nil, tick()) :: {tick(), tick()}
-  def wall_of_utc(_zone, shift, utc) when is_list(shift),
-    do: {utc + shift_ticks(shift), shift_ticks(shift)}
+  def wall_of_utc(_zone, shift, utc) when is_list(shift) do
+    {utc + shift_ticks(shift), shift_ticks(shift)}
+  end
 
-  def wall_of_utc(nil, nil, utc), do: {utc, 0}
+  def wall_of_utc(nil, nil, utc) do
+    {utc, 0}
+  end
 
   def wall_of_utc(%__MODULE__{} = zone, nil, utc) do
     offset = offset_at_utc(zone, utc)
@@ -345,7 +400,9 @@ defmodule Tempo.Zone do
     end
   end
 
-  def at_showing(term, _zone, _utc), do: term
+  def at_showing(term, _zone, _utc) do
+    term
+  end
 
   @doc """
   The shift of the second showing of a wall reading a zone's clock shows
@@ -359,7 +416,9 @@ defmodule Tempo.Zone do
     end
   end
 
-  def second_showing_of(_zone, _wall), do: nil
+  def second_showing_of(_zone, _wall) do
+    nil
+  end
 
   @doc """
   The UTC tick at which a zone's clock first shows a reading or, where the
@@ -382,7 +441,9 @@ defmodule Tempo.Zone do
     end
   end
 
-  def first_shown(zone, wall) when is_integer(wall), do: utc_of_wall(zone, nil, wall)
+  def first_shown(zone, wall) when is_integer(wall) do
+    utc_of_wall(zone, nil, wall)
+  end
 
   @doc """
   The UTC tick at which a zone's clock first shows a unit of `step` ticks
@@ -414,7 +475,9 @@ defmodule Tempo.Zone do
     end
   end
 
-  def shown_from(_zone, shift, wall, _step) when is_integer(wall), do: wall - shift_ticks(shift)
+  def shown_from(_zone, shift, wall, _step) when is_integer(wall) do
+    wall - shift_ticks(shift)
+  end
 
   @doc """
   Where the unit of the clock that is showing at a UTC tick ends: an hour,
@@ -465,13 +528,24 @@ defmodule Tempo.Zone do
   @spec steady_offset(t(), shift() | nil, tick(), tick()) :: {:ok, tick()} | :changes
   def steady_offset(%__MODULE__{name: name}, shift, start, stop) when is_binary(name) do
     case Table.steady(table(name, stop), start, stop) do
-      {:ok, offset} when is_nil(shift) -> {:ok, offset}
-      {:ok, offset} -> if shift_ticks(shift) == offset, do: {:ok, offset}, else: :changes
-      :changes -> :changes
+      {:ok, offset} when is_nil(shift) ->
+        {:ok, offset}
+
+      {:ok, offset} ->
+        if shift_ticks(shift) == offset do
+          {:ok, offset}
+        else
+          :changes
+        end
+
+      :changes ->
+        :changes
     end
   end
 
-  def steady_offset(_zone, _shift, _start, _stop), do: :changes
+  def steady_offset(_zone, _shift, _start, _stop) do
+    :changes
+  end
 
   # A shift written beside a zone says which of two showings a reading is,
   # and is then the zone's offset there; one that is not the zone's gives a
@@ -480,9 +554,11 @@ defmodule Tempo.Zone do
     unit_start = Integer.floor_div(utc + offset, step) * step
     whole = unit_start + step - offset
 
-    if Table.offset_at(table, whole) == offset,
-      do: whole,
-      else: ended_by_a_change(table, first_change_in(table, utc, whole), unit_start, step)
+    if Table.offset_at(table, whole) == offset do
+      whole
+    else
+      ended_by_a_change(table, first_change_in(table, utc, whole), unit_start, step)
+    end
   end
 
   # The clock changes at a tick within the unit, or as it would have ended:
@@ -491,9 +567,11 @@ defmodule Tempo.Zone do
     offset = Table.offset_at(table, change)
     shown = change + offset
 
-    if shown > unit_start and shown < unit_start + step,
-      do: shown_until(table, offset, change, step),
-      else: change
+    if shown > unit_start and shown < unit_start + step do
+      shown_until(table, offset, change, step)
+    else
+      change
+    end
   end
 
   # The first tick after `from`, and no later than `to`, at which the zone's
@@ -505,7 +583,9 @@ defmodule Tempo.Zone do
     end
   end
 
-  defp table(name, until), do: Table.of(name, until)
+  defp table(name, until) do
+    Table.of(name, until)
+  end
 
   # ── The zone database ─────────────────────────────────────────────────
   #
@@ -550,7 +630,9 @@ defmodule Tempo.Zone do
 
   @doc "Whether the database knows a zone."
   @spec exists?(String.t()) :: boolean()
-  def exists?(name) when is_binary(name), do: known(name) == :ok
+  def exists?(name) when is_binary(name) do
+    known(name) == :ok
+  end
 
   defp known(name) do
     case database().time_zone_period_from_utc_iso_days(iso_days(@probe_seconds), name) do
@@ -559,8 +641,11 @@ defmodule Tempo.Zone do
     end
   end
 
-  defp iso_days(seconds),
-    do: {div(seconds, 86_400), {rem(seconds, 86_400) * @second, 86_400 * @second}}
+  defp iso_days(seconds) do
+    {div(seconds, 86_400), {rem(seconds, 86_400) * @second, 86_400 * @second}}
+  end
 
-  defp whole(value) when is_integer(value), do: value
+  defp whole(value) when is_integer(value) do
+    value
+  end
 end

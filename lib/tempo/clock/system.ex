@@ -7,5 +7,7 @@ defmodule Tempo.Clock.System do
   @behaviour Tempo.Clock
 
   @impl true
-  def utc_now, do: DateTime.utc_now()
+  def utc_now do
+    DateTime.utc_now()
+  end
 end

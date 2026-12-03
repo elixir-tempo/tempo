@@ -107,9 +107,17 @@ defmodule Tempo.Scale do
 
   @doc "Orders two positions of one frame."
   @spec compare(position(), position()) :: :lt | :eq | :gt
-  def compare(a, b) when a < b, do: :lt
-  def compare(a, b) when a > b, do: :gt
-  def compare(_a, _b), do: :eq
+  def compare(a, b) when a < b do
+    :lt
+  end
+
+  def compare(a, b) when a > b do
+    :gt
+  end
+
+  def compare(_a, _b) do
+    :eq
+  end
 
   @doc """
   Whether two half-open extents of one frame share an instant: each starts
@@ -117,16 +125,27 @@ defmodule Tempo.Scale do
   """
   @spec overlap?({position() | nil, position() | nil}, {position() | nil, position() | nil}) ::
           boolean()
-  def overlap?({start_a, stop_a}, {start_b, stop_b}),
-    do: before?(start_a, stop_b) and before?(start_b, stop_a)
+  def overlap?({start_a, stop_a}, {start_b, stop_b}) do
+    before?(start_a, stop_b) and before?(start_b, stop_a)
+  end
 
-  defp before?(nil, _stop), do: true
-  defp before?(_start, nil), do: true
-  defp before?(start, stop), do: start < stop
+  defp before?(nil, _stop) do
+    true
+  end
+
+  defp before?(_start, nil) do
+    true
+  end
+
+  defp before?(start, stop) do
+    start < stop
+  end
 
   @doc "The ticks in a day."
   @spec ticks_per_day() :: 86_400_000_000
-  def ticks_per_day, do: @day
+  def ticks_per_day do
+    @day
+  end
 
   # ── A value on a line ─────────────────────────────────────────────────
 
@@ -166,15 +185,20 @@ defmodule Tempo.Scale do
   # neither skips nor repeats any of a reading an hour long or less. Two
   # questions of the zone answer it, where finding a change asks several
   # (`clock_start/5`, `clock_end/5`), and most readings are nowhere near one.
-  defp steady_reading(wall, [_ | _], %Zone{name: name} = zone, nil, :utc) when is_binary(name),
-    do: Zone.steady_offset(zone, nil, wall - @day, wall + @day)
+  defp steady_reading(wall, [_ | _], %Zone{name: name} = zone, nil, :utc) when is_binary(name) do
+    Zone.steady_offset(zone, nil, wall - @day, wall + @day)
+  end
 
-  defp steady_reading(_wall, _clock_units, _zone, _shift, _frame), do: :changes
+  defp steady_reading(_wall, _clock_units, _zone, _shift, _frame) do
+    :changes
+  end
 
   # A reading of the clock begins where the clock first shows it, which for
   # an hour whose start a zone's clock skips is where the clock comes out of
   # the gap. A written shift says the moment itself.
-  defp clock_start(wall, [_ | _], %Zone{} = zone, nil, :utc), do: Zone.first_shown(zone, wall)
+  defp clock_start(wall, [_ | _], %Zone{} = zone, nil, :utc) do
+    Zone.first_shown(zone, wall)
+  end
 
   # A shift beside a zone says which showing of the reading is meant, and
   # the reading begins where the zone's clock shows it so.
@@ -186,19 +210,29 @@ defmodule Tempo.Scale do
     end
   end
 
-  defp clock_start(wall, _clock_units, zone, shift, frame), do: placed(wall, zone, shift, frame)
+  defp clock_start(wall, _clock_units, zone, shift, frame) do
+    placed(wall, zone, shift, frame)
+  end
 
   # A reading of the clock ends where the clock leaves it, which in a zone
   # is not always one unit on: the clock may skip a part of it, or show a
   # part of it twice (`Tempo.Zone.unit_end/4`). A part of a second is below
   # any change of a clock.
-  defp clock_end(start, ticks, zone, shift, :utc) when ticks >= @ticks_in_a_second,
-    do: Zone.unit_end(zone, shift, start, ticks)
+  defp clock_end(start, ticks, zone, shift, :utc) when ticks >= @ticks_in_a_second do
+    Zone.unit_end(zone, shift, start, ticks)
+  end
 
-  defp clock_end(start, ticks, _zone, _shift, _frame), do: start + ticks
+  defp clock_end(start, ticks, _zone, _shift, _frame) do
+    start + ticks
+  end
 
-  defp placed(wall, _zone, _shift, :floating), do: wall
-  defp placed(wall, zone, shift, :utc), do: Zone.utc_of_wall(zone, shift, wall)
+  defp placed(wall, _zone, _shift, :floating) do
+    wall
+  end
+
+  defp placed(wall, zone, shift, :utc) do
+    Zone.utc_of_wall(zone, shift, wall)
+  end
 
   defp clock_ticks(clock_units) do
     Enum.reduce(clock_units, 0, fn
@@ -247,7 +281,9 @@ defmodule Tempo.Scale do
     end
   end
 
-  defp cycle_days([], _calendar), do: {:ok, 0}
+  defp cycle_days([], _calendar) do
+    {:ok, 0}
+  end
 
   defp cycle_days([{:month, month} | rest], calendar) do
     with {:ok, before} <- days_before(calendar, month),
@@ -264,7 +300,9 @@ defmodule Tempo.Scale do
     with {:ok, within} <- cycle_days(rest, calendar), do: {:ok, (week - 1) * 7 + within}
   end
 
-  defp cycle_days(_units, _calendar), do: {:error, :needs_a_year}
+  defp cycle_days(_units, _calendar) do
+    {:error, :needs_a_year}
+  end
 
   # The most days the months before a month have in any year.
   defp days_before(calendar, month) do
@@ -284,15 +322,21 @@ defmodule Tempo.Scale do
     end
   end
 
-  defp cycle_step({:week, _}, _calendar), do: {:ok, 7 * @day}
+  defp cycle_step({:week, _}, _calendar) do
+    {:ok, 7 * @day}
+  end
 
-  defp cycle_step({unit, _}, _calendar) when unit in [:day, :day_of_week, :day_of_year],
-    do: {:ok, @day}
+  defp cycle_step({unit, _}, _calendar) when unit in [:day, :day_of_week, :day_of_year] do
+    {:ok, @day}
+  end
 
-  defp cycle_step({:microsecond, {_, precision}}, _calendar),
-    do: {:ok, Integer.pow(10, 6 - precision)}
+  defp cycle_step({:microsecond, {_, precision}}, _calendar) do
+    {:ok, Integer.pow(10, 6 - precision)}
+  end
 
-  defp cycle_step({unit, _}, _calendar), do: {:ok, Unit.ticks(unit)}
+  defp cycle_step({unit, _}, _calendar) do
+    {:ok, Unit.ticks(unit)}
+  end
 
   @doc """
   The length of a cycle in ticks: the day for a time of day, the week for a
@@ -317,12 +361,21 @@ defmodule Tempo.Scale do
     end
   end
 
-  def cycle_length(:day_of_week, calendar),
-    do: {:ok, Tempo.Calendar.days_in_week(calendar) * @day}
+  def cycle_length(:day_of_week, calendar) do
+    {:ok, Tempo.Calendar.days_in_week(calendar) * @day}
+  end
 
-  def cycle_length(:week, _calendar), do: {:ok, 53 * 7 * @day}
-  def cycle_length(:day_of_year, calendar), do: cycle_length(:month, calendar)
-  def cycle_length(_clock, _calendar), do: {:ok, @day}
+  def cycle_length(:week, _calendar) do
+    {:ok, 53 * 7 * @day}
+  end
+
+  def cycle_length(:day_of_year, calendar) do
+    cycle_length(:month, calendar)
+  end
+
+  def cycle_length(_clock, _calendar) do
+    {:ok, @day}
+  end
 
   defp longest_month(calendar, months) do
     1..months
@@ -350,8 +403,13 @@ defmodule Tempo.Scale do
       clock_part(clock, resolution)
   end
 
-  defp unit_of({:microsecond, _}), do: :microsecond
-  defp unit_of(unit), do: unit
+  defp unit_of({:microsecond, _}) do
+    :microsecond
+  end
+
+  defp unit_of(unit) do
+    unit
+  end
 
   defp cycle_date(days, :month, calendar) do
     month =
@@ -363,16 +421,32 @@ defmodule Tempo.Scale do
     [month: month, day: days - before + 1]
   end
 
-  defp cycle_date(days, :week, _calendar),
-    do: [week: div(days, 7) + 1, day_of_week: rem(days, 7) + 1]
+  defp cycle_date(days, :week, _calendar) do
+    [week: div(days, 7) + 1, day_of_week: rem(days, 7) + 1]
+  end
 
-  defp cycle_date(days, :day, _calendar), do: [day: days + 1]
-  defp cycle_date(days, :day_of_week, _calendar), do: [day_of_week: days + 1]
-  defp cycle_date(days, :day_of_year, _calendar), do: [day_of_year: days + 1]
-  defp cycle_date(_days, _clock, _calendar), do: []
+  defp cycle_date(days, :day, _calendar) do
+    [day: days + 1]
+  end
+
+  defp cycle_date(days, :day_of_week, _calendar) do
+    [day_of_week: days + 1]
+  end
+
+  defp cycle_date(days, :day_of_year, _calendar) do
+    [day_of_year: days + 1]
+  end
+
+  defp cycle_date(_days, _clock, _calendar) do
+    []
+  end
 
   defp clock_part(_clock, resolution)
-       when resolution in [:month, :week, :day, :day_of_week, :day_of_year], do: []
+       when resolution in [:month, :week, :day, :day_of_week, :day_of_year] do
+    []
+  end
 
-  defp clock_part(clock, resolution), do: clock_at(clock, resolution)
+  defp clock_part(clock, resolution) do
+    clock_at(clock, resolution)
+  end
 end

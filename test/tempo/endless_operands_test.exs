@@ -214,7 +214,11 @@ defmodule Tempo.EndlessOperandsTest do
           operation <- [:difference, :symmetric_difference] do
         {:ok, frame, pa, pb} = Algebra.aligned(x, y, [])
         whole = apply(Algebra, operation, [pa, pb, frame])
-        one_at_a_time = operation |> Algebra.swept(pa, pb) |> Enum.to_list()
+
+        one_at_a_time =
+          operation
+          |> Algebra.swept(pa, pb)
+          |> Enum.to_list()
 
         assert joined(one_at_a_time) == joined(whole)
       end
@@ -256,7 +260,10 @@ defmodule Tempo.EndlessOperandsTest do
 
   defp covered(set) do
     {:ok, frame, positioned} = Algebra.positioned(set, [])
-    positioned |> Algebra.covered(1, frame) |> Enum.map(&{&1.start, &1.stop})
+
+    positioned
+    |> Algebra.covered(1, frame)
+    |> Enum.map(&{&1.start, &1.stop})
   end
 
   # Extents in order, with those that abut made one.

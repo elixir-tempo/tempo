@@ -45,7 +45,9 @@ defmodule Tempo.Measure do
 
   @doc "The duration an expression covers, in its own unit."
   @spec duration(Tempo.t() | Duration.t()) :: Duration.t() | :infinity | {:error, Exception.t()}
-  def duration(%Duration{} = duration), do: {:error, conversion(duration, :bare_duration)}
+  def duration(%Duration{} = duration) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   def duration(%Tempo{form: {:value, units}} = value) do
     cond do
@@ -57,23 +59,32 @@ defmodule Tempo.Measure do
     end
   end
 
-  def duration(%Tempo{} = expression), do: covered_duration(expression)
+  def duration(%Tempo{} = expression) do
+    covered_duration(expression)
+  end
 
   # An hour, a minute or a second in a named zone is as long as the zone's
   # clock shows it, which is not always one of it: half an hour where the
   # clock skips the other half.
-  defp shown_by_a_clock?(%Tempo{zone: %Tempo.Zone{name: name}}, units) when is_binary(name),
-    do: Unit.concrete?(units) and Unit.resolution(units) in [:hour, :minute, :second]
+  defp shown_by_a_clock?(%Tempo{zone: %Tempo.Zone{name: name}}, units) when is_binary(name) do
+    Unit.concrete?(units) and Unit.resolution(units) in [:hour, :minute, :second]
+  end
 
-  defp shown_by_a_clock?(_value, _units), do: false
+  defp shown_by_a_clock?(_value, _units) do
+    false
+  end
 
-  defp unit_duration({:group, {_nth, [{unit, size}]}}),
-    do: Duration.multiply(Shift.one(unit), size)
+  defp unit_duration({:group, {_nth, [{unit, size}]}}) do
+    Duration.multiply(Shift.one(unit), size)
+  end
 
-  defp unit_duration({:microsecond, {_, precision}}),
-    do: %Duration{units: [second: 0, microsecond: {Integer.pow(10, 6 - precision), precision}]}
+  defp unit_duration({:microsecond, {_, precision}}) do
+    %Duration{units: [second: 0, microsecond: {Integer.pow(10, 6 - precision), precision}]}
+  end
 
-  defp unit_duration({unit, _held}), do: Shift.one(unit)
+  defp unit_duration({unit, _held}) do
+    Shift.one(unit)
+  end
 
   defp covered_duration(expression) do
     case measure(expression) do
@@ -101,11 +112,18 @@ defmodule Tempo.Measure do
       nil when unit in [:hour, :minute, :second] ->
         clock_length(
           unit,
-          covered |> Enum.map(fn {start, stop} -> stop - start end) |> Enum.sum()
+          covered
+          |> Enum.map(fn {start, stop} -> stop - start end)
+          |> Enum.sum()
         )
 
       nil ->
-        counted_in(unit, counts |> Enum.map(&elem(&1, 1)) |> Enum.sum())
+        counted_in(
+          unit,
+          counts
+          |> Enum.map(&elem(&1, 1))
+          |> Enum.sum()
+        )
 
       error ->
         error
@@ -142,9 +160,13 @@ defmodule Tempo.Measure do
   # A unit that is a label (a quarter, a day of the week) is counted in the
   # unit it is found by, and the count is of that unit: an interval of one
   # quarter is three months counted, and is three months.
-  defp counted_in(unit, count), do: Duration.multiply(Shift.one(Unit.grain(unit)), count)
+  defp counted_in(unit, count) do
+    Duration.multiply(Shift.one(Unit.grain(unit)), count)
+  end
 
-  defp count({start, stop}, {:microsecond, _}, _frame, _expression), do: {:ok, stop - start}
+  defp count({start, stop}, {:microsecond, _}, _frame, _expression) do
+    {:ok, stop - start}
+  end
 
   defp count({start, stop}, unit, frame, expression) do
     cond do
@@ -157,7 +179,16 @@ defmodule Tempo.Measure do
 
   defp scaled_count(span, unit, frame, expression) do
     with {:ok, years} <- walk_count(span, :year, frame, expression),
-         do: {:ok, div(years, if(unit == :decade, do: 10, else: 100))}
+         do:
+           {:ok,
+            div(
+              years,
+              if unit == :decade do
+                10
+              else
+                100
+              end
+            )}
   end
 
   defp walk_count(span, unit, frame, expression) do
@@ -168,21 +199,36 @@ defmodule Tempo.Measure do
   end
 
   # The unit an expression is written to: its finest end or member.
-  defp resolution(%Tempo{form: {:value, units}}), do: finest_unit(units)
+  defp resolution(%Tempo{form: {:value, units}}) do
+    finest_unit(units)
+  end
 
-  defp resolution(%Tempo{form: {:span, from, to}}),
-    do: [from, to] |> Enum.reject(&(&1 == :open)) |> Enum.map(&resolution/1) |> finest()
+  defp resolution(%Tempo{form: {:span, from, to}}) do
+    [from, to]
+    |> Enum.reject(&(&1 == :open))
+    |> Enum.map(&resolution/1)
+    |> finest()
+  end
 
-  defp resolution(%Duration{units: units}), do: finest_unit(units)
+  defp resolution(%Duration{units: units}) do
+    finest_unit(units)
+  end
 
-  defp resolution(%Tempo{form: {:every, first, _, _}}), do: resolution(first)
+  defp resolution(%Tempo{form: {:every, first, _, _}}) do
+    resolution(first)
+  end
 
-  defp resolution(%Tempo{form: {_kind, members}}),
-    do: members |> Enum.map(&resolution/1) |> finest()
+  defp resolution(%Tempo{form: {_kind, members}}) do
+    members
+    |> Enum.map(&resolution/1)
+    |> finest()
+  end
 
   # An exclusion's resolution counts: what it cuts from a member is
   # counted in its unit, June less the 15th in days.
-  defp resolution({:except, member}), do: resolution(member)
+  defp resolution({:except, member}) do
+    resolution(member)
+  end
 
   defp finest_unit(units) do
     case List.last(units) do
@@ -195,11 +241,25 @@ defmodule Tempo.Measure do
   # There is no unit of one season. A meteorological season is whole months
   # and is counted in them; an astronomical one begins and ends within a
   # month and is counted in days.
-  defp season_unit(season), do: if(Season.abstract?(season), do: :month, else: :day)
+  defp season_unit(season) do
+    if Season.abstract?(season) do
+      :month
+    else
+      :day
+    end
+  end
 
-  defp finest(units), do: Enum.max_by(units, &index/1)
-  defp index({:microsecond, precision}), do: 100 + precision
-  defp index(unit), do: Unit.rank(Unit.grain(unit)) || 0
+  defp finest(units) do
+    Enum.max_by(units, &index/1)
+  end
+
+  defp index({:microsecond, precision}) do
+    100 + precision
+  end
+
+  defp index(unit) do
+    Unit.rank(Unit.grain(unit)) || 0
+  end
 
   @doc """
   The duration from the start of one value to the start of another: in
@@ -402,10 +462,13 @@ defmodule Tempo.Measure do
     {unit, 0}
   end
 
-  defp ordered(start, stop, _from, _to) when start < stop, do: :ok
+  defp ordered(start, stop, _from, _to) when start < stop do
+    :ok
+  end
 
-  defp ordered(_start, _stop, from, to),
-    do: {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :order)}
+  defp ordered(_start, _stop, from, to) do
+    {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :order)}
+  end
 
   # ── Measuring ─────────────────────────────────────────────────────────
 
@@ -413,28 +476,51 @@ defmodule Tempo.Measure do
   @spec measure(Tempo.t()) ::
           {:ok, :infinity | {integer(), integer(), Algebra.frame(), [{integer(), integer()}]}}
           | {:error, Exception.t()}
-  def measure(%Tempo{form: {:every, _, :infinity, _}}), do: {:ok, :infinity}
+  def measure(%Tempo{form: {:every, _, :infinity, _}}) do
+    {:ok, :infinity}
+  end
 
   def measure(%Tempo{} = expression) do
     with :ok <- Spans.whole(expression) do
-      if open?(expression), do: {:ok, :infinity}, else: measured(expression)
+      if open?(expression) do
+        {:ok, :infinity}
+      else
+        measured(expression)
+      end
     end
   end
 
   defp measured(expression) do
     with {:ok, frame, positioned} <- Algebra.positioned(expression, []) do
-      covered = positioned |> Algebra.covered(1, frame) |> Enum.map(&{&1.start, &1.stop})
-      ticks = covered |> Enum.map(fn {s, e} -> e - s end) |> Enum.sum()
-      {:ok, {ticks, covered |> Enum.map(&elem(&1, 0)) |> Enum.min(fn -> 0 end), frame, covered}}
+      covered =
+        positioned
+        |> Algebra.covered(1, frame)
+        |> Enum.map(&{&1.start, &1.stop})
+
+      ticks =
+        covered
+        |> Enum.map(fn {s, e} -> e - s end)
+        |> Enum.sum()
+
+      {:ok,
+       {ticks,
+        covered
+        |> Enum.map(&elem(&1, 0))
+        |> Enum.min(fn -> 0 end), frame, covered}}
     end
   end
 
-  defp open?(%Tempo{form: {:span, from, to}}), do: from == :open or to == :open
+  defp open?(%Tempo{form: {:span, from, to}}) do
+    from == :open or to == :open
+  end
 
-  defp open?(%Tempo{form: {kind, members}}) when kind in [:all, :one],
-    do: Enum.any?(members, &open?/1)
+  defp open?(%Tempo{form: {kind, members}}) when kind in [:all, :one] do
+    Enum.any?(members, &open?/1)
+  end
 
-  defp open?(_expression), do: false
+  defp open?(_expression) do
+    false
+  end
 
   # ── Predicates ────────────────────────────────────────────────────────
 
@@ -454,10 +540,13 @@ defmodule Tempo.Measure do
     end
   end
 
-  def holds?(_comparison, %Duration{} = duration, _by),
-    do: {:error, conversion(duration, :bare_duration)}
+  def holds?(_comparison, %Duration{} = duration, _by) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
-  def holds?(_comparison, %Tempo{}, by), do: {:error, conversion(by, :not_a_duration)}
+  def holds?(_comparison, %Tempo{}, by) do
+    {:error, conversion(by, :not_a_duration)}
+  end
 
   # An exact duration is its ticks anywhere; a month or a year is laid from the start.
   defp laid(duration, start, frame, expression) do
@@ -469,13 +558,31 @@ defmodule Tempo.Measure do
     end
   end
 
-  defp compared(_comparison, _ticks, {:error, _} = error), do: error
-  defp compared(:at_least, ticks, {:ok, length}), do: ticks >= length
-  defp compared(:at_most, ticks, {:ok, length}), do: ticks <= length
-  defp compared(:exactly, ticks, {:ok, length}), do: ticks == length
-  defp compared(:longer, ticks, {:ok, length}), do: ticks > length
-  defp compared(:shorter, ticks, {:ok, length}), do: ticks < length
+  defp compared(_comparison, _ticks, {:error, _} = error) do
+    error
+  end
 
-  defp conversion(expression, reason),
-    do: ConversionError.exception(value: expression, reason: reason)
+  defp compared(:at_least, ticks, {:ok, length}) do
+    ticks >= length
+  end
+
+  defp compared(:at_most, ticks, {:ok, length}) do
+    ticks <= length
+  end
+
+  defp compared(:exactly, ticks, {:ok, length}) do
+    ticks == length
+  end
+
+  defp compared(:longer, ticks, {:ok, length}) do
+    ticks > length
+  end
+
+  defp compared(:shorter, ticks, {:ok, length}) do
+    ticks < length
+  end
+
+  defp conversion(expression, reason) do
+    ConversionError.exception(value: expression, reason: reason)
+  end
 end

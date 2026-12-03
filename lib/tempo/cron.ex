@@ -85,7 +85,9 @@ defmodule Tempo.Cron do
       {:ok, "R/2026Y6M1D/P1M/FL{1,2,3,4,5}KT9H0MN"}
 
       iex> {:ok, quarter_hours} = Tempo.Cron.parse("*/15 * * * *", from: ~o"2026-06-01T00:00:00")
-      iex> quarter_hours |> Tempo.to_interval!(within: ~o"2026-06-01T00") |> Tempo.IntervalSet.count()
+      iex> quarter_hours
+      ...> |> Tempo.to_interval!(within: ~o"2026-06-01T00")
+      ...> |> Tempo.IntervalSet.count()
       4
 
       iex> {:ok, mondays} = Tempo.Cron.parse("0 9 * * 1")
@@ -106,8 +108,9 @@ defmodule Tempo.Cron do
     end
   end
 
-  def parse(other, _options),
-    do: {:error, ArgumentError.exception("a cron expression is text, not #{inspect(other)}")}
+  def parse(other, _options) do
+    {:error, ArgumentError.exception("a cron expression is text, not #{inspect(other)}")}
+  end
 
   @doc """
   `parse/2`, returning the recurrence or raising.
@@ -126,7 +129,10 @@ defmodule Tempo.Cron do
 
   ### Examples
 
-      iex> "0 0 1 1 *" |> Tempo.Cron.parse!(from: ~o"2026-01-01") |> Tempo.to_interval!(within: ~o"2026/2027") |> Tempo.IntervalSet.count()
+      iex> "0 0 1 1 *"
+      ...> |> Tempo.Cron.parse!(from: ~o"2026-01-01")
+      ...> |> Tempo.to_interval!(within: ~o"2026/2027")
+      ...> |> Tempo.IntervalSet.count()
       2
 
   """
@@ -174,14 +180,26 @@ defmodule Tempo.Cron do
   end
 
   # A field's values, or :any for `*`.
-  defp field(_name, "*"), do: {:ok, :any}
-  defp field(_name, "?"), do: {:ok, :any}
+  defp field(_name, "*") do
+    {:ok, :any}
+  end
 
-  defp field(:year, text), do: listed(text, 1..9999, &named(:year, &1))
+  defp field(_name, "?") do
+    {:ok, :any}
+  end
+
+  defp field(:year, text) do
+    listed(text, 1..9999, &named(:year, &1))
+  end
 
   # The last day of the month, its last weekday, and the weekday nearest a day.
-  defp field(:day, "L"), do: {:ok, [-1]}
-  defp field(:day, "LW"), do: {:ok, {:either, [%{bymonthday: [-1], roll: :preceding}]}}
+  defp field(:day, "L") do
+    {:ok, [-1]}
+  end
+
+  defp field(:day, "LW") do
+    {:ok, {:either, [%{bymonthday: [-1], roll: :preceding}]}}
+  end
 
   defp field(:day, text) when binary_part(text, byte_size(text), -1) == "W" do
     case Integer.parse(text) do
@@ -202,7 +220,9 @@ defmodule Tempo.Cron do
     end
   end
 
-  defp field(name, text), do: plain_field(name, text)
+  defp field(name, text) do
+    plain_field(name, text)
+  end
 
   defp numbered(day, nth, text) do
     case named(:day_of_week, day) do
@@ -218,7 +238,11 @@ defmodule Tempo.Cron do
     range = Keyword.fetch!(@fields, name)
 
     with {:ok, values} <- listed(text, range, &named(name, &1)) do
-      {:ok, values |> Enum.map(&sunday(name, &1)) |> Enum.uniq() |> Enum.sort()}
+      {:ok,
+       values
+       |> Enum.map(&sunday(name, &1))
+       |> Enum.uniq()
+       |> Enum.sort()}
     end
   end
 
@@ -246,7 +270,9 @@ defmodule Tempo.Cron do
     end
   end
 
-  defp bounds("*", range, _read), do: {:ok, range.first, range.last}
+  defp bounds("*", range, _read) do
+    {:ok, range.first, range.last}
+  end
 
   defp bounds(body, range, read) do
     case String.split(body, "-", parts: 2) do
@@ -258,10 +284,17 @@ defmodule Tempo.Cron do
     end
   end
 
-  defp in_range(first, last, range) when first <= last,
-    do: if(first in range and last in range, do: {:ok, first, last}, else: :error)
+  defp in_range(first, last, range) when first <= last do
+    if first in range and last in range do
+      {:ok, first, last}
+    else
+      :error
+    end
+  end
 
-  defp in_range(_first, _last, _range), do: :error
+  defp in_range(_first, _last, _range) do
+    :error
+  end
 
   defp named(name, text) do
     case Integer.parse(text) do
@@ -284,11 +317,18 @@ defmodule Tempo.Cron do
     end
   end
 
-  defp name_index(_name, _text), do: :error
+  defp name_index(_name, _text) do
+    :error
+  end
 
   # Cron's Sunday, 0 or 7, as ISO 8601's 7.
-  defp sunday(:day_of_week, 0), do: 7
-  defp sunday(_name, value), do: value
+  defp sunday(:day_of_week, 0) do
+    7
+  end
+
+  defp sunday(_name, value) do
+    value
+  end
 
   # ── Recurrences ───────────────────────────────────────────────────────
 
@@ -309,13 +349,33 @@ defmodule Tempo.Cron do
   # where the two day fields agree on what they restrict, one for each field
   # where both are restricted (POSIX fires on either), and one for each day
   # an extension may fall on.
-  defp days({:either, by_month}, {:either, by_week}), do: by_month ++ by_week
-  defp days({:either, by_month}, :any), do: by_month
-  defp days(:any, {:either, by_week}), do: by_week
-  defp days({:either, by_month}, dow), do: by_month ++ [[day_of_week: dow]]
-  defp days(dom, {:either, by_week}), do: [[day: dom]] ++ by_week
-  defp days(dom, dow) when dom != :any and dow != :any, do: [[day: dom], [day_of_week: dow]]
-  defp days(dom, dow), do: [[day: dom, day_of_week: dow]]
+  defp days({:either, by_month}, {:either, by_week}) do
+    by_month ++ by_week
+  end
+
+  defp days({:either, by_month}, :any) do
+    by_month
+  end
+
+  defp days(:any, {:either, by_week}) do
+    by_week
+  end
+
+  defp days({:either, by_month}, dow) do
+    by_month ++ [[day_of_week: dow]]
+  end
+
+  defp days(dom, {:either, by_week}) do
+    [[day: dom]] ++ by_week
+  end
+
+  defp days(dom, dow) when dom != :any and dow != :any do
+    [[day: dom], [day_of_week: dow]]
+  end
+
+  defp days(dom, dow) do
+    [[day: dom, day_of_week: dow]]
+  end
 
   defp each_recurrence(days, fields, year, options) do
     Enum.reduce_while(days, {:ok, []}, fn day, {:ok, built} ->
@@ -326,10 +386,13 @@ defmodule Tempo.Cron do
     end)
   end
 
-  defp one_or_all([one]), do: {:ok, one}
+  defp one_or_all([one]) do
+    {:ok, one}
+  end
 
-  defp one_or_all([first | _] = several),
-    do: {:ok, %Tempo{form: {:all, several}, calendar: first.calendar, metadata: first.metadata}}
+  defp one_or_all([first | _] = several) do
+    {:ok, %Tempo{form: {:all, several}, calendar: first.calendar, metadata: first.metadata}}
+  end
 
   # A day an extension names is a part of the rule as RFC 5545 writes it,
   # and stands as a restricted day of the month for the cadence.
@@ -337,12 +400,22 @@ defmodule Tempo.Cron do
     rule(fields ++ [day: :extension], day, year, options)
   end
 
-  defp recurrence(fields, day, year, options), do: rule(fields ++ day, %{}, year, options)
+  defp recurrence(fields, day, year, options) do
+    rule(fields ++ day, %{}, year, options)
+  end
 
   defp rule(fields, day, year, options) do
     restricted = Enum.reject(fields, fn {_, values} -> values == :any end)
-    finest = fields |> hd() |> elem(0)
-    coarsest = restricted |> Enum.map(&elem(&1, 0)) |> Enum.max_by(&order/1, fn -> finest end)
+
+    finest =
+      fields
+      |> hd()
+      |> elem(0)
+
+    coarsest =
+      restricted
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.max_by(&order/1, fn -> finest end)
 
     {cadence, parts} =
       case restricted do
@@ -355,7 +428,11 @@ defmodule Tempo.Cron do
       end
 
     {roll, day} = Map.pop(day, :roll)
-    rule = %{freq: cadence} |> Map.merge(parts_as_rule(parts)) |> Map.merge(day)
+
+    rule =
+      %{freq: cadence}
+      |> Map.merge(parts_as_rule(parts))
+      |> Map.merge(day)
 
     rule
     |> RRule.from_rule(options)
@@ -375,7 +452,12 @@ defmodule Tempo.Cron do
     end)
     |> Enum.sort_by(fn {name, _} -> -order(name) end)
     |> Enum.map(fn {name, values} ->
-      {name, if(match?([_], values), do: hd(values), else: values)}
+      {name,
+       if match?([_], values) do
+         hd(values)
+       else
+         values
+       end}
     end)
     |> with_years(year)
   end
@@ -383,7 +465,9 @@ defmodule Tempo.Cron do
   # The weekday nearest a day, and the last weekday of a month, are that day
   # rolled to a weekday: the roll stands after the day and before the times
   # of day on it.
-  defp rolled(read, nil), do: read
+  defp rolled(read, nil) do
+    read
+  end
 
   defp rolled({:ok, %Tempo{form: {:every, first, bound, parts}} = recurrence}, convention) do
     {days, times} =
@@ -395,7 +479,9 @@ defmodule Tempo.Cron do
     })
   end
 
-  defp rolled({:error, _exception} = error, _convention), do: error
+  defp rolled({:error, _exception} = error, _convention) do
+    error
+  end
 
   # The last weekday of a month is found among its days, and the times of
   # day are times on it: where a position would count among the times too,
@@ -418,31 +504,83 @@ defmodule Tempo.Cron do
     end
   end
 
-  defp day_before_times(read), do: read
+  defp day_before_times(read) do
+    read
+  end
 
   # A `*` day of the week constrains nothing, and a `*` day of the month
   # constrains nothing beside a restricted day of the week.
-  defp unconstrained?({:day_of_week, :any}, _restricted), do: true
-  defp unconstrained?({:day, :any}, restricted), do: Keyword.has_key?(restricted, :day_of_week)
-  defp unconstrained?(_field, _restricted), do: false
+  defp unconstrained?({:day_of_week, :any}, _restricted) do
+    true
+  end
 
-  defp order(:second), do: 0
-  defp order(:minute), do: 1
-  defp order(:hour), do: 2
-  defp order(:day), do: 3
-  defp order(:day_of_week), do: 3
-  defp order(:month), do: 4
+  defp unconstrained?({:day, :any}, restricted) do
+    Keyword.has_key?(restricted, :day_of_week)
+  end
 
-  defp cadence_above(:second, _restricted), do: :minute
-  defp cadence_above(:minute, _), do: :hour
-  defp cadence_above(:hour, _), do: :day
-  defp cadence_above(:day, _), do: :month
-  defp cadence_above(:day_of_week, _), do: :month
-  defp cadence_above(:month, _), do: :year
+  defp unconstrained?(_field, _restricted) do
+    false
+  end
 
-  defp with_years(parts, nil), do: parts
-  defp with_years(parts, :any), do: parts
-  defp with_years(parts, years), do: [{:year, years} | parts]
+  defp order(:second) do
+    0
+  end
+
+  defp order(:minute) do
+    1
+  end
+
+  defp order(:hour) do
+    2
+  end
+
+  defp order(:day) do
+    3
+  end
+
+  defp order(:day_of_week) do
+    3
+  end
+
+  defp order(:month) do
+    4
+  end
+
+  defp cadence_above(:second, _restricted) do
+    :minute
+  end
+
+  defp cadence_above(:minute, _) do
+    :hour
+  end
+
+  defp cadence_above(:hour, _) do
+    :day
+  end
+
+  defp cadence_above(:day, _) do
+    :month
+  end
+
+  defp cadence_above(:day_of_week, _) do
+    :month
+  end
+
+  defp cadence_above(:month, _) do
+    :year
+  end
+
+  defp with_years(parts, nil) do
+    parts
+  end
+
+  defp with_years(parts, :any) do
+    parts
+  end
+
+  defp with_years(parts, years) do
+    [{:year, years} | parts]
+  end
 
   # The parts in RRule's vocabulary, which lowers them with the same code.
   defp parts_as_rule(parts) do
@@ -457,5 +595,7 @@ defmodule Tempo.Cron do
     end)
   end
 
-  defp argument(message), do: ArgumentError.exception(message)
+  defp argument(message) do
+    ArgumentError.exception(message)
+  end
 end

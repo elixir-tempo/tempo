@@ -12,12 +12,18 @@ defmodule Tempo.DomainTest do
 
   alias Tempo.{Interval, IntervalSet}
 
-  defp years({:ok, set}), do: years(set)
+  defp years({:ok, set}) do
+    years(set)
+  end
 
   defp years(set) do
     set
     |> IntervalSet.members()
-    |> Enum.map(&(&1 |> Interval.from() |> Tempo.year()))
+    |> Enum.map(
+      &(&1
+        |> Interval.from()
+        |> Tempo.year())
+    )
     |> Enum.sort()
   end
 
@@ -32,14 +38,19 @@ defmodule Tempo.DomainTest do
     mawlid
   end
 
-  defp gregorian_starts(text, window) when is_binary(text),
-    do: gregorian_starts(Tempo.from_iso8601!(text), window)
+  defp gregorian_starts(text, window) when is_binary(text) do
+    gregorian_starts(Tempo.from_iso8601!(text), window)
+  end
 
   defp gregorian_starts(%Tempo{} = recurrence, window) do
     {:ok, set} = Tempo.to_interval(recurrence, within: window)
 
     for interval <- IntervalSet.members(set) do
-      {:ok, date} = interval |> Interval.from() |> Tempo.to_date()
+      {:ok, date} =
+        interval
+        |> Interval.from()
+        |> Tempo.to_date()
+
       Date.convert!(date, Calendar.ISO)
     end
   end
@@ -286,17 +297,34 @@ defmodule Tempo.DomainTest do
 
   describe "a filter of years" do
     # Even and odd by the year's number, leap and common by `Date`.
-    defp kept_by(:even, year), do: rem(year, 2) == 0
-    defp kept_by(:odd, year), do: rem(year, 2) != 0
-    defp kept_by(:leap, year), do: Date.leap_year?(Date.new!(year, 1, 1))
-    defp kept_by(:common, year), do: not Date.leap_year?(Date.new!(year, 1, 1))
+    defp kept_by(:even, year) do
+      rem(year, 2) == 0
+    end
 
-    defp christmas, do: every(:year) |> on(month: 12, day: 25)
+    defp kept_by(:odd, year) do
+      rem(year, 2) != 0
+    end
+
+    defp kept_by(:leap, year) do
+      Date.leap_year?(Date.new!(year, 1, 1))
+    end
+
+    defp kept_by(:common, year) do
+      not Date.leap_year?(Date.new!(year, 1, 1))
+    end
+
+    defp christmas do
+      every(:year)
+      |> on(month: 12, day: 25)
+    end
 
     test "keeps the years of a domain it names" do
       for filter <- [:even, :odd, :leap, :common],
           {first, last} <- [{2000, 2010}, {2096, 2104}] do
-        {:ok, christmas} = christmas() |> in_years(first..last) |> in_years(filter)
+        {:ok, christmas} =
+          christmas()
+          |> in_years(first..last)
+          |> in_years(filter)
 
         assert {filter, first, years(Tempo.to_interval(christmas))} ==
                  {filter, first, Enum.filter(first..last, &kept_by(filter, &1))}
@@ -305,7 +333,9 @@ defmodule Tempo.DomainTest do
 
     test "keeps the years of a window, on a domain with no ends" do
       for filter <- [:even, :odd, :leap, :common] do
-        {:ok, christmas} = christmas() |> in_years(filter)
+        {:ok, christmas} =
+          christmas()
+          |> in_years(filter)
 
         assert {filter, years(Tempo.to_interval(christmas, within: ~o"2000Y/2010Y"))} ==
                  {filter, Enum.filter(2000..2010, &kept_by(filter, &1))}
@@ -371,9 +401,11 @@ defmodule Tempo.DomainTest do
 
       for year <- 2018..2026 do
         expected =
-          if year == 2020,
-            do: [],
-            else: [first_monday_of_may(year)]
+          if year == 2020 do
+            []
+          else
+            [first_monday_of_may(year)]
+          end
 
         {:ok, window} = Tempo.new(year: year)
         {:ok, days} = Tempo.to_interval(early_may, within: window)

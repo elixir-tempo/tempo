@@ -52,8 +52,13 @@ defmodule Tempo.Territory do
     end
   end
 
-  def resolve(%Localize.LanguageTag{} = tag), do: Territory.territory_from_locale(tag)
-  def resolve(value) when is_atom(value), do: resolve(Atom.to_string(value))
+  def resolve(%Localize.LanguageTag{} = tag) do
+    Territory.territory_from_locale(tag)
+  end
+
+  def resolve(value) when is_atom(value) do
+    resolve(Atom.to_string(value))
+  end
 
   def resolve(value) when is_binary(value) do
     with {:error, _} <- Localize.validate_territory(value),
@@ -62,7 +67,9 @@ defmodule Tempo.Territory do
     end
   end
 
-  def resolve(other), do: {:error, not_a_territory(other)}
+  def resolve(other) do
+    {:error, not_a_territory(other)}
+  end
 
   defp not_a_territory(value) do
     ArgumentError.exception(

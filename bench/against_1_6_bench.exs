@@ -38,9 +38,15 @@ end
 
 # The occurrences of a rule: 1.6 converted a recurrence to an interval set.
 occurrences =
-  if two?,
-    do: &Enum.to_list/1,
-    else: fn rule -> rule |> Tempo.to_interval!() |> Tempo.IntervalSet.members() end
+  if two? do
+    &Enum.to_list/1
+  else
+    fn rule ->
+      rule
+      |> Tempo.to_interval!()
+      |> Tempo.IntervalSet.members()
+    end
+  end
 
 texts = [
   "2026-06-15",
@@ -82,7 +88,11 @@ cases =
   %{
     "read ten texts" => fn -> Enum.each(texts, &Tempo.from_iso8601!/1) end,
     "write ten values" => fn -> Enum.each(values, &Tempo.to_iso8601/1) end,
-    "walk the days of a year" => fn -> year |> Enum.flat_map(&Enum.to_list/1) |> length() end,
+    "walk the days of a year" => fn ->
+      year
+      |> Enum.flat_map(&Enum.to_list/1)
+      |> length()
+    end,
     "walk the hours of a day a zone springs forward" => fn -> Enum.count(paris_day) end,
     "relate a month and a day" => fn -> Tempo.relation(june, july_fourth) end,
     "compare a month and a day" => fn -> Tempo.compare(june, july_fourth) end,
@@ -95,7 +105,13 @@ cases =
   )
 
 options = [time: 2, warmup: 0.5, memory_time: 0.5, print: [fast_warning: false]]
-options = if two?, do: options, else: Keyword.put(options, :save, path: results, tag: "1.6.4")
+
+options =
+  if two? do
+    options
+  else
+    Keyword.put(options, :save, path: results, tag: "1.6.4")
+  end
 
 IO.puts("Tempo #{version}")
 suite = Benchee.run(cases, options)
@@ -109,7 +125,12 @@ medians = fn %Benchee.Suite{scenarios: scenarios} ->
 end
 
 if two? and File.exists?(results) do
-  before = results |> File.read!() |> :erlang.binary_to_term() |> medians.()
+  before =
+    results
+    |> File.read!()
+    |> :erlang.binary_to_term()
+    |> medians.()
+
   now = medians.(suite)
   microseconds = fn nanoseconds -> :erlang.float_to_binary(nanoseconds / 1000, decimals: 1) end
   kilobytes = fn bytes -> :erlang.float_to_binary(bytes / 1024, decimals: 1) end

@@ -160,7 +160,8 @@ A selector that depends on a territory is made by `Tempo.workdays/2` or `Tempo.w
 
 ```elixir
 {:ok, workdays} = Tempo.select(~o"2026-06", Tempo.workdays(:US))
-Tempo.IntervalSet.members(workdays) |> length()
+Tempo.IntervalSet.members(workdays)
+|> length()
 ```
 
 > The **workdays** of **June 2026** in the **United States** are Monday to Friday: 22 days.
@@ -238,7 +239,9 @@ occurrences
 {:ok, rule} = Tempo.RRule.parse("FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=5", from: ~o"2022-11-24")
 {:ok, thanksgivings} = Tempo.to_interval(rule)
 
-thanksgivings |> Tempo.IntervalSet.members() |> Enum.map(start_date)
+thanksgivings
+|> Tempo.IntervalSet.members()
+|> Enum.map(start_date)
 ```
 
 ### US Presidential Election Day
@@ -253,7 +256,9 @@ thanksgivings |> Tempo.IntervalSet.members() |> Enum.map(start_date)
 
 {:ok, elections} = Tempo.to_interval(rule)
 
-elections |> Tempo.IntervalSet.members() |> Enum.map(start_date)
+elections
+|> Tempo.IntervalSet.members()
+|> Enum.map(start_date)
 ```
 
 ### Every Friday the 13th
@@ -262,7 +267,9 @@ elections |> Tempo.IntervalSet.members() |> Enum.map(start_date)
 {:ok, rule} = Tempo.RRule.parse("FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13;COUNT=10", from: ~o"1998-02-13")
 {:ok, f13s} = Tempo.to_interval(rule)
 
-f13s |> Tempo.IntervalSet.members() |> Enum.map(start_date)
+f13s
+|> Tempo.IntervalSet.members()
+|> Enum.map(start_date)
 ```
 
 ### Last weekday of every month
@@ -273,7 +280,9 @@ f13s |> Tempo.IntervalSet.members() |> Enum.map(start_date)
 
 {:ok, last_weekdays} = Tempo.to_interval(rule)
 
-last_weekdays |> Tempo.IntervalSet.members() |> Enum.map(start_date)
+last_weekdays
+|> Tempo.IntervalSet.members()
+|> Enum.map(start_date)
 ```
 
 BYSETPOS applies last, picking the Nth element of each month's candidate set.
@@ -451,7 +460,8 @@ bookable =
     Enum.any?(Tempo.IntervalSet.members(mutual), &Tempo.within?(candidate, &1))
   end)
 
-bookable |> Enum.map(&inspect/1)
+bookable
+|> Enum.map(&inspect/1)
 ```
 
 > A **candidate** is **bookable** if **any** mutual-free window **contains** it.

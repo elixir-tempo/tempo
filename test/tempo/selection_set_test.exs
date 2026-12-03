@@ -26,10 +26,16 @@ defmodule Tempo.SelectionSetTest do
       |> Date.range(Date.end_of_month(first))
       |> Enum.filter(&(Date.day_of_week(&1) == weekday))
 
-    if n > 0, do: Enum.at(days, n - 1), else: Enum.at(days, n)
+    if n > 0 do
+      Enum.at(days, n - 1)
+    else
+      Enum.at(days, n)
+    end
   end
 
-  defp month(year, month), do: Tempo.new!(year: year, month: month)
+  defp month(year, month) do
+    Tempo.new!(year: year, month: month)
+  end
 
   defp dates(set) do
     set

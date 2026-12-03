@@ -59,7 +59,10 @@ RFC 5545 has each `BY…` part either add occurrences within a period of the fre
 
 ```elixir
 iex> first = fn rule, from, count ->
-...>   rule |> Tempo.RRule.parse!(from: from) |> Enum.take(count) |> Enum.map(&Tempo.Interval.from/1)
+...>   rule
+...>   |> Tempo.RRule.parse!(from: from)
+...>   |> Enum.take(count)
+...>   |> Enum.map(&Tempo.Interval.from/1)
 ...> end
 iex> first.("FREQ=YEARLY;BYMONTH=3,6", ~o"2026-01-15", 3)
 [~o"2026Y3M15D", ~o"2026Y6M15D", ~o"2027Y3M15D"]
@@ -97,7 +100,8 @@ iex> first.("FREQ=YEARLY;BYMONTHDAY=15", ~o"2026-03-10", 3)
 A rule takes from its start what it does not say: a weekly rule with no `BYDAY` its weekday, a monthly rule with neither `BYMONTHDAY` nor `BYDAY` its day of the month, a yearly rule its month and day, a rule that names a week and no day its day of the week. The recurrence read states each, as ISO 8601-2's Annex C.4 has a conversion do, so `Tempo.RRule.to_string/1` writes `FREQ=MONTHLY` from the 31st back as `FREQ=MONTHLY;BYMONTHDAY=31`, which RFC 5545 reads as the rule it was.
 
 ```elixir
-iex> Tempo.RRule.parse!("FREQ=YEARLY;BYWEEKNO=20", from: ~o"2026-05-11") |> Enum.take(2)
+iex> Tempo.RRule.parse!("FREQ=YEARLY;BYWEEKNO=20", from: ~o"2026-05-11")
+...> |> Enum.take(2)
 [~o"2026Y20W1K/20W1K", ~o"2027Y20W1K/20W1K"]
 ```
 
@@ -110,13 +114,16 @@ A time of day in the start is kept by every occurrence. A rule with no start (`:
 An occurrence is as long as its start is precise: a day for a date, which is the length RFC 5545 gives an event with no `DTEND`, and an hour for a time written to the hour. An event's `DTEND` or `DURATION` is given as `:duration` and sets the length otherwise.
 
 ```elixir
-iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01") |> Enum.take(1)
+iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01")
+...> |> Enum.take(1)
 [~o"2026Y6M1D/2026Y6M1D"]
 
-iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01T10") |> Enum.take(1)
+iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01T10")
+...> |> Enum.take(1)
 [~o"2026Y6M1DT10H/T11H"]
 
-iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01T10:00", duration: ~o"PT45M") |> Enum.take(1)
+iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01T10:00", duration: ~o"PT45M")
+...> |> Enum.take(1)
 [~o"2026Y6M1DT10H0M/T10H45M"]
 ```
 

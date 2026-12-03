@@ -13,21 +13,35 @@ defmodule Tempo.Boundaries do
 
   @doc "The units of a span's start."
   @spec from(Tempo.t()) :: keyword()
-  def from(span), do: span |> Interval.from() |> units()
+  def from(span) do
+    span
+    |> Interval.from()
+    |> units()
+  end
 
   @doc "The units of the boundary a span ends at: the start of what follows it."
   @spec to(Tempo.t()) :: keyword()
   def to(span) do
     to = Interval.to(span)
-    to |> following(Tempo.resolution(to)) |> units()
+
+    to
+    |> following(Tempo.resolution(to))
+    |> units()
   end
 
-  defp following(to, unit) when unit in [:hour, :minute, :second], do: to
+  defp following(to, unit) when unit in [:hour, :minute, :second] do
+    to
+  end
 
-  defp following(to, unit) when unit in [:year, :month, :week, :day],
-    do: Tempo.shift!(to, [{unit, 1}])
+  defp following(to, unit) when unit in [:year, :month, :week, :day] do
+    Tempo.shift!(to, [{unit, 1}])
+  end
 
-  defp following(to, _day_label), do: Tempo.shift!(to, day: 1)
+  defp following(to, _day_label) do
+    Tempo.shift!(to, day: 1)
+  end
 
-  defp units(%Tempo{form: {:value, units}}), do: units
+  defp units(%Tempo{form: {:value, units}}) do
+    units
+  end
 end

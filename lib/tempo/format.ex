@@ -28,7 +28,13 @@ defmodule Tempo.Format do
           {:ok, String.t()} | {:error, Exception.t()}
   def to_string(%Duration{units: units}, options) do
     {weeks, rest} = Keyword.pop(units, :week, 0)
-    rest = if weeks == 0, do: rest, else: Keyword.update(rest, :day, weeks * 7, &(&1 + weeks * 7))
+
+    rest =
+      if weeks == 0 do
+        rest
+      else
+        Keyword.update(rest, :day, weeks * 7, &(&1 + weeks * 7))
+      end
 
     Localize.Duration.to_string(
       struct(Localize.Duration, Keyword.put_new(rest, :microsecond, {0, 6})),
@@ -36,8 +42,9 @@ defmodule Tempo.Format do
     )
   end
 
-  def to_string(%Tempo{form: {:one, members}}, options),
-    do: listed(members, &__MODULE__.to_string(&1, options), :or, options)
+  def to_string(%Tempo{form: {:one, members}}, options) do
+    listed(members, &__MODULE__.to_string(&1, options), :or, options)
+  end
 
   def to_string(%Tempo{} = expression, options) do
     {within, options} = Keyword.pop(options, :within)
@@ -50,20 +57,32 @@ defmodule Tempo.Format do
     end
   end
 
-  def to_string(other, _options),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  def to_string(other, _options) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  end
 
   # A value with unspecified digits is some one of the values they allow,
   # and is shown as the stretch those values cover.
-  defp masked?(%Tempo{form: {:value, units}}),
-    do: Enum.any?(units, fn {_, held} -> held == :any or match?({:mask, _}, held) end)
+  defp masked?(%Tempo{form: {:value, units}}) do
+    Enum.any?(units, fn {_, held} -> held == :any or match?({:mask, _}, held) end)
+  end
 
-  defp masked?(_expression), do: false
+  defp masked?(_expression) do
+    false
+  end
 
   # Where the values are one unbroken stretch it is shown as that stretch;
   # where they are apart, as the list of them.
   defp masked(%Tempo{} = value, within, options) do
-    with {:ok, spans} <- Spans.spans(value, if(within, do: [within: within], else: [])),
+    with {:ok, spans} <-
+           Spans.spans(
+             value,
+             if within do
+               [within: within]
+             else
+               []
+             end
+           ),
          {:ok, spans} <- Limit.take(spans, value) do
       extents = Enum.map(spans, &Spans.extent/1)
 
@@ -94,11 +113,21 @@ defmodule Tempo.Format do
     )
   end
 
-  defp cyclic?(expression), do: match?({:cycle, _}, Spans.frame(expression))
+  defp cyclic?(expression) do
+    match?({:cycle, _}, Spans.frame(expression))
+  end
 
   # Each member in its own words: a value as a value, a span as a span.
   defp plural(expression, within, options) do
-    with {:ok, members} <- Spans.members(expression, if(within, do: [within: within], else: [])),
+    with {:ok, members} <-
+           Spans.members(
+             expression,
+             if within do
+               [within: within]
+             else
+               []
+             end
+           ),
          {:ok, members} <- Limit.take(members, expression) do
       case members do
         [one] -> __MODULE__.to_string(one, options)
@@ -118,10 +147,13 @@ defmodule Tempo.Format do
     |> joined(style, options)
   end
 
-  defp joined({:ok, texts}, style, options),
-    do: Localize.List.to_string(texts, [list_style: style] ++ Keyword.take(options, [:locale]))
+  defp joined({:ok, texts}, style, options) do
+    Localize.List.to_string(texts, [list_style: style] ++ Keyword.take(options, [:locale]))
+  end
 
-  defp joined(error, _style, _options), do: error
+  defp joined(error, _style, _options) do
+    error
+  end
 
   # ── One span ──────────────────────────────────────────────────────────
 
@@ -130,7 +162,11 @@ defmodule Tempo.Format do
     unit = shown_unit(value)
 
     with {:ok, span} <- Spans.as_span(value) do
-      if Unit.clock?(unit), do: reading_of(span, unit, options), else: shown(span, unit, options)
+      if Unit.clock?(unit) do
+        reading_of(span, unit, options)
+      else
+        shown(span, unit, options)
+      end
     end
   end
 
@@ -153,16 +189,29 @@ defmodule Tempo.Format do
     shown(span, shown_as(finer(resolution(from), resolution(to))), options)
   end
 
-  defp shown_as(:microsecond), do: :second
+  defp shown_as(:microsecond) do
+    :second
+  end
 
-  defp shown_as(unit),
-    do: if(unit in [:year, :month, :day] or Unit.clock?(unit), do: unit, else: :day)
+  defp shown_as(unit) do
+    if unit in [:year, :month, :day] or Unit.clock?(unit) do
+      unit
+    else
+      :day
+    end
+  end
 
-  defp resolution(%Tempo{form: {:value, units}}), do: Unit.grain(Unit.resolution(units))
-  defp resolution(_other), do: :day
+  defp resolution(%Tempo{form: {:value, units}}) do
+    Unit.grain(Unit.resolution(units))
+  end
 
-  defp finer(a, b),
-    do: Enum.max_by([a, b], fn unit -> Unit.rank(unit) || 0 end)
+  defp resolution(_other) do
+    :day
+  end
+
+  defp finer(a, b) do
+    Enum.max_by([a, b], fn unit -> Unit.rank(unit) || 0 end)
+  end
 
   # The unit a value is shown at: itself when it is a day or finer, else the unit below.
   defp shown_unit(%Tempo{form: {:value, units}}) do
@@ -187,10 +236,13 @@ defmodule Tempo.Format do
   end
 
   # An end written with a time shift of its own is shown on its own clock.
-  defp end_frame(%Tempo{form: {:span, _, %Tempo{shift: shift}}}, frame) when is_list(shift),
-    do: %{frame | shift: shift}
+  defp end_frame(%Tempo{form: {:span, _, %Tempo{shift: shift}}}, frame) when is_list(shift) do
+    %{frame | shift: shift}
+  end
 
-  defp end_frame(_span, frame), do: frame
+  defp end_frame(_span, frame) do
+    frame
+  end
 
   defp extent(span) do
     case Spans.extent(span) do
@@ -201,17 +253,33 @@ defmodule Tempo.Format do
   end
 
   # A date unit's last value holds the instant before the end; a clock end is the reading it is.
-  defp last_position(stop, unit), do: if(Unit.clock?(unit), do: stop, else: stop - 1)
+  defp last_position(stop, unit) do
+    if Unit.clock?(unit) do
+      stop
+    else
+      stop - 1
+    end
+  end
 
-  defp at(position, unit, frame),
-    do: position |> Shift.period_units(unit, frame) |> locale_map(frame.calendar)
+  defp at(position, unit, frame) do
+    position
+    |> Shift.period_units(unit, frame)
+    |> locale_map(frame.calendar)
+  end
 
-  defp locale_map(units, calendar), do: units |> Map.new() |> Map.put(:calendar, calendar)
+  defp locale_map(units, calendar) do
+    units
+    |> Map.new()
+    |> Map.put(:calendar, calendar)
+  end
 
-  defp rendered(same, same, unit, options) when unit in [:year, :month, :day],
-    do: Localize.Date.to_string(same, options)
+  defp rendered(same, same, unit, options) when unit in [:year, :month, :day] do
+    Localize.Date.to_string(same, options)
+  end
 
-  defp rendered(same, same, _clock, options), do: Localize.DateTime.to_string(same, options)
+  defp rendered(same, same, _clock, options) do
+    Localize.DateTime.to_string(same, options)
+  end
 
   defp rendered(%{year: first} = from, %{year: last} = to, :year, options)
        when first < 1 or last < 1 do
@@ -220,20 +288,37 @@ defmodule Tempo.Format do
          do: {:ok, a <> @to_minus <> b}
   end
 
-  defp rendered(from, to, _unit, options), do: Interval.to_string(from, to, options)
-
-  defp with_era(options, %{year: year}, unit) when year < 1 do
-    if Keyword.has_key?(options, :format),
-      do: options,
-      else: Keyword.put(options, :format, era_format(unit))
+  defp rendered(from, to, _unit, options) do
+    Interval.to_string(from, to, options)
   end
 
-  defp with_era(options, _first, _unit), do: options
+  defp with_era(options, %{year: year}, unit) when year < 1 do
+    if Keyword.has_key?(options, :format) do
+      options
+    else
+      Keyword.put(options, :format, era_format(unit))
+    end
+  end
 
-  defp era_format(:year), do: :Gy
-  defp era_format(:month), do: :GyMMM
-  defp era_format(:day), do: :GyMMMd
-  defp era_format(_clock), do: :GyMMMd
+  defp with_era(options, _first, _unit) do
+    options
+  end
+
+  defp era_format(:year) do
+    :Gy
+  end
+
+  defp era_format(:month) do
+    :GyMMM
+  end
+
+  defp era_format(:day) do
+    :GyMMMd
+  end
+
+  defp era_format(_clock) do
+    :GyMMMd
+  end
 
   # ── No year ───────────────────────────────────────────────────────────
 
@@ -241,27 +326,31 @@ defmodule Tempo.Format do
   defp cyclic(%Tempo{form: {:value, units}} = value, options) do
     units = Unit.cyclic(units)
 
-    if Unit.plain?(units) and Unit.concrete?(units),
-      do: cyclic_text(locale_map(units, value.calendar), units, options),
-      else: {:error, ConversionError.exception(value: value, reason: :needs_a_year)}
+    if Unit.plain?(units) and Unit.concrete?(units) do
+      cyclic_text(locale_map(units, value.calendar), units, options)
+    else
+      {:error, ConversionError.exception(value: value, reason: :needs_a_year)}
+    end
   end
 
   defp cyclic(
          %Tempo{form: {:span, %Tempo{form: {:value, a}} = from, %Tempo{form: {:value, b}}}} = span,
          options
        ) do
-    if Unit.plain?(a) and Unit.concrete?(a) and Unit.plain?(b) and Unit.concrete?(b),
-      do:
-        Interval.to_string(
-          locale_map(a, from.calendar),
-          locale_map(b, from.calendar),
-          options
-        ),
-      else: {:error, ConversionError.exception(value: span, reason: :needs_a_year)}
+    if Unit.plain?(a) and Unit.concrete?(a) and Unit.plain?(b) and Unit.concrete?(b) do
+      Interval.to_string(
+        locale_map(a, from.calendar),
+        locale_map(b, from.calendar),
+        options
+      )
+    else
+      {:error, ConversionError.exception(value: span, reason: :needs_a_year)}
+    end
   end
 
-  defp cyclic(expression, _options),
-    do: {:error, ConversionError.exception(value: expression, reason: :needs_a_year)}
+  defp cyclic(expression, _options) do
+    {:error, ConversionError.exception(value: expression, reason: :needs_a_year)}
+  end
 
   defp cyclic_text(map, units, options) do
     case {Unit.date_units(units), Unit.clock_units(units)} do
@@ -286,13 +375,19 @@ defmodule Tempo.Format do
     end
   end
 
-  def to_relative_string(other, _options),
-    do: {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  def to_relative_string(other, _options) do
+    {:error, ConversionError.exception(value: other, reason: :not_an_expression)}
+  end
 
   # Where both are zoned the reference is read on the value's clock.
   defp here_frame(from, value) do
     {here, there} = {Spans.frame_of(from), Spans.frame_of(value)}
-    if here.frame == :utc and there.frame == :utc, do: there, else: here
+
+    if here.frame == :utc and there.frame == :utc do
+      there
+    else
+      here
+    end
   end
 
   # The start of an expression as a wall reading on a frame: its units to the second.
@@ -314,9 +409,11 @@ defmodule Tempo.Format do
   end
 
   defp anchored(expression) do
-    if cyclic?(expression),
-      do: {:error, ConversionError.exception(value: expression, reason: :needs_a_year)},
-      else: :ok
+    if cyclic?(expression) do
+      {:error, ConversionError.exception(value: expression, reason: :needs_a_year)}
+    else
+      :ok
+    end
   end
 
   # A unit asked for is the unit counted in. Where none is, it is the
@@ -327,87 +424,159 @@ defmodule Tempo.Format do
     own = own_unit(value)
     between = Enum.find(@lying_between, own, &whole?(there, here, &1))
 
-    if coarser?(between, own),
-      do: {between, difference(there, here, between)},
-      else: {own, periods(there, here, own)}
+    if coarser?(between, own) do
+      {between, difference(there, here, between)}
+    else
+      {own, periods(there, here, own)}
+    end
   end
 
-  defp counted(unit, _value, there, here), do: {unit, difference(there, here, unit)}
+  defp counted(unit, _value, there, here) do
+    {unit, difference(there, here, unit)}
+  end
 
-  defp coarser?(unit, other), do: size(unit) < size(other)
+  defp coarser?(unit, other) do
+    size(unit) < size(other)
+  end
 
-  defp size(unit), do: Enum.find_index(@by_size, &(&1 == unit))
+  defp size(unit) do
+    Enum.find_index(@by_size, &(&1 == unit))
+  end
 
   # The unit an expression is written to, among those counted in.
-  defp own_unit(%Tempo{form: {:value, _}} = value), do: counted_as(resolution(value))
-  defp own_unit(%Tempo{form: {:span, %Tempo{} = from, _}}), do: own_unit(from)
-  defp own_unit(_other), do: :second
+  defp own_unit(%Tempo{form: {:value, _}} = value) do
+    counted_as(resolution(value))
+  end
 
-  defp counted_as(unit) when unit in [:century, :decade], do: :year
-  defp counted_as(unit), do: if(unit in @by_size, do: unit, else: :second)
+  defp own_unit(%Tempo{form: {:span, %Tempo{} = from, _}}) do
+    own_unit(from)
+  end
+
+  defp own_unit(_other) do
+    :second
+  end
+
+  defp counted_as(unit) when unit in [:century, :decade] do
+    :year
+  end
+
+  defp counted_as(unit) do
+    if unit in @by_size do
+      unit
+    else
+      :second
+    end
+  end
 
   # Whether a whole one of a unit lies between two starts: a year and a
   # month by the calendar's own, from a day and a time to the same again.
   defp whole?(there, here, :year) do
     {earlier, later} = in_order(there, here)
-    reached = if within_year(later) < within_year(earlier), do: 1, else: 0
+
+    reached =
+      if within_year(later) < within_year(earlier) do
+        1
+      else
+        0
+      end
+
     later.units[:year] - earlier.units[:year] - reached >= 1
   end
 
   defp whole?(there, here, :month) do
     {earlier, later} = in_order(there, here)
-    reached = if within_month(later) < within_month(earlier), do: 1, else: 0
+
+    reached =
+      if within_month(later) < within_month(earlier) do
+        1
+      else
+        0
+      end
+
     difference(later, earlier, :month) - reached >= 1
   end
 
-  defp whole?(there, here, :week), do: abs(passed(there, here)) >= 7 * @day
-  defp whole?(there, here, :day), do: abs(passed(there, here)) >= @day
-  defp whole?(there, here, unit), do: abs(passed(there, here)) >= Unit.ticks(unit)
+  defp whole?(there, here, :week) do
+    abs(passed(there, here)) >= 7 * @day
+  end
 
-  defp in_order(there, here),
-    do: if(passed(there, here) < 0, do: {there, here}, else: {here, there})
+  defp whole?(there, here, :day) do
+    abs(passed(there, here)) >= @day
+  end
 
-  defp within_year(%{units: units} = reading),
-    do: {units[:month], units[:day], Integer.mod(reading.wall, @day)}
+  defp whole?(there, here, unit) do
+    abs(passed(there, here)) >= Unit.ticks(unit)
+  end
 
-  defp within_month(%{units: units} = reading), do: {units[:day], Integer.mod(reading.wall, @day)}
+  defp in_order(there, here) do
+    if passed(there, here) < 0 do
+      {there, here}
+    else
+      {here, there}
+    end
+  end
+
+  defp within_year(%{units: units} = reading) do
+    {units[:month], units[:day], Integer.mod(reading.wall, @day)}
+  end
+
+  defp within_month(%{units: units} = reading) do
+    {units[:day], Integer.mod(reading.wall, @day)}
+  end
 
   # The time that passes between two starts, and the periods of a unit of
   # the clock it carries one into from the other: half past twelve is in
   # the hour of twelve.
-  defp passed(%{line: :utc} = there, %{line: :utc} = here), do: there.at - here.at
-  defp passed(there, here), do: there.wall - here.wall
+  defp passed(%{line: :utc} = there, %{line: :utc} = here) do
+    there.at - here.at
+  end
+
+  defp passed(there, here) do
+    there.wall - here.wall
+  end
 
   defp periods(there, here, unit) when unit in [:hour, :minute, :second] do
     ticks = Unit.ticks(unit)
     Integer.floor_div(Integer.mod(here.wall, ticks) + passed(there, here), ticks)
   end
 
-  defp periods(there, here, unit), do: difference(there, here, unit)
+  defp periods(there, here, unit) do
+    difference(there, here, unit)
+  end
 
-  defp difference(there, here, :year), do: there.units[:year] - here.units[:year]
+  defp difference(there, here, :year) do
+    there.units[:year] - here.units[:year]
+  end
 
   # A quarter and a week are counted as a year and a month are, by the
   # periods of the calendar: the first of July is next quarter from the
   # last of June, and a Monday next week from the Friday before it.
-  defp difference(there, here, :quarter), do: quarter(there) - quarter(here)
+  defp difference(there, here, :quarter) do
+    quarter(there) - quarter(here)
+  end
 
-  defp difference(there, here, :month),
-    do:
-      there.units[:year] * 12 + there.units[:month] -
-        (here.units[:year] * 12 + here.units[:month])
+  defp difference(there, here, :month) do
+    there.units[:year] * 12 + there.units[:month] -
+      (here.units[:year] * 12 + here.units[:month])
+  end
 
-  defp difference(there, here, :week),
-    do: div(week_begins(there) - week_begins(here), Calendar.days_in_week(there.calendar))
+  defp difference(there, here, :week) do
+    div(week_begins(there) - week_begins(here), Calendar.days_in_week(there.calendar))
+  end
 
-  defp difference(there, here, :day),
-    do: Integer.floor_div(there.wall, @day) - Integer.floor_div(here.wall, @day)
+  defp difference(there, here, :day) do
+    Integer.floor_div(there.wall, @day) - Integer.floor_div(here.wall, @day)
+  end
 
   # Hours, minutes and seconds are those that pass: across a change of a
   # zone's clock that is not the difference of the two readings.
-  defp difference(there, here, unit), do: div(passed(there, here), Unit.ticks(unit))
+  defp difference(there, here, unit) do
+    div(passed(there, here), Unit.ticks(unit))
+  end
 
-  defp day_of(%{wall: wall}), do: Integer.floor_div(wall, @day)
+  defp day_of(%{wall: wall}) do
+    Integer.floor_div(wall, @day)
+  end
 
   defp quarter(%{calendar: calendar} = reading) do
     [year: year, quarter: quarter] = Walk.at_day(day_of(reading), :quarter, calendar)

@@ -36,8 +36,13 @@ defimpl Enumerable, for: Tempo do
     end
   end
 
-  defp closed_count({:ok, count}), do: {:ok, count}
-  defp closed_count({:error, _}), do: {:error, __MODULE__}
+  defp closed_count({:ok, count}) do
+    {:ok, count}
+  end
+
+  defp closed_count({:error, _}) do
+    {:error, __MODULE__}
+  end
 
   # A value is a member of an expression when the expression covers it: the
   # 16th of June is in its week, and in the days of June (law 1).
@@ -52,16 +57,22 @@ defimpl Enumerable, for: Tempo do
     end
   end
 
-  def member?(_expression, _element), do: {:ok, false}
+  def member?(_expression, _element) do
+    {:ok, false}
+  end
 
   @impl Enumerable
-  def slice(_expression), do: {:error, __MODULE__}
+  def slice(_expression) do
+    {:error, __MODULE__}
+  end
 
   defp limited(stream, expression) do
     Stream.transform(stream, 0, fn value, count ->
-      if count >= Limit.values(),
-        do: raise(ConversionError.exception(value: expression, reason: :too_many_values)),
-        else: {[value], count + 1}
+      if count >= Limit.values() do
+        raise(ConversionError.exception(value: expression, reason: :too_many_values))
+      else
+        {[value], count + 1}
+      end
     end)
   end
 end

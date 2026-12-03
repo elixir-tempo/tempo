@@ -45,22 +45,31 @@ defmodule Tempo.Reader.Value do
     {:ok, %{units: units, qualifications: qualifications(components), shift: shift}, rest}
   end
 
-  defp finished(_components, :error), do: :error
+  defp finished(_components, :error) do
+    :error
+  end
 
   @doc "The designator of a clock unit."
   @spec clock_designator(String.t()) :: Tempo.Unit.t() | nil
-  def clock_designator(designator), do: Map.get(@clock_designators, designator)
+  def clock_designator(designator) do
+    Map.get(@clock_designators, designator)
+  end
 
   @doc "A qualifier mark and the text after it, or `nil` and the text."
   @spec qualifier(String.t()) :: {atom() | nil, String.t()}
-  def qualifier(<<mark::binary-size(1), rest::binary>>) when is_map_key(@qualifiers, mark),
-    do: {Map.fetch!(@qualifiers, mark), rest}
+  def qualifier(<<mark::binary-size(1), rest::binary>>) when is_map_key(@qualifiers, mark) do
+    {Map.fetch!(@qualifiers, mark), rest}
+  end
 
-  def qualifier(text), do: {nil, text}
+  def qualifier(text) do
+    {nil, text}
+  end
 
   # ── Components ────────────────────────────────────────────────────────
 
-  defp components(<<"T", rest::binary>>, :date, acc), do: components(rest, :clock, acc)
+  defp components(<<"T", rest::binary>>, :date, acc) do
+    components(rest, :clock, acc)
+  end
 
   defp components(<<"L", _::binary>> = text, context, acc) do
     case Selection.read(text) do
@@ -81,10 +90,16 @@ defmodule Tempo.Reader.Value do
 
   # A group of clock units (`2GT6HU`) is of the clock, and so is what follows it.
   defp context_after({:group, {_nth, duration}, _, _}, context) do
-    if Unit.clock?(Unit.resolution(duration)), do: :clock, else: context
+    if Unit.clock?(Unit.resolution(duration)) do
+      :clock
+    else
+      context
+    end
   end
 
-  defp context_after(_component, context), do: context
+  defp context_after(_component, context) do
+    context
+  end
 
   # number [fraction] [individual mark] designator [group mark]
   defp component(text, context) do
@@ -113,7 +128,9 @@ defmodule Tempo.Reader.Value do
     end
   end
 
-  defp annotated(held, rest, _context), do: {:ok, held, rest}
+  defp annotated(held, rest, _context) do
+    {:ok, held, rest}
+  end
 
   defp fraction(held, rest, :clock) when is_integer(held) do
     case Number.fraction(rest) do
@@ -122,7 +139,9 @@ defmodule Tempo.Reader.Value do
     end
   end
 
-  defp fraction(held, rest, _context), do: {:ok, held, rest}
+  defp fraction(held, rest, _context) do
+    {:ok, held, rest}
+  end
 
   # A group: `nG`, duration units, `U`.
   # The size is read as a duration's units, with a `T` of its own before the clock's.
@@ -145,32 +164,41 @@ defmodule Tempo.Reader.Value do
     {:ok, :fraction_of, {Map.fetch!(@clock_designators, designator), whole, fraction}, rest}
   end
 
-  defp designated({:fraction, _, _}, _rest, _context), do: :error
+  defp designated({:fraction, _, _}, _rest, _context) do
+    :error
+  end
 
-  defp designated(held, <<"+m", rest::binary>>, :date),
-    do: {:ok, :traditional_month, {held, :leap}, rest}
+  defp designated(held, <<"+m", rest::binary>>, :date) do
+    {:ok, :traditional_month, {held, :leap}, rest}
+  end
 
   # A month of 21 to 41 is a season or a division of the year (ISO 8601-2 §4.8.3).
-  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 21..32,
-    do: {:ok, :season, held, rest}
+  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 21..32 do
+    {:ok, :season, held, rest}
+  end
 
-  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 33..36,
-    do: {:ok, :quarter, held - 32, rest}
+  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 33..36 do
+    {:ok, :quarter, held - 32, rest}
+  end
 
-  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 37..39,
-    do: {:ok, :group, {held - 36, [month: 4]}, rest}
+  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 37..39 do
+    {:ok, :group, {held - 36, [month: 4]}, rest}
+  end
 
-  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 40..41,
-    do: {:ok, :group, {held - 39, [month: 6]}, rest}
+  defp designated(held, <<"M", rest::binary>>, :date) when is_integer(held) and held in 40..41 do
+    {:ok, :group, {held - 39, [month: 6]}, rest}
+  end
 
   # Tempo's own shorthand for a quarter and a half of the year, lowercase as
   # its designators are: `2q` is ISO 8601-2's `34M` and `1h` its `40M`, each
   # held and written back as the standard's.
-  defp designated(held, <<"q", rest::binary>>, :date) when is_integer(held) and held in 1..4,
-    do: {:ok, :quarter, held, rest}
+  defp designated(held, <<"q", rest::binary>>, :date) when is_integer(held) and held in 1..4 do
+    {:ok, :quarter, held, rest}
+  end
 
-  defp designated(held, <<"h", rest::binary>>, :date) when is_integer(held) and held in 1..2,
-    do: {:ok, :group, {held, [month: 6]}, rest}
+  defp designated(held, <<"h", rest::binary>>, :date) when is_integer(held) and held in 1..2 do
+    {:ok, :group, {held, [month: 6]}, rest}
+  end
 
   defp designated(held, <<designator::binary-size(1), rest::binary>>, :date)
        when is_map_key(@date_designators, designator) do
@@ -182,7 +210,9 @@ defmodule Tempo.Reader.Value do
     {:ok, Map.fetch!(@clock_designators, designator), held, rest}
   end
 
-  defp designated(_held, _rest, _context), do: :error
+  defp designated(_held, _rest, _context) do
+    :error
+  end
 
   # A fraction of a clock unit is the units below it: half an hour is thirty
   # minutes, a tenth of a second a part of it.
@@ -200,19 +230,27 @@ defmodule Tempo.Reader.Value do
         minutes = [{:minute, div(total, 60), individual, nil}]
 
         seconds =
-          if rem(total, 60) == 0, do: [], else: [{:second, rem(total, 60), individual, nil}]
+          if rem(total, 60) == 0 do
+            []
+          else
+            [{:second, rem(total, 60), individual, nil}]
+          end
 
-        [{:hour, whole, individual, nil} | minutes ++ seconds] |> put_group(group)
+        [{:hour, whole, individual, nil} | minutes ++ seconds]
+        |> put_group(group)
 
       component ->
         [component]
     end)
   end
 
-  defp put_group(components, nil), do: components
+  defp put_group(components, nil) do
+    components
+  end
 
-  defp put_group(components, group),
-    do: List.update_at(components, -1, fn {u, h, i, _} -> {u, h, i, group} end)
+  defp put_group(components, group) do
+    List.update_at(components, -1, fn {u, h, i, _} -> {u, h, i, group} end)
+  end
 
   # A unit's qualifier is its own mark, else the mark of the first group
   # written at or after it; none is `nil`.
@@ -222,13 +260,22 @@ defmodule Tempo.Reader.Value do
     components
     |> Enum.with_index()
     |> Enum.flat_map(fn {{unit, _, individual, _}, index} ->
-      case individual || groups |> Enum.drop(index) |> Enum.find(&(not is_nil(&1))) do
+      case individual ||
+             groups
+             |> Enum.drop(index)
+             |> Enum.find(&(not is_nil(&1))) do
         nil -> []
         mark -> [{unit, mark}]
       end
     end)
     |> Map.new()
-    |> then(fn map -> if map == %{}, do: nil, else: map end)
+    |> then(fn map ->
+      if map == %{} do
+        nil
+      else
+        map
+      end
+    end)
   end
 
   # ── The shift ─────────────────────────────────────────────────────────
@@ -248,7 +295,9 @@ defmodule Tempo.Reader.Value do
     end
   end
 
-  defp shift(text), do: {:ok, nil, text}
+  defp shift(text) do
+    {:ok, nil, text}
+  end
 
   defp shift_units(text, acc) do
     case Number.digits(text) do

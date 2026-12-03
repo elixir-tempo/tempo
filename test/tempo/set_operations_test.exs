@@ -37,24 +37,39 @@ defmodule Tempo.SetOperationsTest do
     {div(start, @day) - @epoch + 1, div(stop, @day) - @epoch + 1, member.metadata[:id]}
   end
 
-  defp stretches(%Tempo{form: {:all, members}}),
-    do: members |> Enum.map(&read/1) |> Enum.map(fn {a, b, _} -> {a, b} end)
+  defp stretches(%Tempo{form: {:all, members}}) do
+    members
+    |> Enum.map(&read/1)
+    |> Enum.map(fn {a, b, _} -> {a, b} end)
+  end
 
-  defp marked(%Tempo{form: {:all, members}}), do: members |> Enum.map(&read/1) |> Enum.sort()
+  defp marked(%Tempo{form: {:all, members}}) do
+    members
+    |> Enum.map(&read/1)
+    |> Enum.sort()
+  end
 
   defp spans_between(points, count) do
     singles = for from <- 1..(points - 1), to <- (from + 1)..points, do: {from, to}
 
     for n <- 1..count, combo <- combinations(singles, n) do
-      combo |> Enum.with_index(1) |> Enum.map(fn {{from, to}, id} -> {from, to, id} end)
+      combo
+      |> Enum.with_index(1)
+      |> Enum.map(fn {{from, to}, id} -> {from, to, id} end)
     end
   end
 
-  defp combinations(_list, 0), do: [[]]
-  defp combinations([], _n), do: []
+  defp combinations(_list, 0) do
+    [[]]
+  end
 
-  defp combinations([head | tail], n),
-    do: Enum.map(combinations(tail, n - 1), &[head | &1]) ++ combinations(tail, n)
+  defp combinations([], _n) do
+    []
+  end
+
+  defp combinations([head | tail], n) do
+    Enum.map(combinations(tail, n - 1), &[head | &1]) ++ combinations(tail, n)
+  end
 
   defp agree(a, b) do
     sa = set(a)
@@ -96,7 +111,9 @@ defmodule Tempo.SetOperationsTest do
   end
 
   # The model's difference keeps the marks of cut members; the operations' answers are compared as the time covered.
-  defp unmarked(spans), do: Sets.cover(spans)
+  defp unmarked(spans) do
+    Sets.cover(spans)
+  end
 
   test "every pair of sets of up to two members between four points agrees with the model" do
     sets = spans_between(4, 2)
@@ -111,7 +128,10 @@ defmodule Tempo.SetOperationsTest do
       gen(
         all(
           list <- list_of(span, min_length: 1, max_length: 4),
-          do: list |> Enum.with_index(1) |> Enum.map(fn {{f, t}, id} -> {f, t, id} end)
+          do:
+            list
+            |> Enum.with_index(1)
+            |> Enum.map(fn {{f, t}, id} -> {f, t, id} end)
         )
       )
 
@@ -184,7 +204,9 @@ defmodule Tempo.SetOperationsTest do
 
       {:ok, union} = Tempo.union(mondays, Tempo.new!(year: 2026, month: 6, day: 8))
 
-      assert union |> Enum.take(3) |> Enum.map(&Interval.from/1) ==
+      assert union
+             |> Enum.take(3)
+             |> Enum.map(&Interval.from/1) ==
                [
                  Tempo.new!(year: 2026, month: 6, day: 1),
                  Tempo.new!(year: 2026, month: 6, day: 8),

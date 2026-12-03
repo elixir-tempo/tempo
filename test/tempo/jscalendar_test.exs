@@ -31,7 +31,11 @@ defmodule Tempo.JSCalendarTest do
     set
     |> IntervalSet.members()
     |> Enum.map(fn member ->
-      {:ok, date} = member |> Interval.from() |> Tempo.to_date()
+      {:ok, date} =
+        member
+        |> Interval.from()
+        |> Tempo.to_date()
+
       Date.convert!(date, Calendar.ISO)
     end)
   end
@@ -361,7 +365,12 @@ defmodule Tempo.JSCalendarTest do
                [~D[2014-02-08], ~D[2015-02-27], ~D[2016-02-17], ~D[2017-03-06], ~D[2018-02-23]]
 
       assert {:ok, set} = yearly.(%{"byMonth" => ["3"]})
-      assert set |> IntervalSet.members() |> hd() |> Interval.from() |> Tempo.month() == 3
+
+      assert set
+             |> IntervalSet.members()
+             |> hd()
+             |> Interval.from()
+             |> Tempo.month() == 3
     end
   end
 
@@ -582,7 +591,9 @@ defmodule Tempo.JSCalendarTest do
   # was read as no count, and a day that is no day (`"TU"`, or one left
   # out) was read as Monday. The measure for a day of the week is Elixir's
   # own `Date.day_of_week/1`.
-  defp rule_event(rule), do: ruled("2026-06-01T09:00:00", %{}, rule)
+  defp rule_event(rule) do
+    ruled("2026-06-01T09:00:00", %{}, rule)
+  end
 
   defp starts({:ok, %Tempo{} = set}) do
     Enum.map(IntervalSet.members(set), &Interval.from/1)

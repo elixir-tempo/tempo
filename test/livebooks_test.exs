@@ -5,7 +5,9 @@ unless Code.ensure_loaded?(Kino.DataTable) do
     # columns, or rows that are maps or keyword lists, and refuses others.
     def new(tabular, options \\ [])
 
-    def new(%{} = columns, _options) when not is_struct(columns), do: columns
+    def new(%{} = columns, _options) when not is_struct(columns) do
+      columns
+    end
 
     def new(tabular, _options) do
       rows = Enum.to_list(tabular)
@@ -17,7 +19,9 @@ unless Code.ensure_loaded?(Kino.DataTable) do
       end
     end
 
-    defp row?(row) when is_map(row), do: true
+    defp row?(row) when is_map(row) do
+      true
+    end
 
     defp row?([]) do
       false
@@ -57,11 +61,18 @@ defmodule Tempo.LivebooksRunner do
   """
   @spec setup_directives(Path.t()) :: [String.t()]
   def setup_directives(path) do
-    setup = path |> cells() |> Enum.find("", &setup?/1)
+    setup =
+      path
+      |> cells()
+      |> Enum.find("", &setup?/1)
 
     ~r/^\s*(?:import|alias|require) [^\n]+/m
     |> Regex.scan(setup)
-    |> Enum.map(&(&1 |> hd() |> String.trim()))
+    |> Enum.map(
+      &(&1
+        |> hd()
+        |> String.trim())
+    )
   end
 
   @doc "Whether a livebook is written for this version: its setup installs a Tempo this version satisfies."
@@ -73,8 +84,12 @@ defmodule Tempo.LivebooksRunner do
     end
   end
 
-  defp version,
-    do: :ex_tempo |> Application.spec(:vsn) |> to_string() |> String.replace("-dev", "")
+  defp version do
+    :ex_tempo
+    |> Application.spec(:vsn)
+    |> to_string()
+    |> String.replace("-dev", "")
+  end
 
   defp cells(path) do
     ~r/(<!-- livebook:\{"force_markdown":true\} -->\s*)?```elixir\n(.*?)```/s
@@ -82,10 +97,17 @@ defmodule Tempo.LivebooksRunner do
     |> Enum.flat_map(&code_cell/1)
   end
 
-  defp code_cell(["", code]), do: [code]
-  defp code_cell([_force_markdown, _code]), do: []
+  defp code_cell(["", code]) do
+    [code]
+  end
 
-  defp setup?(cell), do: String.contains?(cell, "Mix.install")
+  defp code_cell([_force_markdown, _code]) do
+    []
+  end
+
+  defp setup?(cell) do
+    String.contains?(cell, "Mix.install")
+  end
 
   defp run({cell, index}, {failures, binding, env}) do
     {_value, binding, env} = Code.eval_quoted_with_env(Code.string_to_quoted!(cell), binding, env)
@@ -95,10 +117,16 @@ defmodule Tempo.LivebooksRunner do
   end
 
   defp failure(index, cell, exception) do
-    first = cell |> String.split("\n") |> Enum.find(&(String.trim(&1) != ""))
+    first =
+      cell
+      |> String.split("\n")
+      |> Enum.find(&(String.trim(&1) != ""))
 
     "cell #{index} (#{first}): " <>
-      (exception |> Exception.message() |> String.split("\n") |> hd())
+      (exception
+       |> Exception.message()
+       |> String.split("\n")
+       |> hd())
   end
 end
 

@@ -26,8 +26,9 @@ defmodule Tempo.Matrix.Cells do
 
   @doc "The groups of operations."
   @spec groups() :: [atom()]
-  def groups,
-    do: [:walk, :convert, :compare, :combine, :arithmetic, :measure, :parts, :select, :format]
+  def groups do
+    [:walk, :convert, :compare, :combine, :arithmetic, :measure, :parts, :select, :format]
+  end
 
   defp operations(:walk) do
     %{
@@ -180,10 +181,15 @@ defmodule Tempo.Matrix.Cells do
 
   # The core values meet every partner in both orders and themselves; a
   # generated value meets one partner in its own frame, as the matrix does.
-  defp partners_of(%{level: :core}, partners), do: partners
+  defp partners_of(%{level: :core}, partners) do
+    partners
+  end
 
   defp partners_of(entry, partners) do
-    zoned? = entry |> Corpus.read() |> zoned?()
+    zoned? =
+      entry
+      |> Corpus.read()
+      |> zoned?()
 
     case Enum.filter(partners, fn {_text, value} -> zoned?({:ok, value}) == zoned? end) do
       [partner | _] -> [partner]
@@ -192,20 +198,41 @@ defmodule Tempo.Matrix.Cells do
   end
 
   # Whether a value is on the UTC line, in a zone or at a shift.
-  defp zoned?({:ok, %Tempo{} = value}), do: Tempo.zoned?(value)
-  defp zoned?(_no_expression), do: false
+  defp zoned?({:ok, %Tempo{} = value}) do
+    Tempo.zoned?(value)
+  end
 
-  defp orders(%{level: :core}, arg, partner),
-    do: [{"self", :self}, {arg, {:with, partner}}, {"#{arg} |", {:after, partner}}]
+  defp zoned?(_no_expression) do
+    false
+  end
 
-  defp orders(_entry, arg, partner), do: [{arg, {:with, partner}}]
+  defp orders(%{level: :core}, arg, partner) do
+    [{"self", :self}, {arg, {:with, partner}}, {"#{arg} |", {:after, partner}}]
+  end
 
-  defp pair_fun(fun, :self), do: fn value -> fun.(value, value) end
-  defp pair_fun(fun, {:with, partner}), do: fn value -> fun.(value, partner) end
-  defp pair_fun(fun, {:after, partner}), do: fn value -> fun.(partner, value) end
+  defp orders(_entry, arg, partner) do
+    [{arg, {:with, partner}}]
+  end
 
-  defp cell_out({:ok, value}, fun), do: protected(fn -> fun.(value) end)
-  defp cell_out({:error, exception}, _fun), do: %{"unread" => inspect(exception.__struct__)}
+  defp pair_fun(fun, :self) do
+    fn value -> fun.(value, value) end
+  end
+
+  defp pair_fun(fun, {:with, partner}) do
+    fn value -> fun.(value, partner) end
+  end
+
+  defp pair_fun(fun, {:after, partner}) do
+    fn value -> fun.(partner, value) end
+  end
+
+  defp cell_out({:ok, value}, fun) do
+    protected(fn -> fun.(value) end)
+  end
+
+  defp cell_out({:error, exception}, _fun) do
+    %{"unread" => inspect(exception.__struct__)}
+  end
 
   # A raise is an answer too: the matrix records it as one, and so does this.
   defp protected(fun) do
@@ -214,34 +241,64 @@ defmodule Tempo.Matrix.Cells do
     exception -> %{"raised" => inspect(exception.__struct__)}
   end
 
-  defp answer({:ok, value}), do: %{"ok" => data(value)}
+  defp answer({:ok, value}) do
+    %{"ok" => data(value)}
+  end
 
-  defp answer({:error, %{__struct__: module} = exception}),
-    do: %{"error" => inspect(module), "reason" => inspect(Map.get(exception, :reason))}
+  defp answer({:error, %{__struct__: module} = exception}) do
+    %{"error" => inspect(module), "reason" => inspect(Map.get(exception, :reason))}
+  end
 
-  defp answer(value), do: %{"value" => data(value)}
+  defp answer(value) do
+    %{"value" => data(value)}
+  end
 
-  defp data(%Tempo{form: {:all, members}}) when is_list(members),
-    do: %{"set" => Enum.map(members, &data/1)}
+  defp data(%Tempo{form: {:all, members}}) when is_list(members) do
+    %{"set" => Enum.map(members, &data/1)}
+  end
 
   # A set with no end (a selection over a span with none) is its first members.
-  defp data(%Tempo{form: {:all, members}}),
-    do: %{"lazy_set" => members |> Enum.take(@lazy_members) |> Enum.map(&data/1)}
+  defp data(%Tempo{form: {:all, members}}) do
+    %{
+      "lazy_set" =>
+        members
+        |> Enum.take(@lazy_members)
+        |> Enum.map(&data/1)
+    }
+  end
 
-  defp data(%Tempo{} = value), do: written(value)
-  defp data(%Duration{} = duration), do: written(duration)
-  defp data(list) when is_list(list), do: Enum.map(list, &data/1)
+  defp data(%Tempo{} = value) do
+    written(value)
+  end
 
-  defp data(tuple) when is_tuple(tuple),
-    do: "{" <> Enum.map_join(Tuple.to_list(tuple), ", ", &sigil_text/1) <> "}"
+  defp data(%Duration{} = duration) do
+    written(duration)
+  end
+
+  defp data(list) when is_list(list) do
+    Enum.map(list, &data/1)
+  end
+
+  defp data(tuple) when is_tuple(tuple) do
+    "{" <> Enum.map_join(Tuple.to_list(tuple), ", ", &sigil_text/1) <> "}"
+  end
 
   defp data(value)
-       when is_binary(value) or is_number(value) or is_boolean(value) or is_nil(value), do: value
+       when is_binary(value) or is_number(value) or is_boolean(value) or is_nil(value) do
+    value
+  end
 
-  defp data(value), do: inspect(value, limit: :infinity)
+  defp data(value) do
+    inspect(value, limit: :infinity)
+  end
 
-  defp sigil_text(%Tempo{} = value), do: ~s(~o"#{written(value)}")
-  defp sigil_text(other), do: inspect(other)
+  defp sigil_text(%Tempo{} = value) do
+    ~s(~o"#{written(value)}")
+  end
+
+  defp sigil_text(other) do
+    inspect(other)
+  end
 
   defp written(value) do
     case Tempo.to_iso8601(value) do

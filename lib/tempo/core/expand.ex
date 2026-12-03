@@ -50,10 +50,13 @@ defmodule Tempo.Expand do
          not Unit.anchored?(units))
   end
 
-  defp each_within_its_parent?([{parent, held}, {child, _} = next | rest]),
-    do: single?(parent, held, child) and each_within_its_parent?([next | rest])
+  defp each_within_its_parent?([{parent, held}, {child, _} = next | rest]) do
+    single?(parent, held, child) and each_within_its_parent?([next | rest])
+  end
 
-  defp each_within_its_parent?(_one_or_none), do: true
+  defp each_within_its_parent?(_one_or_none) do
+    true
+  end
 
   # A year with significant digits or a margin is one span alone; with units under it, one per year.
   defp annotation_last?(units) do
@@ -67,63 +70,101 @@ defmodule Tempo.Expand do
 
   # A label names one span only within the period it is a label of: a day
   # of the week within a week, a day of the year within a year.
-  defp single?(parent, _held, :day_of_week), do: parent == :week
-  defp single?(:group, _held, child), do: child not in [:day_of_year]
-  defp single?(parent, _held, :day_of_year), do: parent == :year
-  defp single?(parent, held, child), do: contains?(parent, held, child)
+  defp single?(parent, _held, :day_of_week) do
+    parent == :week
+  end
+
+  defp single?(:group, _held, child) do
+    child not in [:day_of_year]
+  end
+
+  defp single?(parent, _held, :day_of_year) do
+    parent == :year
+  end
+
+  defp single?(parent, held, child) do
+    contains?(parent, held, child)
+  end
 
   # The units a unit directly holds, so that a value written with both is one span.
-  defp contains?(unit, _held, child) when unit in [:century, :decade], do: child == :year
+  defp contains?(unit, _held, child) when unit in [:century, :decade] do
+    child == :year
+  end
 
-  defp contains?(:year, _held, child),
-    do:
-      child in [
-        :month,
-        :week,
-        :day_of_year,
-        :day_of_week,
-        :quarter,
-        :season,
-        :traditional_month,
-        :group
-      ]
+  defp contains?(:year, _held, child) do
+    child in [
+      :month,
+      :week,
+      :day_of_year,
+      :day_of_week,
+      :quarter,
+      :season,
+      :traditional_month,
+      :group
+    ]
+  end
 
   # A day of the year written after a month is a label of that month's
   # days: `3M80O` is the eightieth day of the year, if it is in March.
-  defp contains?(unit, _held, child) when unit in [:month, :traditional_month, :quarter],
-    do: child in [:day, :week, :day_of_week, :day_of_year, :group]
+  defp contains?(unit, _held, child) when unit in [:month, :traditional_month, :quarter] do
+    child in [:day, :week, :day_of_week, :day_of_year, :group]
+  end
 
-  defp contains?(:week, _held, child), do: child in [:day_of_week, :group]
+  defp contains?(:week, _held, child) do
+    child in [:day_of_week, :group]
+  end
 
   # A day of the week or of the year written after a day is that day's
   # label, with no gap between them to fill: `13D5K` is a thirteenth that is
   # a Friday.
-  defp contains?(:day, _held, child), do: child in [:hour, :group, :day_of_week, :day_of_year]
-  defp contains?(:day_of_year, _held, child), do: child in [:hour, :group, :day_of_week]
+  defp contains?(:day, _held, child) do
+    child in [:hour, :group, :day_of_week, :day_of_year]
+  end
 
-  defp contains?(:day_of_week, _held, child), do: child in [:hour, :group]
+  defp contains?(:day_of_year, _held, child) do
+    child in [:hour, :group, :day_of_week]
+  end
 
-  defp contains?(:hour, _held, child), do: child in [:minute, :group]
-  defp contains?(:minute, _held, child), do: child in [:second, :group]
-  defp contains?(:second, _held, child), do: child == :microsecond
+  defp contains?(:day_of_week, _held, child) do
+    child in [:hour, :group]
+  end
 
-  defp contains?(:group, {_nth, [{unit, _}]}, child),
-    do: contains?(unit, nil, child) or child == unit
+  defp contains?(:hour, _held, child) do
+    child in [:minute, :group]
+  end
 
-  defp contains?(_unit, _held, _child), do: false
+  defp contains?(:minute, _held, child) do
+    child in [:second, :group]
+  end
+
+  defp contains?(:second, _held, child) do
+    child == :microsecond
+  end
+
+  defp contains?(:group, {_nth, [{unit, _}]}, child) do
+    contains?(unit, nil, child) or child == unit
+  end
+
+  defp contains?(_unit, _held, _child) do
+    false
+  end
 
   @doc """
   The units with the gaps between them filled by `:any`, so that `2026YT17H`
   is every day's seventeenth hour and `2026Y15D` the fifteenth of every month.
   """
   @spec filled(Unit.units()) :: Unit.units()
-  def filled([]), do: []
+  def filled([]) do
+    []
+  end
 
   def filled([{unit, held} | rest]) do
     [{unit, held} | fill_from(unit, held, rest)]
   end
 
-  defp fill_from(_unit, _held, []), do: []
+  defp fill_from(_unit, _held, []) do
+    []
+  end
 
   defp fill_from(unit, held, [{next, next_held} | rest]) do
     cond do
@@ -141,9 +182,17 @@ defmodule Tempo.Expand do
 
   # The unit a gap under a unit is filled with: a week's is its weekday, and
   # a weekday's or a day of the year's is its hour, as a day's is.
-  defp filler(:week), do: :day_of_week
-  defp filler(unit) when unit in [:day_of_week, :day_of_year], do: :hour
-  defp filler(unit), do: Unit.child(unit)
+  defp filler(:week) do
+    :day_of_week
+  end
+
+  defp filler(unit) when unit in [:day_of_week, :day_of_year] do
+    :hour
+  end
+
+  defp filler(unit) do
+    Unit.child(unit)
+  end
 
   @doc """
   A prefix with the units between its last and a unit filled with their first
@@ -174,28 +223,50 @@ defmodule Tempo.Expand do
   """
   @spec day_span(module(), Unit.units()) ::
           {:ok, Calendar.span()} | {:error, ConversionError.reason()}
-  def day_span(_calendar, []), do: {:error, :needs_a_year}
+  def day_span(_calendar, []) do
+    {:error, :needs_a_year}
+  end
 
-  def day_span(calendar, century: c) when is_integer(c), do: years_span(calendar, :century, c)
-  def day_span(calendar, decade: d) when is_integer(d), do: years_span(calendar, :decade, d)
+  def day_span(calendar, century: c) when is_integer(c) do
+    years_span(calendar, :century, c)
+  end
+
+  def day_span(calendar, decade: d) when is_integer(d) do
+    years_span(calendar, :decade, d)
+  end
 
   # A year with significant digits is the years its digits leave open; one with a margin is the years either side.
   def day_span(calendar, year: {y, [significant: n]}) when is_integer(y) do
-    width = Integer.pow(10, max(Integer.digits(abs(y)) |> length() |> Kernel.-(n), 0))
+    width =
+      Integer.pow(
+        10,
+        max(
+          Integer.digits(abs(y))
+          |> length()
+          |> Kernel.-(n),
+          0
+        )
+      )
+
     first = div(y, width) * width
     years(calendar, first, first + width - 1)
   end
 
-  def day_span(calendar, year: {y, [margin: m]}) when is_integer(y),
-    do: years(calendar, y - m, y + m)
+  def day_span(calendar, year: {y, [margin: m]}) when is_integer(y) do
+    years(calendar, y - m, y + m)
+  end
 
-  def day_span(calendar, year: y, quarter: q) when is_integer(y) and is_integer(q),
-    do: calendar_answer(Calendar.period(calendar, :quarter, y, q))
+  def day_span(calendar, year: y, quarter: q) when is_integer(y) and is_integer(q) do
+    calendar_answer(Calendar.period(calendar, :quarter, y, q))
+  end
 
-  def day_span(calendar, year: y, season: s) when is_integer(y) and is_integer(s),
-    do: Season.day_span(calendar, y, s)
+  def day_span(calendar, year: y, season: s) when is_integer(y) and is_integer(s) do
+    Season.day_span(calendar, y, s)
+  end
 
-  def day_span(_calendar, year: _y, season: _s), do: {:error, :season}
+  def day_span(_calendar, year: _y, season: _s) do
+    {:error, :season}
+  end
 
   def day_span(calendar, [year: y, traditional_month: named] = prefix) when is_integer(y) do
     case Calendar.month_from_traditional(calendar, y, unwrap(named)) do
@@ -227,10 +298,17 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp of_days(:group, {_nth, [{unit, _size}]}),
-    do: if(Unit.clock?(unit), do: {:error, :clock_group}, else: :ok)
+  defp of_days(:group, {_nth, [{unit, _size}]}) do
+    if Unit.clock?(unit) do
+      {:error, :clock_group}
+    else
+      :ok
+    end
+  end
 
-  defp of_days(_unit, _held), do: :ok
+  defp of_days(_unit, _held) do
+    :ok
+  end
 
   @doc """
   The children a unit's held shape selects under a prefix: a group's are the
@@ -251,7 +329,9 @@ defmodule Tempo.Expand do
     end
   end
 
-  def candidates(_prefix, :group, held, _frame), do: {:error, {:group_size, held}}
+  def candidates(_prefix, :group, held, _frame) do
+    {:error, {:group_size, held}}
+  end
 
   # A reading of the clock named by number (`T59M`), where the clock keeps
   # one offset through the span, is found by arithmetic: the minute 59 of an
@@ -281,12 +361,16 @@ defmodule Tempo.Expand do
          do: {:ok, Enum.filter(children, fn {year, _span} -> year == n end)}
   end
 
-  def candidates(prefix, unit, held, frame), do: walked(prefix, unit, held, frame)
+  def candidates(prefix, unit, held, frame) do
+    walked(prefix, unit, held, frame)
+  end
 
   defp named_date([year: year], :month, n, calendar) when is_integer(year) do
-    if n <= Calendar.months_in_year(calendar, year),
-      do: {:ok, [{n, period!(calendar, :month, year, n)}]},
-      else: {:ok, []}
+    if n <= Calendar.months_in_year(calendar, year) do
+      {:ok, [{n, period!(calendar, :month, year, n)}]}
+    else
+      {:ok, []}
+    end
   end
 
   defp named_date([year: year, month: month], :day, n, calendar)
@@ -299,7 +383,9 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp named_date(_prefix, _unit, _n, _calendar), do: :walk
+  defp named_date(_prefix, _unit, _n, _calendar) do
+    :walk
+  end
 
   defp walked(prefix, unit, held, frame) do
     with {:ok, children} <- children(prefix, unit, frame), do: {:ok, select(held, children)}
@@ -307,28 +393,45 @@ defmodule Tempo.Expand do
 
   # The readings named n under a prefix, placed here unless its extent is known.
   defp named_readings(prefix, nil, unit, n, frame) do
-    if Unit.anchored?(prefix),
-      do: named_in(extent(prefix, frame), unit, n, frame),
-      else: :walk
+    if Unit.anchored?(prefix) do
+      named_in(extent(prefix, frame), unit, n, frame)
+    else
+      :walk
+    end
   end
 
-  defp named_readings(_prefix, extent, unit, n, frame),
-    do: named_in({:ok, extent}, unit, n, frame)
+  defp named_readings(_prefix, extent, unit, n, frame) do
+    named_in({:ok, extent}, unit, n, frame)
+  end
 
-  defp named_in({:ok, {start, stop}}, unit, n, frame) when is_integer(start) and is_integer(stop),
-    do: named_at(steady(frame, start, stop), unit, n, start, stop)
+  defp named_in({:ok, {start, stop}}, unit, n, frame)
+       when is_integer(start) and is_integer(stop) do
+    named_at(steady(frame, start, stop), unit, n, start, stop)
+  end
 
-  defp named_in(_no_extent, _unit, _n, _frame), do: :walk
+  defp named_in(_no_extent, _unit, _n, _frame) do
+    :walk
+  end
 
-  defp named_at({:ok, offset}, unit, n, start, stop),
-    do: {:ok, readings_at(n, unit, start, stop, offset)}
+  defp named_at({:ok, offset}, unit, n, start, stop) do
+    {:ok, readings_at(n, unit, start, stop, offset)}
+  end
 
-  defp named_at(:changes, _unit, _n, _start, _stop), do: :walk
+  defp named_at(:changes, _unit, _n, _start, _stop) do
+    :walk
+  end
 
   # The units of the span whose reading is n: every `cycle`th from the first.
   defp readings_at(n, unit, start, stop, offset) do
     step = Unit.ticks(unit)
-    cycle = if unit == :hour, do: 24, else: 60
+
+    cycle =
+      if unit == :hour do
+        24
+      else
+        60
+      end
+
     first = Integer.floor_div(start + offset, step)
     last = Integer.floor_div(stop - 1 + offset, step)
 
@@ -339,12 +442,17 @@ defmodule Tempo.Expand do
 
   # The offset a frame's clock keeps through a span: a floating clock's is
   # none, and a named zone's is its own where it does not change there.
-  defp steady(%{zone: nil, shift: nil}, _start, _stop), do: {:ok, 0}
+  defp steady(%{zone: nil, shift: nil}, _start, _stop) do
+    {:ok, 0}
+  end
 
-  defp steady(%{zone: %Zone{} = zone, shift: shift}, start, stop),
-    do: Zone.steady_offset(zone, shift, start, stop)
+  defp steady(%{zone: %Zone{} = zone, shift: shift}, start, stop) do
+    Zone.steady_offset(zone, shift, start, stop)
+  end
 
-  defp steady(_frame, _start, _stop), do: :changes
+  defp steady(_frame, _start, _stop) do
+    :changes
+  end
 
   defp chunk_span([{_, {first, _}} | _] = chunk) do
     case List.last(chunk) do
@@ -353,14 +461,29 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp chunk_span(_chunk), do: nil
+  defp chunk_span(_chunk) do
+    nil
+  end
 
-  defp unwrap({n, :leap}), do: {n, :leap}
-  defp unwrap({n, _annotation}) when is_integer(n), do: n
-  defp unwrap(n), do: n
+  defp unwrap({n, :leap}) do
+    {n, :leap}
+  end
 
-  defp calendar_answer({:ok, span}), do: {:ok, span}
-  defp calendar_answer({:error, reason}), do: {:error, {:no_such_value, reason}}
+  defp unwrap({n, _annotation}) when is_integer(n) do
+    n
+  end
+
+  defp unwrap(n) do
+    n
+  end
+
+  defp calendar_answer({:ok, span}) do
+    {:ok, span}
+  end
+
+  defp calendar_answer({:error, reason}) do
+    {:error, {:no_such_value, reason}}
+  end
 
   defp years_span(calendar, unit, n) do
     first_year..last_year//1 = years_of(unit, n)
@@ -374,11 +497,18 @@ defmodule Tempo.Expand do
   """
   @spec years_of(:century | :decade, integer()) :: Range.t()
   def years_of(unit, n) do
-    width = if unit == :century, do: 100, else: 10
+    width =
+      if unit == :century do
+        100
+      else
+        10
+      end
 
-    if n >= 0,
-      do: (n * width)..(n * width + width - 1),
-      else: (n * width - width + 1)..(n * width)
+    if n >= 0 do
+      (n * width)..(n * width + width - 1)
+    else
+      (n * width - width + 1)..(n * width)
+    end
   end
 
   defp years(calendar, first_year, last_year) do
@@ -427,11 +557,13 @@ defmodule Tempo.Expand do
   end
 
   defp resolve_unit(_prefix, unit, held, _frame)
-       when is_integer(held) and held >= 0 and unit != :group,
-       do: {:ok, held}
+       when is_integer(held) and held >= 0 and unit != :group do
+    {:ok, held}
+  end
 
-  defp resolve_unit([], unit, held, _frame) when unit in [:century, :decade, :year],
-    do: {:ok, held}
+  defp resolve_unit([], unit, held, _frame) when unit in [:century, :decade, :year] do
+    {:ok, held}
+  end
 
   defp resolve_unit(prefix, unit, held, frame) do
     case candidates(prefix, unit, held, frame) do
@@ -467,9 +599,11 @@ defmodule Tempo.Expand do
 
     case candidates(before, unit, held, frame) do
       {:ok, [{_value, {first, after_last}}]} ->
-        if Unit.anchored?(before) and not Unit.clock?(unit) and not clock_group?(units),
-          do: Scale.extent_of({first, after_last}, [], zone, shift),
-          else: {:ok, {first, after_last}}
+        if Unit.anchored?(before) and not Unit.clock?(unit) and not clock_group?(units) do
+          Scale.extent_of({first, after_last}, [], zone, shift)
+        else
+          {:ok, {first, after_last}}
+        end
 
       {:ok, [{_value, nil}]} ->
         {:error, :needs_a_year}
@@ -524,7 +658,13 @@ defmodule Tempo.Expand do
   defp within_group(prefix, unit, children) do
     case List.last(prefix) do
       {:group, _} when not is_map_key(%{day_of_week: 1, day_of_year: 1}, unit) ->
-        first = if Unit.clock?(unit), do: 0, else: 1
+        first =
+          if Unit.clock?(unit) do
+            0
+          else
+            1
+          end
+
         Enum.with_index(children, fn {_value, span}, index -> {index + first, span} end)
 
       _ ->
@@ -598,7 +738,9 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp shown(children, _unit, _frame), do: children
+  defp shown(children, _unit, _frame) do
+    children
+  end
 
   # Calendar units and labels, over the days of the prefix's span.
   defp day_children({lo, hi}, _prefix, :year, calendar) do
@@ -646,7 +788,9 @@ defmodule Tempo.Expand do
   # the month's first day's label, the calendar asked once a month, where the
   # month's labels count its days; asked of the calendar day by day where
   # they do not (`Tempo.Calendar.month_of_day/2`).
-  defp day_children({lo, hi}, _prefix, :day, calendar), do: {:ok, days_labelled(lo, hi, calendar)}
+  defp day_children({lo, hi}, _prefix, :day, calendar) do
+    {:ok, days_labelled(lo, hi, calendar)}
+  end
 
   # Within a week a day of the week is the nth of the week's own days, whatever
   # day the calendar's week begins on; elsewhere it is the calendar's label,
@@ -660,12 +804,17 @@ defmodule Tempo.Expand do
 
   # The day of the year is a count from the year's first day, the calendar
   # asked once a year for the year's span.
-  defp day_children({lo, hi}, _prefix, :day_of_year, calendar),
-    do: {:ok, ordinals(lo, hi, calendar)}
+  defp day_children({lo, hi}, _prefix, :day_of_year, calendar) do
+    {:ok, ordinals(lo, hi, calendar)}
+  end
 
-  defp day_children(_span, _prefix, :season, _calendar), do: {:error, :season}
+  defp day_children(_span, _prefix, :season, _calendar) do
+    {:error, :season}
+  end
 
-  defp day_children(_span, _prefix, unit, _calendar), do: {:error, {:no_children, unit}}
+  defp day_children(_span, _prefix, unit, _calendar) do
+    {:error, {:no_children, unit}}
+  end
 
   defp month_weeks(calendar, year, month) do
     with {:ok, weeks} <- Calendar.weeks_of_month(calendar, year, month) do
@@ -682,7 +831,9 @@ defmodule Tempo.Expand do
      end)}
   end
 
-  defp days_labelled(lo, hi, _calendar) when lo >= hi, do: []
+  defp days_labelled(lo, hi, _calendar) when lo >= hi do
+    []
+  end
 
   defp days_labelled(lo, hi, calendar) do
     month = Calendar.month_of_day(calendar, lo)
@@ -691,12 +842,18 @@ defmodule Tempo.Expand do
     labelled ++ days_labelled(last, hi, calendar)
   end
 
-  defp day_label(day, %{counts?: true, first: first, label: label}, _calendar),
-    do: label + day - first
+  defp day_label(day, %{counts?: true, first: first, label: label}, _calendar) do
+    label + day - first
+  end
 
-  defp day_label(day, _month, calendar), do: Calendar.date(calendar, day) |> elem(2)
+  defp day_label(day, _month, calendar) do
+    Calendar.date(calendar, day)
+    |> elem(2)
+  end
 
-  defp weekdays(lo, hi, _calendar) when lo >= hi, do: []
+  defp weekdays(lo, hi, _calendar) when lo >= hi do
+    []
+  end
 
   defp weekdays(lo, hi, calendar) do
     days = Calendar.days_in_week(calendar)
@@ -704,7 +861,9 @@ defmodule Tempo.Expand do
     for day <- lo..(hi - 1)//1, do: {Integer.mod(first - 1 + day - lo, days) + 1, {day, day + 1}}
   end
 
-  defp ordinals(lo, hi, _calendar) when lo >= hi, do: []
+  defp ordinals(lo, hi, _calendar) when lo >= hi do
+    []
+  end
 
   defp ordinals(lo, hi, calendar) do
     {first, after_last} = Calendar.year_of_day(calendar, lo)
@@ -724,7 +883,9 @@ defmodule Tempo.Expand do
   end
 
   # Walking a span period by period: `step` gives the value for the period holding a day and the period's span.
-  defp periods(lo, hi, _step) when lo >= hi, do: []
+  defp periods(lo, hi, _step) when lo >= hi do
+    []
+  end
 
   defp periods(lo, hi, step) do
     {value, {first, next}} = step.(lo)
@@ -747,7 +908,9 @@ defmodule Tempo.Expand do
     precision = next_precision(prefix)
     step = Integer.pow(10, 6 - precision)
 
-    for tick <- Stream.iterate(start, &(&1 + step)) |> Stream.take_while(&(&1 < stop)),
+    for tick <-
+          Stream.iterate(start, &(&1 + step))
+          |> Stream.take_while(&(&1 < stop)),
         do: {{Integer.mod(tick, 1_000_000), precision}, {tick, tick + step}}
   end
 
@@ -788,9 +951,17 @@ defmodule Tempo.Expand do
     |> Enum.to_list()
   end
 
-  defp reading(wall, :hour), do: Integer.mod(Integer.floor_div(wall, Unit.ticks(:hour)), 24)
-  defp reading(wall, :minute), do: Integer.mod(Integer.floor_div(wall, Unit.ticks(:minute)), 60)
-  defp reading(wall, :second), do: Integer.mod(Integer.floor_div(wall, Unit.ticks(:second)), 60)
+  defp reading(wall, :hour) do
+    Integer.mod(Integer.floor_div(wall, Unit.ticks(:hour)), 24)
+  end
+
+  defp reading(wall, :minute) do
+    Integer.mod(Integer.floor_div(wall, Unit.ticks(:minute)), 60)
+  end
+
+  defp reading(wall, :second) do
+    Integer.mod(Integer.floor_div(wall, Unit.ticks(:second)), 60)
+  end
 
   # A second's children are its tenths; a fraction's the next decimal place.
   defp next_precision(prefix) do
@@ -816,7 +987,9 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp cycle_values([], :month, calendar), do: counted(Calendar.months_in_year_bounds(calendar))
+  defp cycle_values([], :month, calendar) do
+    counted(Calendar.months_in_year_bounds(calendar))
+  end
 
   defp cycle_values(prefix, :day, calendar) do
     case Keyword.get(prefix, :month) do
@@ -825,12 +998,21 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp cycle_values(_prefix, :day_of_week, calendar),
-    do: {:ok, Enum.to_list(1..Calendar.days_in_week(calendar))}
+  defp cycle_values(_prefix, :day_of_week, calendar) do
+    {:ok, Enum.to_list(1..Calendar.days_in_week(calendar))}
+  end
 
-  defp cycle_values(_prefix, :hour, _calendar), do: {:ok, Enum.to_list(0..23)}
-  defp cycle_values(_prefix, :minute, _calendar), do: {:ok, Enum.to_list(0..59)}
-  defp cycle_values(_prefix, :second, _calendar), do: {:ok, Enum.to_list(0..59)}
+  defp cycle_values(_prefix, :hour, _calendar) do
+    {:ok, Enum.to_list(0..23)}
+  end
+
+  defp cycle_values(_prefix, :minute, _calendar) do
+    {:ok, Enum.to_list(0..59)}
+  end
+
+  defp cycle_values(_prefix, :second, _calendar) do
+    {:ok, Enum.to_list(0..59)}
+  end
 
   defp cycle_values(prefix, :microsecond, _calendar) do
     precision = next_precision(prefix)
@@ -838,11 +1020,21 @@ defmodule Tempo.Expand do
     {:ok, for(n <- 0..9, do: {n * step, precision})}
   end
 
-  defp cycle_values(_prefix, _unit, _calendar), do: {:error, :needs_a_year}
+  defp cycle_values(_prefix, _unit, _calendar) do
+    {:error, :needs_a_year}
+  end
 
-  defp counted({:error, _}), do: {:error, :needs_a_year}
-  defp counted({n, n}), do: {:ok, Enum.to_list(1..n)}
-  defp counted({_fewest, _most}), do: {:error, :needs_a_year}
+  defp counted({:error, _}) do
+    {:error, :needs_a_year}
+  end
+
+  defp counted({n, n}) do
+    {:ok, Enum.to_list(1..n)}
+  end
+
+  defp counted({_fewest, _most}) do
+    {:error, :needs_a_year}
+  end
 
   # ── What a held shape selects ─────────────────────────────────────────
 
@@ -852,10 +1044,13 @@ defmodule Tempo.Expand do
   ranges, a mask, every one for `:any`, the nth group of a size.
   """
   @spec select(Unit.held(), [child()]) :: [child()]
-  def select(:any, children), do: children
+  def select(:any, children) do
+    children
+  end
 
-  def select(n, children) when is_integer(n) and n > 0,
-    do: Enum.filter(children, &match?({^n, _}, &1))
+  def select(n, children) when is_integer(n) and n > 0 do
+    Enum.filter(children, &match?({^n, _}, &1))
+  end
 
   def select(n, children) when is_integer(n) and n < 0 do
     case Enum.at(children, length(children) + n) do
@@ -864,9 +1059,17 @@ defmodule Tempo.Expand do
     end
   end
 
-  def select(0, children), do: Enum.filter(children, &match?({0, _}, &1))
-  def select({n, :leap}, children), do: Enum.filter(children, &match?({{^n, :leap}, _}, &1))
-  def select({n, _annotation}, children) when is_integer(n), do: select(n, children)
+  def select(0, children) do
+    Enum.filter(children, &match?({0, _}, &1))
+  end
+
+  def select({n, :leap}, children) do
+    Enum.filter(children, &match?({{^n, :leap}, _}, &1))
+  end
+
+  def select({n, _annotation}, children) when is_integer(n) do
+    select(n, children)
+  end
 
   # A set keeps the children any of its members selects, in the children's
   # order, which is the order of time, and each once.
@@ -884,35 +1087,59 @@ defmodule Tempo.Expand do
     for {child, index} <- Enum.with_index(children), masked?(count - index, digits), do: child
   end
 
-  def select({:mask, digits}, children),
-    do: Enum.filter(children, fn {value, _} -> masked?(value, digits) end)
+  def select({:mask, digits}, children) do
+    Enum.filter(children, fn {value, _} -> masked?(value, digits) end)
+  end
 
-  def select(_held, _children), do: []
+  def select(_held, _children) do
+    []
+  end
 
   defp select_member(%Range{} = range, children) do
     last = length(children)
-    first = if range.first < 0, do: last + range.first + 1, else: range.first
-    final = if range.last < 0, do: last + range.last + 1, else: range.last
+
+    first =
+      if range.first < 0 do
+        last + range.first + 1
+      else
+        range.first
+      end
+
+    final =
+      if range.last < 0 do
+        last + range.last + 1
+      else
+        range.last
+      end
+
     for n <- first..final//abs(range.step), child <- select(n, children), do: child
   end
 
-  defp select_member(n, children), do: select(n, children)
+  defp select_member(n, children) do
+    select(n, children)
+  end
 
   # `1X` is 10 to 19; `X5` is 5, 15 and 25; a leading `:negative` a value counted from the end.
-  defp masked?(value, [:negative | digits]) when is_integer(value) and value < 0,
-    do: masked?(-value, digits)
+  defp masked?(value, [:negative | digits]) when is_integer(value) and value < 0 do
+    masked?(-value, digits)
+  end
 
-  defp masked?(value, [:negative | _digits]), do: is_integer(value) and false
+  defp masked?(value, [:negative | _digits]) do
+    is_integer(value) and false
+  end
 
   defp masked?(value, digits) when is_integer(value) and value >= 0 do
     written = Integer.digits(value)
     padded = List.duplicate(0, max(length(digits) - length(written), 0)) ++ written
 
     length(padded) == length(digits) and
-      Enum.zip(padded, digits) |> Enum.all?(fn {d, m} -> m == :x or m == d end)
+      Enum.zip(padded, digits)
+      |> Enum.all?(fn {d, m} -> m == :x or m == d end)
   end
 
-  defp masked?(_value, _digits), do: false
+  defp masked?(_value, _digits) do
+    false
+  end
 
   # ── Expansion ─────────────────────────────────────────────────────────
 
@@ -937,7 +1164,10 @@ defmodule Tempo.Expand do
   @spec placed(Unit.units(), frame()) ::
           {:ok, Enumerable.t()} | {:error, ConversionError.reason()}
   def placed(units, frame) do
-    units = units |> Unit.cyclic() |> filled()
+    units =
+      units
+      |> Unit.cyclic()
+      |> filled()
 
     [{first, held} | rest] = units
 
@@ -993,7 +1223,10 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp literal_values(n) when is_integer(n), do: {:ok, [n]}
+  defp literal_values(n) when is_integer(n) do
+    {:ok, [n]}
+  end
+
   # `1950S2` is the years 1900 to 1999 and `2018±2` the years 2016 to 2020.
   defp literal_values({n, [significant: s]}) when is_integer(n) do
     width = Integer.pow(10, max(length(Integer.digits(abs(n))) - s, 0))
@@ -1001,12 +1234,18 @@ defmodule Tempo.Expand do
     {:ok, Enum.to_list(first..(first + width - 1))}
   end
 
-  defp literal_values({n, [margin: m]}) when is_integer(n),
-    do: {:ok, Enum.to_list((n - m)..(n + m))}
+  defp literal_values({n, [margin: m]}) when is_integer(n) do
+    {:ok, Enum.to_list((n - m)..(n + m))}
+  end
 
   # A leap month is the month it is, and no month with a note on it.
-  defp literal_values({n, :leap}) when is_integer(n), do: {:ok, [{n, :leap}]}
-  defp literal_values({n, _annotation}) when is_integer(n), do: {:ok, [n]}
+  defp literal_values({n, :leap}) when is_integer(n) do
+    {:ok, [{n, :leap}]}
+  end
+
+  defp literal_values({n, _annotation}) when is_integer(n) do
+    {:ok, [n]}
+  end
 
   defp literal_values(members) when is_list(members) do
     values =
@@ -1022,21 +1261,32 @@ defmodule Tempo.Expand do
       end)
 
     # In the order of time, each once, as a later unit's set is.
-    {:ok, values |> Enum.uniq() |> Enum.sort()}
+    {:ok,
+     values
+     |> Enum.uniq()
+     |> Enum.sort()}
   end
 
   defp literal_values({:mask, digits}) do
     if length(digits) - Enum.count(digits, &(&1 == :x)) >= 0 and
-         Enum.count(digits, &(&1 == :x)) <= 4,
-       do: {:ok, mask_values(digits)},
-       else: :error
+         Enum.count(digits, &(&1 == :x)) <= 4 do
+      {:ok, mask_values(digits)}
+    else
+      :error
+    end
   end
 
-  defp literal_values(_held), do: :error
+  defp literal_values(_held) do
+    :error
+  end
 
   # The numbers a mask of digits names, in order: `201X` is 2010 to 2019.
-  defp mask_values([:negative | digits]),
-    do: digits |> mask_values() |> Enum.map(&(-&1)) |> Enum.reverse()
+  defp mask_values([:negative | digits]) do
+    digits
+    |> mask_values()
+    |> Enum.map(&(-&1))
+    |> Enum.reverse()
+  end
 
   defp mask_values(digits) do
     digits
@@ -1059,8 +1309,13 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp carried(span, true = _placed?), do: span
-  defp carried(_span, false = _placed?), do: nil
+  defp carried(span, true = _placed?) do
+    span
+  end
+
+  defp carried(_span, false = _placed?) do
+    nil
+  end
 
   # The candidates under a prefix, and whether each one's span is its
   # extent: so for a reading of the clock found by arithmetic, which is
@@ -1091,15 +1346,20 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp expanded(prefix, unit, value, _span, _frame), do: prefix ++ [{unit, value}]
+  defp expanded(prefix, unit, value, _span, _frame) do
+    prefix ++ [{unit, value}]
+  end
 
   # The frame a unit of the clock that a zone shows twice is descended in:
   # at the second showing, the shift the clock has then.
   defp showing(true, unit, {start, _}, %{zone: zone, shift: nil} = frame)
-       when unit in [:hour, :minute, :second] and is_integer(start),
-       do: Zone.at_showing(frame, zone, start)
+       when unit in [:hour, :minute, :second] and is_integer(start) do
+    Zone.at_showing(frame, zone, start)
+  end
 
-  defp showing(_descends?, _unit, _span, frame), do: frame
+  defp showing(_descends?, _unit, _span, frame) do
+    frame
+  end
 
   defp label_in_place?(prefix, unit) do
     case List.last(prefix) do

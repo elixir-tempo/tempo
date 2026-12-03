@@ -43,8 +43,13 @@ defmodule Tempo.Occurrences do
     end
   end
 
-  defp included(%{rules: []} = event, from, _options), do: each([from], &one(&1, event))
-  defp included(%{rules: rules} = event, from, options), do: by_rules(rules, event, from, options)
+  defp included(%{rules: []} = event, from, _options) do
+    each([from], &one(&1, event))
+  end
+
+  defp included(%{rules: rules} = event, from, options) do
+    by_rules(rules, event, from, options)
+  end
 
   # One occurrence: the value's own span, or a span of the event's length from it.
   defp one(%Tempo{} = from, %{duration: nil, metadata: metadata}) do
@@ -84,19 +89,25 @@ defmodule Tempo.Occurrences do
   end
 
   defp bounded(%Tempo{form: {:every, _, :infinity, _}} = recurrence, options) do
-    if Keyword.has_key?(options, :within),
-      do: :ok,
-      else: {:error, ConversionError.exception(value: recurrence, reason: :unbounded)}
+    if Keyword.has_key?(options, :within) do
+      :ok
+    else
+      {:error, ConversionError.exception(value: recurrence, reason: :unbounded)}
+    end
   end
 
-  defp bounded(_recurrence, _options), do: :ok
+  defp bounded(_recurrence, _options) do
+    :ok
+  end
 
   # A span with a duration end as one with value ends.
   defp resolved(%Tempo{form: {:span, _, %Duration{}}} = span) do
     with {:ok, spans} <- Spans.spans(span), do: {:ok, hd(Enum.to_list(spans))}
   end
 
-  defp resolved(span), do: {:ok, span}
+  defp resolved(span) do
+    {:ok, span}
+  end
 
   defp each(items, fun) do
     Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
@@ -107,7 +118,9 @@ defmodule Tempo.Occurrences do
     end)
   end
 
-  defp starts(expressions), do: Enum.map(expressions, &start/1)
+  defp starts(expressions) do
+    Enum.map(expressions, &start/1)
+  end
 
   defp start(%Tempo{} = expression) do
     case Spans.extent(expression) do
@@ -118,7 +131,9 @@ defmodule Tempo.Occurrences do
 
   @doc "The spans of a list that overlap a window, or all of them with no window."
   @spec within([Tempo.t()], Tempo.t() | nil) :: {:ok, [Tempo.t()]} | {:error, Exception.t()}
-  def within(spans, nil), do: {:ok, spans}
+  def within(spans, nil) do
+    {:ok, spans}
+  end
 
   def within(spans, %Tempo{} = window) do
     {:ok, Enum.filter(spans, &(Tempo.overlaps?(&1, Spans.window_in(window, &1)) == true))}

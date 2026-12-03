@@ -92,15 +92,28 @@ defmodule Tempo.Algebra do
   # The spans of an operand, each with its positions. A value with no year is
   # placed by the window; a recurrence with no end is bounded by the window or
   # by the other operand's whole stretch.
-  defp operand(expression, other, side, options),
-    do: expression |> window_for(other, options) |> spans_within(expression, side)
+  defp operand(expression, other, side, options) do
+    expression
+    |> window_for(other, options)
+    |> spans_within(expression, side)
+  end
 
   # An empty window, or the stretch of an operand with no spans, holds none:
   # a recurrence with no end beside an empty set is cut to nothing.
-  defp spans_within(%Tempo{form: {:all, []}}, _expression, _side), do: {:ok, []}
+  defp spans_within(%Tempo{form: {:all, []}}, _expression, _side) do
+    {:ok, []}
+  end
 
   defp spans_within(window, expression, side) do
-    with {:ok, spans} <- Spans.placed(expression, if(window, do: [within: window], else: [])),
+    with {:ok, spans} <-
+           Spans.placed(
+             expression,
+             if window do
+               [within: window]
+             else
+               []
+             end
+           ),
          {:ok, spans} <- bounded(spans, expression),
          {:ok, positioned} <- placed_spans(spans, side) do
       {:ok, Enum.sort_by(positioned, &{&1.start, &1.stop})}
@@ -112,23 +125,35 @@ defmodule Tempo.Algebra do
   defp placed_spans(spans, side) do
     spans
     |> Enum.reduce_while({:ok, []}, fn placed, {:ok, acc} ->
-      if Placed.bounded?(placed),
-        do: {:cont, {:ok, [positioned_at(placed, side) | acc]}},
-        else: {:halt, {:error, ConversionError.exception(value: placed.span, reason: :open)}}
+      if Placed.bounded?(placed) do
+        {:cont, {:ok, [positioned_at(placed, side) | acc]}}
+      else
+        {:halt, {:error, ConversionError.exception(value: placed.span, reason: :open)}}
+      end
     end)
     |> in_order()
   end
 
-  defp positioned_at(%Placed{start: start, stop: stop, span: span}, side),
-    do: %{start: start, stop: stop, span: span, side: side}
+  defp positioned_at(%Placed{start: start, stop: stop, span: span}, side) do
+    %{start: start, stop: stop, span: span, side: side}
+  end
 
-  defp in_order({:ok, reversed}), do: {:ok, Enum.reverse(reversed)}
-  defp in_order(error), do: error
+  defp in_order({:ok, reversed}) do
+    {:ok, Enum.reverse(reversed)}
+  end
+
+  defp in_order(error) do
+    error
+  end
 
   # An operand with no end, a recurrence or a set read from a stream, is
   # bounded by the window or by the other operand's whole stretch.
   defp window_for(expression, other, options) do
-    if endless?(expression), do: options[:within] || stretch_of(other), else: options[:within]
+    if endless?(expression) do
+      options[:within] || stretch_of(other)
+    else
+      options[:within]
+    end
   end
 
   # The stretch an operand covers, from its first span's start to its last
@@ -141,18 +166,26 @@ defmodule Tempo.Algebra do
     end
   end
 
-  defp stretch_of(other), do: other
+  defp stretch_of(other) do
+    other
+  end
 
   defp stretch_between([%Tempo{form: {:span, from, _}} | _] = spans, set) do
     %Tempo{form: {:span, _, to}} = List.last(spans)
     %{set | form: {:span, from, to}}
   end
 
-  defp stretch_between(_none, set), do: set
+  defp stretch_between(_none, set) do
+    set
+  end
 
-  defp bounded(spans, expression), do: Limit.take(spans, expression)
+  defp bounded(spans, expression) do
+    Limit.take(spans, expression)
+  end
 
-  defp anchored?(%Tempo{} = expression), do: not match?({:cycle, _}, Spans.frame(expression))
+  defp anchored?(%Tempo{} = expression) do
+    not match?({:cycle, _}, Spans.frame(expression))
+  end
 
   # What an expression is once placed by a window, if it is: under the
   # window's one value, or else on each of the window's periods, as its spans
@@ -167,7 +200,9 @@ defmodule Tempo.Algebra do
     end
   end
 
-  defp placed(expression, _window), do: expression
+  defp placed(expression, _window) do
+    expression
+  end
 
   defp on_the_line_of(placed, window) do
     if anchored?(placed) or not anchored?(window) do
@@ -178,10 +213,17 @@ defmodule Tempo.Algebra do
   end
 
   # An operand with no spans has no frame of its own, and takes the other's.
-  defp one_frame(_a, b, [], [_ | _], options), do: one_frame(b, b, [], [], options)
-  defp one_frame(a, _b, [_ | _], [], options), do: one_frame(a, a, [], [], options)
+  defp one_frame(_a, b, [], [_ | _], options) do
+    one_frame(b, b, [], [], options)
+  end
 
-  defp one_frame(a, b, _pa, _pb, options), do: frames_agree(a, b, options)
+  defp one_frame(a, _b, [_ | _], [], options) do
+    one_frame(a, a, [], [], options)
+  end
+
+  defp one_frame(a, b, _pa, _pb, options) do
+    frames_agree(a, b, options)
+  end
 
   # Each operand is placed as its spans are: by the window, or one with no
   # end by the other operand's stretch.
@@ -210,18 +252,29 @@ defmodule Tempo.Algebra do
     end
   end
 
-  defp framed(expression), do: expression
+  defp framed(expression) do
+    expression
+  end
 
-  defp placeless?(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _bound, _rule}}),
-    do: true
+  defp placeless?(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _bound, _rule}}) do
+    true
+  end
 
-  defp placeless?(%Tempo{form: {:all, [_ | _] = members}}),
-    do: Enum.all?(members, &placeless_member?/1)
+  defp placeless?(%Tempo{form: {:all, [_ | _] = members}}) do
+    Enum.all?(members, &placeless_member?/1)
+  end
 
-  defp placeless?(_expression), do: false
+  defp placeless?(_expression) do
+    false
+  end
 
-  defp placeless_member?(%Tempo{form: {:when, member, _conditions}}), do: placeless?(member)
-  defp placeless_member?(member), do: placeless?(member)
+  defp placeless_member?(%Tempo{form: {:when, member, _conditions}}) do
+    placeless?(member)
+  end
+
+  defp placeless_member?(member) do
+    placeless?(member)
+  end
 
   defp frames_of(a, b, a_placed, b_placed) do
     case {Spans.frame(a_placed), Spans.frame(b_placed)} do
@@ -253,7 +306,9 @@ defmodule Tempo.Algebra do
   end
 
   # On a cycle a span that runs through the cycle's end is two for the sweep.
-  defp cut(positioned, %{length: nil}), do: positioned
+  defp cut(positioned, %{length: nil}) do
+    positioned
+  end
 
   defp cut(positioned, %{length: length}) do
     Enum.flat_map(positioned, fn
@@ -273,36 +328,79 @@ defmodule Tempo.Algebra do
 
   @doc "Whether an expression has no last span: a recurrence with no end, or a set read from a stream."
   @spec endless?(term()) :: boolean()
-  def endless?(%Tempo{form: {:every, first, :infinity, _rule}}), do: not closed_domain?(first)
+  def endless?(%Tempo{form: {:every, first, :infinity, _rule}}) do
+    not closed_domain?(first)
+  end
 
   # A set with a member that has no end has none: a territory's holidays,
   # rules that recur for ever.
-  def endless?(%Tempo{form: {:all, members}}) when is_list(members),
-    do: Enum.any?(members, &endless_member?/1)
+  def endless?(%Tempo{form: {:all, members}}) when is_list(members) do
+    Enum.any?(members, &endless_member?/1)
+  end
 
   # A member with conditions, or a rule read in another calendar, ends where
   # its member does.
-  def endless?(%Tempo{form: {:when, member, _conditions}}), do: endless?(member)
-  def endless?(%Tempo{} = expression), do: Spans.lazy?(expression)
-  def endless?(_other), do: false
+  def endless?(%Tempo{form: {:when, member, _conditions}}) do
+    endless?(member)
+  end
+
+  def endless?(%Tempo{} = expression) do
+    Spans.lazy?(expression)
+  end
+
+  def endless?(_other) do
+    false
+  end
 
   # A rule whose domain is years with a last (`R/{2015Y}/P1Y/F…`,
   # `{2020Y..2024Y}`) ends with them.
-  defp closed_domain?(%Tempo{form: {:span, %Tempo{} = domain, _cadence}}), do: closed?(domain)
-  defp closed_domain?(_first), do: false
+  defp closed_domain?(%Tempo{form: {:span, %Tempo{} = domain, _cadence}}) do
+    closed?(domain)
+  end
 
-  defp closed?(%Tempo{form: {:all, [_ | _] = members}}), do: Enum.all?(members, &closed_member?/1)
-  defp closed?(%Tempo{form: {:when, inner, years: _filter}}), do: closed?(inner)
-  defp closed?(_domain), do: false
+  defp closed_domain?(_first) do
+    false
+  end
 
-  defp closed_member?({:except, _member}), do: true
-  defp closed_member?(%Tempo{form: {:value, _units}}), do: true
-  defp closed_member?(%Tempo{form: {:span, %Tempo{}, %Tempo{}}}), do: true
-  defp closed_member?(_open), do: false
+  defp closed?(%Tempo{form: {:all, [_ | _] = members}}) do
+    Enum.all?(members, &closed_member?/1)
+  end
 
-  defp endless_member?(%Tempo{form: {:when, member, _conditions}}), do: endless_member?(member)
-  defp endless_member?(%Tempo{} = member), do: endless?(member)
-  defp endless_member?(_exclusion), do: false
+  defp closed?(%Tempo{form: {:when, inner, years: _filter}}) do
+    closed?(inner)
+  end
+
+  defp closed?(_domain) do
+    false
+  end
+
+  defp closed_member?({:except, _member}) do
+    true
+  end
+
+  defp closed_member?(%Tempo{form: {:value, _units}}) do
+    true
+  end
+
+  defp closed_member?(%Tempo{form: {:span, %Tempo{}, %Tempo{}}}) do
+    true
+  end
+
+  defp closed_member?(_open) do
+    false
+  end
+
+  defp endless_member?(%Tempo{form: {:when, member, _conditions}}) do
+    endless_member?(member)
+  end
+
+  defp endless_member?(%Tempo{} = member) do
+    endless?(member)
+  end
+
+  defp endless_member?(_exclusion) do
+    false
+  end
 
   @doc """
   The options of an operation with the window an operand with no year is
@@ -369,22 +467,32 @@ defmodule Tempo.Algebra do
           | {:error, Exception.t()}
   def streamed(operation, a, b, options) do
     with :ok <- operable(a, b) do
-      if options[:within],
-        do: :bounded,
-        else: by_ends(operation, endless?(a), endless?(b), a, b)
+      if options[:within] do
+        :bounded
+      else
+        by_ends(operation, endless?(a), endless?(b), a, b)
+      end
     end
   end
 
-  defp by_ends(_operation, false, false, _a, _b), do: :bounded
+  defp by_ends(_operation, false, false, _a, _b) do
+    :bounded
+  end
 
   # Two operands with no end are searched for ever where no result is come
   # to: two that never meet, or one that covers the other from some day on.
   # Only their union has a next member whatever they are.
-  defp by_ends(operation, true, true, a, _b) when operation != :union,
-    do: {:error, ConversionError.exception(value: a, reason: :unbounded)}
+  defp by_ends(operation, true, true, a, _b) when operation != :union do
+    {:error, ConversionError.exception(value: a, reason: :unbounded)}
+  end
 
-  defp by_ends(:intersection, _a_endless?, _b_endless?, _a, _b), do: :bounded
-  defp by_ends(:difference, false, true, _a, _b), do: :bounded
+  defp by_ends(:intersection, _a_endless?, _b_endless?, _a, _b) do
+    :bounded
+  end
+
+  defp by_ends(:difference, false, true, _a, _b) do
+    :bounded
+  end
 
   defp by_ends(_operation, _a_endless?, _b_endless?, a, b) do
     with {:ok, frame} <- frames_agree(a, b, []),
@@ -395,8 +503,13 @@ defmodule Tempo.Algebra do
   end
 
   # A cycle has an end to run through, and its operands are swept whole.
-  defp on_a_line(%{length: nil} = frame, in_a, in_b), do: {:ok, frame, in_a, in_b}
-  defp on_a_line(_cycle, _in_a, _in_b), do: :bounded
+  defp on_a_line(%{length: nil} = frame, in_a, in_b) do
+    {:ok, frame, in_a, in_b}
+  end
+
+  defp on_a_line(_cycle, _in_a, _in_b) do
+    :bounded
+  end
 
   # An operand's positioned spans in the order of time: a stream of them for
   # an operand with no end, whose spans come in that order, and the sorted
@@ -411,9 +524,11 @@ defmodule Tempo.Algebra do
   end
 
   defp positioned!(%Placed{span: span} = placed, side) do
-    if Placed.bounded?(placed),
-      do: positioned_at(placed, side),
-      else: raise(ConversionError.exception(value: span, reason: :open))
+    if Placed.bounded?(placed) do
+      positioned_at(placed, side)
+    else
+      raise(ConversionError.exception(value: span, reason: :open))
+    end
   end
 
   # ── One set ───────────────────────────────────────────────────────────
@@ -471,8 +586,13 @@ defmodule Tempo.Algebra do
   end
 
   # Members are sorted once they share a frame to be ordered on.
-  defp in_order(members, true), do: Enum.sort(members, Tempo)
-  defp in_order(members, _as_given), do: members
+  defp in_order(members, true) do
+    Enum.sort(members, Tempo)
+  end
+
+  defp in_order(members, _as_given) do
+    members
+  end
 
   defp named_zone(members) do
     Enum.find_value(members, fn
@@ -486,18 +606,32 @@ defmodule Tempo.Algebra do
   defp placing_zone(members, :place) do
     frames = Enum.map(members, &Spans.frame/1)
 
-    if :utc in frames and :floating in frames,
-      do: %Tempo.Zone{name: "Etc/UTC"},
-      else: nil
+    if :utc in frames and :floating in frames do
+      %Tempo.Zone{name: "Etc/UTC"}
+    else
+      nil
+    end
   end
 
-  defp placing_zone(_members, _floating), do: nil
+  defp placing_zone(_members, _floating) do
+    nil
+  end
 
-  defp in_calendar(%Tempo{calendar: calendar} = member, calendar), do: {:ok, member}
-  defp in_calendar(%Tempo{} = member, calendar), do: Tempo.to_calendar(member, calendar)
+  defp in_calendar(%Tempo{calendar: calendar} = member, calendar) do
+    {:ok, member}
+  end
 
-  defp in_zone(member, nil, _floating), do: {:ok, member}
-  defp in_zone(%Tempo{zone: zone} = member, zone, _floating), do: {:ok, member}
+  defp in_calendar(%Tempo{} = member, calendar) do
+    Tempo.to_calendar(member, calendar)
+  end
+
+  defp in_zone(member, nil, _floating) do
+    {:ok, member}
+  end
+
+  defp in_zone(%Tempo{zone: zone} = member, zone, _floating) do
+    {:ok, member}
+  end
 
   defp in_zone(%Tempo{} = member, %Tempo.Zone{name: name}, {floating, zoned}) do
     case {Spans.frame(member), floating} do
@@ -528,8 +662,13 @@ defmodule Tempo.Algebra do
     |> brought_or_raise()
   end
 
-  defp brought_or_raise({:ok, member}), do: member
-  defp brought_or_raise({:error, exception}), do: raise(exception)
+  defp brought_or_raise({:ok, member}) do
+    member
+  end
+
+  defp brought_or_raise({:error, exception}) do
+    raise(exception)
+  end
 
   defp each_member(members, fun) do
     members
@@ -542,32 +681,43 @@ defmodule Tempo.Algebra do
     |> reversed()
   end
 
-  defp reversed({:ok, members}), do: {:ok, Enum.reverse(members)}
-  defp reversed(error), do: error
+  defp reversed({:ok, members}) do
+    {:ok, Enum.reverse(members)}
+  end
+
+  defp reversed(error) do
+    error
+  end
 
   @doc "Every point in both operands."
   @spec intersection([positioned()], [positioned()], frame()) :: [result()]
-  def intersection(a, b, frame),
-    do: sweep(a, b, frame, fn da, db -> da > 0 and db > 0 end, :by_member)
+  def intersection(a, b, frame) do
+    sweep(a, b, frame, fn da, db -> da > 0 and db > 0 end, :by_member)
+  end
 
   @doc "Every point in the first operand and not the second."
   @spec difference([positioned()], [positioned()], frame()) :: [result()]
-  def difference(a, b, frame),
-    do: sweep(a, b, frame, fn da, db -> da > 0 and db == 0 end, :by_member)
+  def difference(a, b, frame) do
+    sweep(a, b, frame, fn da, db -> da > 0 and db == 0 end, :by_member)
+  end
 
   @doc "Every point in exactly one operand."
   @spec symmetric_difference([positioned()], [positioned()], frame()) :: [result()]
-  def symmetric_difference(a, b, frame),
-    do: sweep(a, b, frame, fn da, db -> da > 0 != db > 0 end, :by_member)
+  def symmetric_difference(a, b, frame) do
+    sweep(a, b, frame, fn da, db -> da > 0 != db > 0 end, :by_member)
+  end
 
   @doc "Every point covered by at least so many members of one operand."
   @spec covered([positioned()], pos_integer(), frame()) :: [result()]
-  def covered(a, at_least, frame),
-    do: sweep(a, [], frame, fn da, _db -> da >= at_least end, :joined)
+  def covered(a, at_least, frame) do
+    sweep(a, [], frame, fn da, _db -> da >= at_least end, :joined)
+  end
 
   @doc "Positioned spans with the second half of a cut cycle span left out: one entry per member."
   @spec whole([positioned()]) :: [positioned()]
-  def whole(positioned), do: Enum.reject(positioned, &(Map.get(&1, :half) == :second))
+  def whole(positioned) do
+    Enum.reject(positioned, &(Map.get(&1, :half) == :second))
+  end
 
   @doc """
   The spans of positioned members sorted by position, each once. Equal
@@ -582,19 +732,31 @@ defmodule Tempo.Algebra do
     |> Enum.flat_map(&distinct_at_one_position/1)
   end
 
-  defp distinct_at_one_position([only]), do: [only.span]
-  defp distinct_at_one_position(several), do: several |> Enum.map(& &1.span) |> Enum.uniq()
+  defp distinct_at_one_position([only]) do
+    [only.span]
+  end
+
+  defp distinct_at_one_position(several) do
+    several
+    |> Enum.map(& &1.span)
+    |> Enum.uniq()
+  end
 
   @doc "The members of the first operand some point of which is in the second."
   @spec members_overlapping([positioned()], [positioned()]) :: [positioned()]
-  def members_overlapping(a, b),
-    do: Enum.filter(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+  def members_overlapping(a, b) do
+    Enum.filter(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+  end
 
   @doc "The members of the first operand no point of which is in the second."
   @spec members_outside([positioned()], [positioned()]) :: [positioned()]
-  def members_outside(a, b), do: Enum.reject(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+  def members_outside(a, b) do
+    Enum.reject(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+  end
 
-  defp overlapping?(x, y), do: Scale.overlap?({x.start, x.stop}, {y.start, y.stop})
+  defp overlapping?(x, y) do
+    Scale.overlap?({x.start, x.stop}, {y.start, y.stop})
+  end
 
   # The one sweep: the operands' edges position by position, every close and
   # open at a position applied before the point after it is judged, with the
@@ -686,8 +848,13 @@ defmodule Tempo.Algebra do
     )
   end
 
-  defp kept(:difference), do: fn in_a, in_b -> in_a > 0 and in_b == 0 end
-  defp kept(:symmetric_difference), do: fn in_a, in_b -> in_a > 0 != in_b > 0 end
+  defp kept(:difference) do
+    fn in_a, in_b -> in_a > 0 and in_b == 0 end
+  end
+
+  defp kept(:symmetric_difference) do
+    fn in_a, in_b -> in_a > 0 != in_b > 0 end
+  end
 
   @doc """
   The members of two operands given in the order of time, as one stream in
@@ -703,22 +870,35 @@ defmodule Tempo.Algebra do
   # Members that begin and end together are next to one another; of those,
   # one that is the same as one given before is not given again.
   defp once_at_its_place(%{start: start, stop: stop, span: span} = member, {{start, stop}, given}) do
-    if span in given,
-      do: {[], {{start, stop}, given}},
-      else: {[member], {{start, stop}, [span | given]}}
+    if span in given do
+      {[], {{start, stop}, given}}
+    else
+      {[member], {{start, stop}, [span | given]}}
+    end
   end
 
-  defp once_at_its_place(%{start: start, stop: stop, span: span} = member, _elsewhere),
-    do: {[member], {{start, stop}, [span]}}
+  defp once_at_its_place(%{start: start, stop: stop, span: span} = member, _elsewhere) do
+    {[member], {{start, stop}, [span]}}
+  end
 
-  defp next_member(%{a: nil, b: nil} = state), do: {:halt, state}
-  defp next_member(%{a: {member, _}, b: nil} = state), do: {[member], advanced(state, :a)}
-  defp next_member(%{a: nil, b: {member, _}} = state), do: {[member], advanced(state, :b)}
+  defp next_member(%{a: nil, b: nil} = state) do
+    {:halt, state}
+  end
+
+  defp next_member(%{a: {member, _}, b: nil} = state) do
+    {[member], advanced(state, :a)}
+  end
+
+  defp next_member(%{a: nil, b: {member, _}} = state) do
+    {[member], advanced(state, :b)}
+  end
 
   defp next_member(%{a: {from_a, _}, b: {from_b, _}} = state) do
-    if {from_a.start, from_a.stop} <= {from_b.start, from_b.stop},
-      do: {[from_a], advanced(state, :a)},
-      else: {[from_b], advanced(state, :b)}
+    if {from_a.start, from_a.stop} <= {from_b.start, from_b.stop} do
+      {[from_a], advanced(state, :a)}
+    else
+      {[from_b], advanced(state, :b)}
+    end
   end
 
   # The next position an edge stands at, the edges there applied, and the
@@ -736,8 +916,13 @@ defmodule Tempo.Algebra do
     |> Enum.min(fn -> nil end)
   end
 
-  defp head_start(nil), do: nil
-  defp head_start({member, _continuation}), do: member.start
+  defp head_start(nil) do
+    nil
+  end
+
+  defp head_start({member, _continuation}) do
+    member.start
+  end
 
   # The closes at a position are applied and judged before its opens are,
   # so a result ends where the members covering it end, and a member that
@@ -759,7 +944,9 @@ defmodule Tempo.Algebra do
     {ended ++ ended_by_an_open, state}
   end
 
-  defp edges_applied(state, [], _keep?, _position), do: {[], state}
+  defp edges_applied(state, [], _keep?, _position) do
+    {[], state}
+  end
 
   defp edges_applied(state, edges, keep?, position) do
     covering =
@@ -784,15 +971,18 @@ defmodule Tempo.Algebra do
 
   # A result opened by a position's closes and closed by its opens has no
   # length, and is none.
-  defp turned(%{open: %{start: position}} = state, false, position, _edges),
-    do: {[], %{state | open: nil}}
+  defp turned(%{open: %{start: position}} = state, false, position, _edges) do
+    {[], %{state | open: nil}}
+  end
 
   defp turned(%{open: %{} = open} = state, false, position, edges) do
     result = Map.merge(open, %{stop: position, closed: edge_model(edges, :close)})
     {[result], %{state | open: nil}}
   end
 
-  defp turned(state, _as_before, _position, _edges), do: {[], state}
+  defp turned(state, _as_before, _position, _edges) do
+    {[], state}
+  end
 
   # The spans of a side that begin at a position, taken from its stream.
   defp opening(state, side, position, taken) do
@@ -812,7 +1002,9 @@ defmodule Tempo.Algebra do
     advance(&Enumerable.reduce(enumerable, &1, fn member, _ -> {:suspend, member} end))
   end
 
-  defp advance(:done), do: nil
+  defp advance(:done) do
+    nil
+  end
 
   defp advance(continuation) do
     case continuation.({:cont, nil}) do
@@ -849,15 +1041,27 @@ defmodule Tempo.Algebra do
     end)
   end
 
-  defp step(covering, :open, side, p), do: Map.update!(covering, side, &[p.span | &1])
-  defp step(covering, :close, side, p), do: Map.update!(covering, side, &List.delete(&1, p.span))
+  defp step(covering, :open, side, p) do
+    Map.update!(covering, side, &[p.span | &1])
+  end
+
+  defp step(covering, :close, side, p) do
+    Map.update!(covering, side, &List.delete(&1, p.span))
+  end
 
   # An edge that opens a member is that member's start; one that closes it is its end.
-  defp end_kind(:open), do: :from
-  defp end_kind(:close), do: :to
+  defp end_kind(:open) do
+    :from
+  end
+
+  defp end_kind(:close) do
+    :to
+  end
 
   # On a cycle a result ending at the cycle's end and one beginning at its start are one span through the end.
-  defp joined(results, %{length: nil}), do: results
+  defp joined(results, %{length: nil}) do
+    results
+  end
 
   defp joined(results, %{length: length}) do
     case {Enum.find(results, &(&1.start == 0)), Enum.find(results, &(&1.stop == length))} do
@@ -905,19 +1109,33 @@ defmodule Tempo.Algebra do
     end
   end
 
-  defp model({%Tempo{form: {:value, _}} = value, _which}), do: value
+  defp model({%Tempo{form: {:value, _}} = value, _which}) do
+    value
+  end
 
-  defp metadata(%{a: a, b: b}, :first), do: member_metadata(a) || member_metadata(b) || %{}
-  defp metadata(%{a: a, b: b}, :second), do: member_metadata(b) || member_metadata(a) || %{}
+  defp metadata(%{a: a, b: b}, :first) do
+    member_metadata(a) || member_metadata(b) || %{}
+  end
 
-  defp metadata(%{a: a, b: b}, :merge),
-    do: Map.merge(member_metadata(a) || %{}, member_metadata(b) || %{})
+  defp metadata(%{a: a, b: b}, :second) do
+    member_metadata(b) || member_metadata(a) || %{}
+  end
 
-  defp metadata(%{a: a, b: b}, fun) when is_function(fun, 2),
-    do: fun.(member_metadata(a) || %{}, member_metadata(b) || %{})
+  defp metadata(%{a: a, b: b}, :merge) do
+    Map.merge(member_metadata(a) || %{}, member_metadata(b) || %{})
+  end
 
-  defp member_metadata(nil), do: nil
-  defp member_metadata(%Tempo{metadata: metadata}), do: metadata
+  defp metadata(%{a: a, b: b}, fun) when is_function(fun, 2) do
+    fun.(member_metadata(a) || %{}, member_metadata(b) || %{})
+  end
+
+  defp member_metadata(nil) do
+    nil
+  end
+
+  defp member_metadata(%Tempo{metadata: metadata}) do
+    metadata
+  end
 
   # ── Predicates on covered time ────────────────────────────────────────
 
@@ -933,16 +1151,21 @@ defmodule Tempo.Algebra do
     Enum.empty?(difference(a, b, frame))
   end
 
-  def holds?(:contains, a, b, frame), do: holds?(:within, b, a, frame)
+  def holds?(:contains, a, b, frame) do
+    holds?(:within, b, a, frame)
+  end
 
   def holds?(:overlaps, a, b, frame) do
     match?([_ | _], intersection(a, b, frame))
   end
 
-  def holds?(:disjoint, a, b, frame), do: not holds?(:overlaps, a, b, frame)
+  def holds?(:disjoint, a, b, frame) do
+    not holds?(:overlaps, a, b, frame)
+  end
 
-  def holds?(:equal, a, b, frame),
-    do: extents(covered(a, 1, frame)) == extents(covered(b, 1, frame))
+  def holds?(:equal, a, b, frame) do
+    extents(covered(a, 1, frame)) == extents(covered(b, 1, frame))
+  end
 
   def holds?(:before, [_ | _] = a, [_ | _] = b, _frame) do
     last_stop(a) <= first_start(b)
@@ -952,7 +1175,9 @@ defmodule Tempo.Algebra do
     false
   end
 
-  def holds?(:after, a, b, frame), do: holds?(:before, b, a, frame)
+  def holds?(:after, a, b, frame) do
+    holds?(:before, b, a, frame)
+  end
 
   def holds?(:adjacent, a, b, frame) do
     ca = extents(covered(a, 1, frame))
@@ -975,28 +1200,49 @@ defmodule Tempo.Algebra do
           {:ok, boolean()} | :compare | {:error, Exception.t()}
   def decided(predicate, a, b, options) do
     with :ok <- operable(a, b) do
-      if options[:within],
-        do: :compare,
-        else: by_end(predicate, endless?(a), endless?(b), a, b)
+      if options[:within] do
+        :compare
+      else
+        by_end(predicate, endless?(a), endless?(b), a, b)
+      end
     end
   end
 
-  defp by_end(_predicate, false, false, _a, _b), do: :compare
+  defp by_end(_predicate, false, false, _a, _b) do
+    :compare
+  end
 
-  defp by_end(_predicate, true, true, a, _b),
-    do: {:error, ConversionError.exception(value: a, reason: :unbounded)}
+  defp by_end(_predicate, true, true, a, _b) do
+    {:error, ConversionError.exception(value: a, reason: :unbounded)}
+  end
 
-  defp by_end(predicate, true, false, _a, _b) when predicate in [:within, :equal, :before],
-    do: {:ok, false}
+  defp by_end(predicate, true, false, _a, _b) when predicate in [:within, :equal, :before] do
+    {:ok, false}
+  end
 
-  defp by_end(predicate, false, true, _a, _b) when predicate in [:contains, :equal, :after],
-    do: {:ok, false}
+  defp by_end(predicate, false, true, _a, _b) when predicate in [:contains, :equal, :after] do
+    {:ok, false}
+  end
 
-  defp by_end(:after, true, false, a, b), do: begins_after(a, b, &>=/2)
-  defp by_end(:before, false, true, a, b), do: begins_after(b, a, &>=/2)
-  defp by_end(:adjacent, true, false, a, b), do: begins_after(a, b, &==/2)
-  defp by_end(:adjacent, false, true, a, b), do: begins_after(b, a, &==/2)
-  defp by_end(_predicate, _a_endless?, _b_endless?, _a, _b), do: :compare
+  defp by_end(:after, true, false, a, b) do
+    begins_after(a, b, &>=/2)
+  end
+
+  defp by_end(:before, false, true, a, b) do
+    begins_after(b, a, &>=/2)
+  end
+
+  defp by_end(:adjacent, true, false, a, b) do
+    begins_after(a, b, &==/2)
+  end
+
+  defp by_end(:adjacent, false, true, a, b) do
+    begins_after(b, a, &==/2)
+  end
+
+  defp by_end(_predicate, _a_endless?, _b_endless?, _a, _b) do
+    :compare
+  end
 
   # Whether what has no end begins where what has one ends, or after it.
   defp begins_after(endless, ended, compare) do
@@ -1007,19 +1253,42 @@ defmodule Tempo.Algebra do
     end
   end
 
-  defp begins?(nil, _positioned, _compare), do: false
-  defp begins?(_first, [], _compare), do: false
+  defp begins?(nil, _positioned, _compare) do
+    false
+  end
 
-  defp begins?(%Placed{} = first, positioned, compare),
-    do: compare.(positioned!(first, :b).start, last_stop(positioned))
+  defp begins?(_first, [], _compare) do
+    false
+  end
 
-  defp extents(results), do: Enum.map(results, &{&1.start, &1.stop})
-  defp last_stop(positioned), do: positioned |> Enum.map(& &1.stop) |> Enum.max()
-  defp first_start(positioned), do: positioned |> Enum.map(& &1.start) |> Enum.min()
+  defp begins?(%Placed{} = first, positioned, compare) do
+    compare.(positioned!(first, :b).start, last_stop(positioned))
+  end
+
+  defp extents(results) do
+    Enum.map(results, &{&1.start, &1.stop})
+  end
+
+  defp last_stop(positioned) do
+    positioned
+    |> Enum.map(& &1.stop)
+    |> Enum.max()
+  end
+
+  defp first_start(positioned) do
+    positioned
+    |> Enum.map(& &1.start)
+    |> Enum.min()
+  end
 
   @doc "The one extent of a singular operand, or the reason it has several or none."
   @spec single([positioned()], Tempo.t(), Tempo.t()) ::
           {:ok, {integer(), integer()}} | {:error, Exception.t()}
-  def single([%{start: start, stop: stop}], _a, _b), do: {:ok, {start, stop}}
-  def single(_several, a, b), do: {:error, FrameError.exception(a: a, b: b, reason: :several)}
+  def single([%{start: start, stop: stop}], _a, _b) do
+    {:ok, {start, stop}}
+  end
+
+  def single(_several, a, b) do
+    {:error, FrameError.exception(a: a, b: b, reason: :several)}
+  end
 end

@@ -30,7 +30,9 @@ defmodule Tempo.Placed do
 
   @doc "A span at the positions it was built from."
   @spec new(Tempo.t(), Spans.extent()) :: t()
-  def new(%Tempo{} = span, {start, stop}), do: %__MODULE__{start: start, stop: stop, span: span}
+  def new(%Tempo{} = span, {start, stop}) do
+    %__MODULE__{start: start, stop: stop, span: span}
+  end
 
   @doc "A span placed by its extent, asked once."
   @spec of(Tempo.t()) :: {:ok, t()} | {:error, Exception.t()}
@@ -40,18 +42,29 @@ defmodule Tempo.Placed do
 
   @doc "The positions of a placed span, as `Tempo.Spans.extent/1` gives them."
   @spec extent(t()) :: Spans.extent()
-  def extent(%__MODULE__{start: start, stop: stop}), do: {start, stop}
+  def extent(%__MODULE__{start: start, stop: stop}) do
+    {start, stop}
+  end
 
   @doc "Whether a placed span has both its positions: neither end is open."
   @spec bounded?(t()) :: boolean()
-  def bounded?(%__MODULE__{start: start, stop: stop}), do: is_integer(start) and is_integer(stop)
+  def bounded?(%__MODULE__{start: start, stop: stop}) do
+    is_integer(start) and is_integer(stop)
+  end
 
   @doc "The written span, with its metadata changed by a function."
   @spec update_span(t(), (Tempo.t() -> Tempo.t())) :: t()
-  def update_span(%__MODULE__{span: span} = placed, fun), do: %{placed | span: fun.(span)}
+  def update_span(%__MODULE__{span: span} = placed, fun) do
+    %{placed | span: fun.(span)}
+  end
 
   @doc "The written spans of placed ones: a list for a list, a stream for a stream."
   @spec written([t()] | Enumerable.t()) :: [Tempo.t()] | Enumerable.t()
-  def written(placed) when is_list(placed), do: Enum.map(placed, & &1.span)
-  def written(placed), do: Stream.map(placed, & &1.span)
+  def written(placed) when is_list(placed) do
+    Enum.map(placed, & &1.span)
+  end
+
+  def written(placed) do
+    Stream.map(placed, & &1.span)
+  end
 end

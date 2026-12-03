@@ -41,37 +41,53 @@ defmodule Tempo.DayLeftOutTest do
   ## The measure
 
   # A day is left out where the clock of its zone shows none of its hours.
-  defp left_out?(%Date{} = date, zone), do: Enum.all?(0..23, &skipped?(date, &1, zone))
+  defp left_out?(%Date{} = date, zone) do
+    Enum.all?(0..23, &skipped?(date, &1, zone))
+  end
 
   defp skipped?(date, hour, zone) do
     {:ok, reading} = NaiveDateTime.new(date, Time.new!(hour, 30, 0))
     match?({:gap, _before, _after}, DateTime.from_naive(reading, zone))
   end
 
-  defp days_of_year(year), do: Date.range(Date.new!(year, 1, 1), Date.new!(year, 12, 31))
+  defp days_of_year(year) do
+    Date.range(Date.new!(year, 1, 1), Date.new!(year, 12, 31))
+  end
 
   # The dates from `first` to `last` that the zone has.
-  defp shown(first, last, zone),
-    do: first |> Date.range(last) |> Enum.reject(&left_out?(&1, zone))
+  defp shown(first, last, zone) do
+    first
+    |> Date.range(last)
+    |> Enum.reject(&left_out?(&1, zone))
+  end
 
   # The date itself where its zone has it, or the first it has in the
   # direction of a step.
   defp settled(date, direction, zone) do
-    if left_out?(date, zone),
-      do: settled(Date.add(date, direction), direction, zone),
-      else: date
+    if left_out?(date, zone) do
+      settled(Date.add(date, direction), direction, zone)
+    else
+      date
+    end
   end
 
-  defp direction(amount) when amount < 0, do: -1
-  defp direction(_amount), do: 1
+  defp direction(amount) when amount < 0 do
+    -1
+  end
+
+  defp direction(_amount) do
+    1
+  end
 
   ## Values, and the dates they are
 
-  defp zoned(%Date{year: year, month: month, day: day}, zone),
-    do: Tempo.new!(year: year, month: month, day: day, zone: zone)
+  defp zoned(%Date{year: year, month: month, day: day}, zone) do
+    Tempo.new!(year: year, month: month, day: day, zone: zone)
+  end
 
-  defp month_of(%Date{year: year, month: month}, zone),
-    do: Tempo.new!(year: year, month: month, zone: zone)
+  defp month_of(%Date{year: year, month: month}, zone) do
+    Tempo.new!(year: year, month: month, zone: zone)
+  end
 
   defp date_of(%Tempo{} = value) do
     {:ok, date} = Tempo.to_date(value)
@@ -80,13 +96,25 @@ defmodule Tempo.DayLeftOutTest do
 
   # A member is a span, of which the day it begins on, or a value, a day or
   # a time of day on one.
-  defp start_of(%Tempo{form: {:span, _from, _to}} = span), do: start_of(Interval.from(span))
-  defp start_of(%Tempo{} = value), do: date_of(value)
+  defp start_of(%Tempo{form: {:span, _from, _to}} = span) do
+    start_of(Interval.from(span))
+  end
 
-  defp starts({:ok, %Tempo{} = set}), do: IntervalSet.map(set, &start_of/1)
+  defp start_of(%Tempo{} = value) do
+    date_of(value)
+  end
 
-  defp numbered(days, numbers), do: Enum.filter(days, &(&1.day in numbers))
-  defp on_weekday(days, weekday), do: Enum.filter(days, &(Date.day_of_week(&1) == weekday))
+  defp starts({:ok, %Tempo{} = set}) do
+    IntervalSet.map(set, &start_of/1)
+  end
+
+  defp numbered(days, numbers) do
+    Enum.filter(days, &(&1.day in numbers))
+  end
+
+  defp on_weekday(days, weekday) do
+    Enum.filter(days, &(Date.day_of_week(&1) == weekday))
+  end
 
   describe "the days a zone leaves out" do
     test "are those the clock shows no hour of, and each is no value" do
@@ -149,7 +177,10 @@ defmodule Tempo.DayLeftOutTest do
 
         assert {zone, Enum.count(span)} == {zone, Enum.count(days)}
 
-        assert {zone, span |> Enum.slice(1, 4) |> Enum.map(&date_of/1)} ==
+        assert {zone,
+                span
+                |> Enum.slice(1, 4)
+                |> Enum.map(&date_of/1)} ==
                  {zone, Enum.slice(days, 1, 4)}
 
         for {date, index} <- Enum.with_index(days) do
@@ -208,8 +239,9 @@ defmodule Tempo.DayLeftOutTest do
   end
 
   describe "a recurrence of days in a zone that leaves a day out" do
-    defp every(cadence, start, zone, count),
-      do: Tempo.every!(Duration.new!(cadence), from: zoned(start, zone), count: count)
+    defp every(cadence, start, zone, count) do
+      Tempo.every!(Duration.new!(cadence), from: zoned(start, zone), count: count)
+    end
 
     # The start that many days before the day left out, so that a step of
     # each cadence lands on it.
@@ -284,14 +316,24 @@ defmodule Tempo.DayLeftOutTest do
       {:ok, monthly} =
         RRule.parse("FREQ=MONTHLY;BYMONTHDAY=30;COUNT=4", from: zoned(~D[2011-10-30], apia))
 
-      thirtieths = ~D[2011-10-01] |> shown(~D[2012-04-30], apia) |> numbered([30]) |> Enum.take(4)
+      thirtieths =
+        ~D[2011-10-01]
+        |> shown(~D[2012-04-30], apia)
+        |> numbered([30])
+        |> Enum.take(4)
+
       assert starts(Tempo.to_interval(monthly)) == thirtieths
 
       # Each Friday from the 23rd: the Friday after it was the day left out.
       {:ok, weekly} =
         RRule.parse("FREQ=WEEKLY;BYDAY=FR;COUNT=3", from: zoned(~D[2011-12-23], apia))
 
-      fridays = ~D[2011-12-23] |> shown(~D[2012-02-01], apia) |> on_weekday(5) |> Enum.take(3)
+      fridays =
+        ~D[2011-12-23]
+        |> shown(~D[2012-02-01], apia)
+        |> on_weekday(5)
+        |> Enum.take(3)
+
       assert starts(Tempo.to_interval(weekly)) == fridays
     end
   end

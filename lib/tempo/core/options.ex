@@ -16,10 +16,14 @@ defmodule Tempo.Options do
   """
   @spec check(term(), [atom()], String.t()) :: :ok | {:error, Exception.t()}
   def check(options, allowed, function) do
-    if Keyword.keyword?(options),
-      do:
-        options |> Keyword.keys() |> Enum.find(&(&1 not in allowed)) |> checked(allowed, function),
-      else: {:error, ArgumentError.exception("#{function} takes its options as a keyword list")}
+    if Keyword.keyword?(options) do
+      options
+      |> Keyword.keys()
+      |> Enum.find(&(&1 not in allowed))
+      |> checked(allowed, function)
+    else
+      {:error, ArgumentError.exception("#{function} takes its options as a keyword list")}
+    end
   end
 
   @doc "`check/3`, returning the options or raising."
@@ -31,7 +35,9 @@ defmodule Tempo.Options do
     end
   end
 
-  defp checked(nil, _allowed, _function), do: :ok
+  defp checked(nil, _allowed, _function) do
+    :ok
+  end
 
   defp checked(unknown, allowed, function) do
     message = "#{inspect(unknown)} is not an option of #{function}: " <> takes(unknown, allowed)
@@ -40,12 +46,27 @@ defmodule Tempo.Options do
 
   defp takes(unknown, allowed) do
     case Keyword.fetch(@renamed, unknown) do
-      {:ok, now} -> if now in allowed, do: "it is #{inspect(now)}", else: listed(allowed)
-      :error -> listed(allowed)
+      {:ok, now} ->
+        if now in allowed do
+          "it is #{inspect(now)}"
+        else
+          listed(allowed)
+        end
+
+      :error ->
+        listed(allowed)
     end
   end
 
-  defp listed([]), do: "it takes none"
-  defp listed([one]), do: "it takes #{inspect(one)}"
-  defp listed(allowed), do: "it takes " <> Enum.map_join(allowed, ", ", &inspect/1)
+  defp listed([]) do
+    "it takes none"
+  end
+
+  defp listed([one]) do
+    "it takes #{inspect(one)}"
+  end
+
+  defp listed(allowed) do
+    "it takes " <> Enum.map_join(allowed, ", ", &inspect/1)
+  end
 end

@@ -168,6 +168,20 @@ defmodule Tempo.Matrix.Shapes do
     }
   ]
 
+  @dated_times [
+    [:year, :month, :day, :hour],
+    [:year, :month, :day, :hour, :minute],
+    [:year, :month, :day, :hour, :minute, :second]
+  ]
+
+  @hebrew_forms [[:year, :month], [:year, :month, :day]]
+
+  @interval_forms [
+    [:year, :month, :day],
+    [:year, :week, :day_of_week],
+    [:year, :day_of_year]
+  ]
+
   @doc """
   Each form with one unit in one shape.
 
@@ -188,12 +202,6 @@ defmodule Tempo.Matrix.Shapes do
     )
     |> Enum.uniq_by(&elem(&1, 1))
   end
-
-  @dated_times [
-    [:year, :month, :day, :hour],
-    [:year, :month, :day, :hour, :minute],
-    [:year, :month, :day, :hour, :minute, :second]
-  ]
 
   @doc """
   Each dated time with one unit in one shape, in a named zone and at UTC.
@@ -217,8 +225,6 @@ defmodule Tempo.Matrix.Shapes do
     |> Enum.uniq_by(&elem(&1, 1))
   end
 
-  @hebrew_forms [[:year, :month], [:year, :month, :day]]
-
   @doc """
   Each date of the Hebrew calendar with its month or its day in one shape.
 
@@ -241,12 +247,6 @@ defmodule Tempo.Matrix.Shapes do
     )
     |> Enum.uniq_by(&elem(&1, 1))
   end
-
-  @interval_forms [
-    [:year, :month, :day],
-    [:year, :week, :day_of_week],
-    [:year, :day_of_year]
-  ]
 
   @doc """
   A shaped date at each end of an interval, before a duration, and as the
@@ -318,12 +318,15 @@ defmodule Tempo.Matrix.Shapes do
     Tempo.new(units ++ [qualifications: qualifications] ++ frame)
   end
 
-  defp holding(_unit, {:group, group}, units, qualifications),
-    do: {units ++ [group: group], qualifications}
+  defp holding(_unit, {:group, group}, units, qualifications) do
+    {units ++ [group: group], qualifications}
+  end
 
-  defp holding(unit, {:qualified, held, mark}, units, qualifications),
-    do: {units ++ [{unit, held}], Map.put(qualifications, unit, mark)}
+  defp holding(unit, {:qualified, held, mark}, units, qualifications) do
+    {units ++ [{unit, held}], Map.put(qualifications, unit, mark)}
+  end
 
-  defp holding(unit, held, units, qualifications),
-    do: {units ++ [{unit, held}], qualifications}
+  defp holding(unit, held, units, qualifications) do
+    {units ++ [{unit, held}], qualifications}
+  end
 end

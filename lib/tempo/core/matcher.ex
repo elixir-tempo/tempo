@@ -90,10 +90,17 @@ defmodule Tempo.Matcher do
     end
   end
 
-  def compile(_parts, _unit, _calendar), do: nil
+  def compile(_parts, _unit, _calendar) do
+    nil
+  end
 
-  defp finer_than(:hour), do: :minute
-  defp finer_than(:minute), do: :second
+  defp finer_than(:hour) do
+    :minute
+  end
+
+  defp finer_than(:minute) do
+    :second
+  end
 
   # Readings of the clock alone, the finer units named from the period's
   # next unit down without a gap, and one at least.
@@ -102,7 +109,9 @@ defmodule Tempo.Matcher do
       named == Enum.take(readings, length(named))
   end
 
-  defp clock_shape?(_parts, _readings, []), do: false
+  defp clock_shape?(_parts, _readings, []) do
+    false
+  end
 
   defp clock_compiled(tests, readings, unit) do
     with {:ok, tests} <- clock(tests),
@@ -148,7 +157,9 @@ defmodule Tempo.Matcher do
     end
   end
 
-  defp compiled_shape(_shape, _unit, _calendar), do: nil
+  defp compiled_shape(_shape, _unit, _calendar) do
+    nil
+  end
 
   # Months before, plain days of the month and of the week in each nested
   # selection, and readings of the clock after: nothing else, a window
@@ -163,7 +174,9 @@ defmodule Tempo.Matcher do
       (Keyword.has_key?(parts, :day) or Keyword.has_key?(parts, :day_of_week))
   end
 
-  defp picker_shape?(_parts), do: false
+  defp picker_shape?(_parts) do
+    false
+  end
 
   defp compiled_nested(before, nested, later, unit, calendar) do
     with {:ok, months} <- numbers(Keyword.get(before, :month), :positive),
@@ -176,7 +189,12 @@ defmodule Tempo.Matcher do
         instances: nil,
         clock: clock,
         pickers: pickers,
-        scope: if(is_nil(months) and unit == :year, do: :period, else: :month),
+        scope:
+          if is_nil(months) and unit == :year do
+            :period
+          else
+            :month
+          end,
         cycle: nil,
         tests: []
       }
@@ -185,7 +203,12 @@ defmodule Tempo.Matcher do
 
   defp pickers(nested, calendar) do
     compiled = Enum.map(nested, &picker(&1, calendar))
-    if Enum.all?(compiled, &is_map/1), do: {:ok, compiled}, else: nil
+
+    if Enum.all?(compiled, &is_map/1) do
+      {:ok, compiled}
+    else
+      nil
+    end
   end
 
   defp picker(parts, calendar) do
@@ -219,33 +242,67 @@ defmodule Tempo.Matcher do
   # What a part holds as whole numbers: none, one, or a list of them and of
   # ranges counted from the start. A number counted from the end is a
   # negative; zero names nothing.
-  defp numbers(nil, _sign), do: {:ok, nil}
-  defp numbers(n, _sign) when is_integer(n) and n > 0, do: {:ok, [n]}
-  defp numbers(n, :either_end) when is_integer(n) and n < 0, do: {:ok, [n]}
+  defp numbers(nil, _sign) do
+    {:ok, nil}
+  end
+
+  defp numbers(n, _sign) when is_integer(n) and n > 0 do
+    {:ok, [n]}
+  end
+
+  defp numbers(n, :either_end) when is_integer(n) and n < 0 do
+    {:ok, [n]}
+  end
 
   defp numbers(held, sign) when is_list(held) do
     members = Enum.map(held, &member(&1, sign))
-    if Enum.all?(members, &is_list/1), do: {:ok, List.flatten(members)}, else: nil
+
+    if Enum.all?(members, &is_list/1) do
+      {:ok, List.flatten(members)}
+    else
+      nil
+    end
   end
 
-  defp numbers(_other, _sign), do: nil
+  defp numbers(_other, _sign) do
+    nil
+  end
 
-  defp member(n, _sign) when is_integer(n) and n > 0, do: [n]
-  defp member(n, :either_end) when is_integer(n) and n < 0, do: [n]
+  defp member(n, _sign) when is_integer(n) and n > 0 do
+    [n]
+  end
 
-  defp member(%Range{first: first, last: last, step: 1}, _sign) when first > 0 and last >= first,
-    do: Enum.to_list(first..last)
+  defp member(n, :either_end) when is_integer(n) and n < 0 do
+    [n]
+  end
 
-  defp member(_other, _sign), do: nil
+  defp member(%Range{first: first, last: last, step: 1}, _sign)
+       when first > 0 and last >= first do
+    Enum.to_list(first..last)
+  end
+
+  defp member(_other, _sign) do
+    nil
+  end
 
   # A day of the week, 1 to 7 from Monday; one counted from the end of the
   # week (`-1K`) is the week's last day, the week as long as the calendar's.
-  defp weekdays(nil, _calendar), do: {:ok, nil}
+  defp weekdays(nil, _calendar) do
+    {:ok, nil}
+  end
 
   defp weekdays(held, calendar) do
     with {:ok, numbers} <- numbers(held, :either_end) do
       days = Calendar.days_in_week(calendar)
-      {:ok, Enum.map(numbers, fn n -> if n < 0, do: days + n + 1, else: n end)}
+
+      {:ok,
+       Enum.map(numbers, fn n ->
+         if n < 0 do
+           days + n + 1
+         else
+           n
+         end
+       end)}
     end
   end
 
@@ -253,17 +310,31 @@ defmodule Tempo.Matcher do
   # or a list of them, in the order of the units.
   defp clock(parts) do
     readings = for unit <- @clock_units, {^unit, held} <- parts, do: reading(unit, held)
-    if Enum.all?(readings, &is_tuple/1), do: {:ok, readings}, else: nil
+
+    if Enum.all?(readings, &is_tuple/1) do
+      {:ok, readings}
+    else
+      nil
+    end
   end
 
-  defp reading(unit, n) when is_integer(n) and n >= 0, do: {unit, [n]}
+  defp reading(unit, n) when is_integer(n) and n >= 0 do
+    {unit, [n]}
+  end
 
-  defp reading(unit, list) when is_list(list),
-    do: if(Enum.all?(list, &natural?/1), do: {unit, Enum.sort(list)})
+  defp reading(unit, list) when is_list(list) do
+    if Enum.all?(list, &natural?/1) do
+      {unit, Enum.sort(list)}
+    end
+  end
 
-  defp reading(_unit, _other), do: nil
+  defp reading(_unit, _other) do
+    nil
+  end
 
-  defp natural?(n), do: is_integer(n) and n >= 0
+  defp natural?(n) do
+    is_integer(n) and n >= 0
+  end
 
   # ── Matching in a period ──────────────────────────────────────────────
 
@@ -284,7 +355,9 @@ defmodule Tempo.Matcher do
     end
   end
 
-  def in_period(_matcher, _unplaced), do: :engine
+  def in_period(_matcher, _unplaced) do
+    :engine
+  end
 
   defp picked_in(%__MODULE__{cycle: nil} = matcher, start, stop, period, frame) do
     first_day = Integer.floor_div(Walk.wall(start, frame), @day)
@@ -326,11 +399,16 @@ defmodule Tempo.Matcher do
       month_wanted?(matcher, month) and label_wanted?(matcher, label, day, calendar) and
         weekday_wanted?(matcher, year, month, label, calendar)
 
-    if wanted?, do: {:ok, [{day, year, month, label}]}, else: {:ok, []}
+    if wanted? do
+      {:ok, [{day, year, month, label}]}
+    else
+      {:ok, []}
+    end
   end
 
-  defp days_of(matcher, first_day, last_day, calendar),
-    do: days(matcher, first_day, last_day, calendar, week_from(matcher, first_day, calendar))
+  defp days_of(matcher, first_day, last_day, calendar) do
+    days(matcher, first_day, last_day, calendar, week_from(matcher, first_day, calendar))
+  end
 
   # ── Nested selections ─────────────────────────────────────────────────
 
@@ -348,11 +426,14 @@ defmodule Tempo.Matcher do
     end
   end
 
-  defp months_from(_matcher, %{counts?: false}, _last_day, _calendar, _months), do: :engine
+  defp months_from(_matcher, %{counts?: false}, _last_day, _calendar, _months) do
+    :engine
+  end
 
   defp months_from(_matcher, %{after_last: after_last}, last_day, _calendar, _months)
-       when after_last - 1 > last_day,
-       do: :engine
+       when after_last - 1 > last_day do
+    :engine
+  end
 
   defp months_from(matcher, month, last_day, calendar, months) do
     months = kept_month(matcher, month, months)
@@ -378,12 +459,19 @@ defmodule Tempo.Matcher do
   end
 
   # Where each nested selection's positions are counted: each month, or the period.
-  defp scopes(%__MODULE__{scope: :month}, months), do: Enum.map(months, &[&1])
-  defp scopes(%__MODULE__{scope: :period}, months), do: [months]
+  defp scopes(%__MODULE__{scope: :month}, months) do
+    Enum.map(months, &[&1])
+  end
+
+  defp scopes(%__MODULE__{scope: :period}, months) do
+    [months]
+  end
 
   # What the nested selections pick in a scope, in time order, a day two of
   # them pick once.
-  defp picked(scope, [picker], week), do: picker_days(scope, picker, week)
+  defp picked(scope, [picker], week) do
+    picker_days(scope, picker, week)
+  end
 
   defp picked(scope, pickers, week) do
     pickers
@@ -449,14 +537,25 @@ defmodule Tempo.Matcher do
   end
 
   # A period written as a date of months and days, as the occurrences are.
-  defp month_day?(%Tempo{form: {:span, %Tempo{form: {:value, units}}, _to}}),
-    do: month_day_units?(units)
+  defp month_day?(%Tempo{form: {:span, %Tempo{form: {:value, units}}, _to}}) do
+    month_day_units?(units)
+  end
 
-  defp month_day?(%Tempo{form: {:value, units}}), do: month_day_units?(units)
-  defp month_day?(_period), do: false
+  defp month_day?(%Tempo{form: {:value, units}}) do
+    month_day_units?(units)
+  end
 
-  defp month_day_units?([{:year, _}, {:month, _}, {:day, _} | _]), do: true
-  defp month_day_units?(_units), do: false
+  defp month_day?(_period) do
+    false
+  end
+
+  defp month_day_units?([{:year, _}, {:month, _}, {:day, _} | _]) do
+    true
+  end
+
+  defp month_day_units?(_units) do
+    false
+  end
 
   # Each unit of the period the tests pass, at each reading, in order.
   defp readings_in(matcher, start, stop, offset, period, frame) do
@@ -509,20 +608,26 @@ defmodule Tempo.Matcher do
 
   # ── Plain rules ───────────────────────────────────────────────────────
 
-  defp label_wanted?(%__MODULE__{days: nil}, _label, _day, _calendar), do: true
+  defp label_wanted?(%__MODULE__{days: nil}, _label, _day, _calendar) do
+    true
+  end
 
-  defp label_wanted?(%__MODULE__{days: {from_start, []}}, label, _day, _calendar),
-    do: label in from_start
+  defp label_wanted?(%__MODULE__{days: {from_start, []}}, label, _day, _calendar) do
+    label in from_start
+  end
 
   defp label_wanted?(matcher, label, day, calendar) do
     month = Calendar.month_of_day(calendar, day)
     month.counts? and label in wanted_labels(matcher, month)
   end
 
-  defp weekday_wanted?(%__MODULE__{weekdays: nil}, _year, _month, _label, _calendar), do: true
+  defp weekday_wanted?(%__MODULE__{weekdays: nil}, _year, _month, _label, _calendar) do
+    true
+  end
 
-  defp weekday_wanted?(%__MODULE__{weekdays: weekdays}, year, month, label, calendar),
-    do: Calendar.day_of_week(calendar, year, month, label) in weekdays
+  defp weekday_wanted?(%__MODULE__{weekdays: weekdays}, year, month, label, calendar) do
+    Calendar.day_of_week(calendar, year, month, label) in weekdays
+  end
 
   # The frame a period is selected in: in a named zone the zone's clock, a
   # shift on the period's start saying only which showing it begins at. A
@@ -536,9 +641,13 @@ defmodule Tempo.Matcher do
   end
 
   # The weekday of the period's first day, asked once, where weekdays are tested.
-  defp week_from(%__MODULE__{weekdays: nil}, _first_day, _calendar), do: nil
+  defp week_from(%__MODULE__{weekdays: nil}, _first_day, _calendar) do
+    nil
+  end
 
-  defp week_from(_matcher, first_day, calendar), do: week(first_day, calendar)
+  defp week_from(_matcher, first_day, calendar) do
+    week(first_day, calendar)
+  end
 
   defp week(first_day, calendar) do
     {year, month, day} = Calendar.date(calendar, first_day)
@@ -547,8 +656,9 @@ defmodule Tempo.Matcher do
 
   # The days of the period that pass the tests, month by month, each with
   # its date: `:engine` for a month whose labels do not count its days.
-  defp days(_matcher, first_day, last_day, _calendar, _week) when first_day > last_day,
-    do: {:ok, []}
+  defp days(_matcher, first_day, last_day, _calendar, _week) when first_day > last_day do
+    {:ok, []}
+  end
 
   defp days(matcher, first_day, last_day, calendar, week) do
     month = Calendar.month_of_day(calendar, first_day)
@@ -572,22 +682,32 @@ defmodule Tempo.Matcher do
     end
   end
 
-  defp month_wanted?(%__MODULE__{months: nil}, _month), do: true
-  defp month_wanted?(%__MODULE__{months: months}, month), do: month in months
+  defp month_wanted?(%__MODULE__{months: nil}, _month) do
+    true
+  end
+
+  defp month_wanted?(%__MODULE__{months: months}, month) do
+    month in months
+  end
 
   # The labels the rule names in a month: those counted from the start, and
   # those counted from the end as the month's last label and back.
-  defp wanted_labels(%{days: nil}, _month), do: nil
+  defp wanted_labels(%{days: nil}, _month) do
+    nil
+  end
 
   defp wanted_labels(%{days: {from_start, from_end}}, month) do
     last_label = month.label + (month.after_last - month.first) - 1
     from_start ++ Enum.map(from_end, &(last_label + &1 + 1))
   end
 
-  defp weekday_wanted?(%{weekdays: nil}, _day, _week), do: true
+  defp weekday_wanted?(%{weekdays: nil}, _day, _week) do
+    true
+  end
 
-  defp weekday_wanted?(%{weekdays: weekdays}, day, {first_day, first_weekday, days}),
-    do: (Integer.mod(first_weekday - 1 + day - first_day, days) + 1) in weekdays
+  defp weekday_wanted?(%{weekdays: weekdays}, day, {first_day, first_weekday, days}) do
+    (Integer.mod(first_weekday - 1 + day - first_day, days) + 1) in weekdays
+  end
 
   # Each day the rule picks at each reading it names, in the order of time,
   # a reading the zone's clock skips left out, the positions applied, and
@@ -605,7 +725,9 @@ defmodule Tempo.Matcher do
   end
 
   # The readings of the clock, every combination of the units named, in order.
-  defp readings([]), do: [[]]
+  defp readings([]) do
+    [[]]
+  end
 
   defp readings([{unit, values} | rest]) do
     for value <- values, later <- readings(rest), do: [{unit, value} | later]
@@ -617,7 +739,9 @@ defmodule Tempo.Matcher do
     Zone.skipped?(zone, day * @day + clock_ticks(units))
   end
 
-  defp skipped?(_day, _value, _frame), do: false
+  defp skipped?(_day, _value, _frame) do
+    false
+  end
 
   defp clock_ticks(units) do
     Enum.reduce(units, 0, fn

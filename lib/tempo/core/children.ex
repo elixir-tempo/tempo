@@ -31,9 +31,11 @@ defmodule Tempo.Children do
   def children(expression, options \\ [])
 
   def children(%Tempo{} = expression, options) do
-    if Spans.singular?(expression),
-      do: walk(expression, child_unit(expression), options),
-      else: Spans.members(expression, options)
+    if Spans.singular?(expression) do
+      walk(expression, child_unit(expression), options)
+    else
+      Spans.members(expression, options)
+    end
   end
 
   @doc "The unit one below a singular expression's resolution: what its walk yields when none is named."
@@ -57,9 +59,21 @@ defmodule Tempo.Children do
     end)
   end
 
-  defp end_resolution(%Tempo{form: {:value, units}}), do: [{Unit.resolution(units), units}]
-  defp end_resolution(%Duration{units: units}), do: [{units |> List.last() |> elem(0), units}]
-  defp end_resolution(_open), do: []
+  defp end_resolution(%Tempo{form: {:value, units}}) do
+    [{Unit.resolution(units), units}]
+  end
+
+  defp end_resolution(%Duration{units: units}) do
+    [
+      {units
+       |> List.last()
+       |> elem(0), units}
+    ]
+  end
+
+  defp end_resolution(_open) do
+    []
+  end
 
   # A value's children are one unit down; a label's are the hours of its day, a group's the units it groups.
   defp below(:microsecond, units) do
@@ -69,26 +83,66 @@ defmodule Tempo.Children do
     end
   end
 
-  defp below(:second, _units), do: {:microsecond, 1}
-  defp below(unit, _units) when unit in [:day_of_week, :day_of_year], do: :hour
-  defp below(unit, _units) when unit in [:quarter, :season, :traditional_month], do: :day
-  defp below(:group, units), do: units |> Keyword.fetch!(:group) |> elem(1) |> hd() |> elem(0)
-  defp below(unit, _units), do: Unit.child(unit)
+  defp below(:second, _units) do
+    {:microsecond, 1}
+  end
+
+  defp below(unit, _units) when unit in [:day_of_week, :day_of_year] do
+    :hour
+  end
+
+  defp below(unit, _units) when unit in [:quarter, :season, :traditional_month] do
+    :day
+  end
+
+  defp below(:group, units) do
+    units
+    |> Keyword.fetch!(:group)
+    |> elem(1)
+    |> hd()
+    |> elem(0)
+  end
+
+  defp below(unit, _units) do
+    Unit.child(unit)
+  end
 
   # A span is walked at its own resolution: `2026/2028` by years, `T09/T17` by hours.
-  defp own(:microsecond, units),
-    do: {:microsecond, units |> Keyword.fetch!(:microsecond) |> elem(1)}
+  defp own(:microsecond, units) do
+    {:microsecond,
+     units
+     |> Keyword.fetch!(:microsecond)
+     |> elem(1)}
+  end
 
-  defp own(unit, _units) when unit in [:day_of_week, :day_of_year], do: :day
-  defp own(:traditional_month, _units), do: :month
+  defp own(unit, _units) when unit in [:day_of_week, :day_of_year] do
+    :day
+  end
+
+  defp own(:traditional_month, _units) do
+    :month
+  end
 
   # A meteorological season is whole months; an astronomical one is not.
   defp own(:season, units) do
-    if Season.abstract?(Keyword.fetch!(units, :season)), do: :month, else: :day
+    if Season.abstract?(Keyword.fetch!(units, :season)) do
+      :month
+    else
+      :day
+    end
   end
 
-  defp own(:group, units), do: units |> Keyword.fetch!(:group) |> elem(1) |> hd() |> elem(0)
-  defp own(unit, _units), do: unit
+  defp own(:group, units) do
+    units
+    |> Keyword.fetch!(:group)
+    |> elem(1)
+    |> hd()
+    |> elem(0)
+  end
+
+  defp own(unit, _units) do
+    unit
+  end
 
   @doc """
   An expression walked at a unit: a singular expression's extent stepped at
@@ -99,11 +153,13 @@ defmodule Tempo.Children do
           {:ok, Enumerable.t()} | {:error, Exception.t()}
   def walk(expression, unit, options)
 
-  def walk(%Duration{} = duration, _unit, _options),
-    do: {:error, conversion(duration, :bare_duration)}
+  def walk(%Duration{} = duration, _unit, _options) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
-  def walk(%Tempo{} = expression, nil, _options),
-    do: {:error, conversion(expression, :nothing_finer)}
+  def walk(%Tempo{} = expression, nil, _options) do
+    {:error, conversion(expression, :nothing_finer)}
+  end
 
   def walk(%Tempo{} = expression, unit, options) do
     if Spans.singular?(expression) do
@@ -193,8 +249,12 @@ defmodule Tempo.Children do
   # its end (`12M/2M` is December, January and February).
   defp steps(expression, extent, unit) do
     case Spans.frame(expression) do
-      {:cycle, coarsest} -> cycle_steps(expression, extent, unit, coarsest)
-      _line -> Walk.steps(extent, unit, Spans.frame_of(expression)) |> walk_error(expression)
+      {:cycle, coarsest} ->
+        cycle_steps(expression, extent, unit, coarsest)
+
+      _line ->
+        Walk.steps(extent, unit, Spans.frame_of(expression))
+        |> walk_error(expression)
     end
   end
 
@@ -222,7 +282,8 @@ defmodule Tempo.Children do
 
       unit == coarsest and match?(%Tempo{}, from) and match?(%Tempo{}, to) ->
         with {:ok, children} <-
-               Expand.children([], unit, Spans.frame_of(span)) |> walk_error(span) do
+               Expand.children([], unit, Spans.frame_of(span))
+               |> walk_error(span) do
           values = Enum.map(children, &elem(&1, 0))
           {:ok, Enum.map(rotated(values, held(from, unit), held(to, unit)), &[{unit, &1}])}
         end
@@ -232,7 +293,9 @@ defmodule Tempo.Children do
     end
   end
 
-  defp held(%Tempo{form: {:value, units}}, unit), do: Keyword.get(units, unit)
+  defp held(%Tempo{form: {:value, units}}, unit) do
+    Keyword.get(units, unit)
+  end
 
   # A child of a group on a cycle is read back from its place on the cycle (`6M2G10DU` walks `6M11D`).
   defp cycle_child({held, span}, units, unit, coarsest, calendar) do
@@ -248,7 +311,10 @@ defmodule Tempo.Children do
   # The cycle's values from one through another, running on through the cycle's end.
   defp rotated(values, from, through) do
     rotated =
-      values |> Stream.cycle() |> Stream.drop_while(&(&1 != from)) |> Enum.take(length(values))
+      values
+      |> Stream.cycle()
+      |> Stream.drop_while(&(&1 != from))
+      |> Enum.take(length(values))
 
     case Enum.find_index(rotated, &(&1 == through)) do
       nil -> rotated
@@ -256,11 +322,21 @@ defmodule Tempo.Children do
     end
   end
 
-  defp walkable(nil, expression), do: {:error, conversion(expression, :open)}
-  defp walkable(_start, _expression), do: :ok
+  defp walkable(nil, expression) do
+    {:error, conversion(expression, :open)}
+  end
 
-  defp walk_error({:ok, steps}, _expression), do: {:ok, steps}
-  defp walk_error({:error, reason}, expression), do: {:error, conversion(expression, reason)}
+  defp walkable(_start, _expression) do
+    :ok
+  end
+
+  defp walk_error({:ok, steps}, _expression) do
+    {:ok, steps}
+  end
+
+  defp walk_error({:error, reason}, expression) do
+    {:error, conversion(expression, reason)}
+  end
 
   defp walks(members, unit, options) when is_list(members) do
     members
@@ -296,14 +372,22 @@ defmodule Tempo.Children do
     end
   end
 
-  defp in_order({:ok, walks}), do: {:ok, Enum.reverse(walks)}
-  defp in_order(error), do: error
+  defp in_order({:ok, walks}) do
+    {:ok, Enum.reverse(walks)}
+  end
+
+  defp in_order(error) do
+    error
+  end
 
   # A step as a value of the expression's frame, keeping the marks on the units it shares with its source.
-  defp stepped(source, {:shifted, units, shift}), do: %{stepped(source, units) | shift: shift}
+  defp stepped(source, {:shifted, units, shift}) do
+    %{stepped(source, units) | shift: shift}
+  end
 
-  defp stepped(%Tempo{form: {:span, from, to}} = span, units),
-    do: stepped(%{Spans.first_value([from, to]) | metadata: span.metadata}, units)
+  defp stepped(%Tempo{form: {:span, from, to}} = span, units) do
+    stepped(%{Spans.first_value([from, to]) | metadata: span.metadata}, units)
+  end
 
   defp stepped(%Tempo{form: {:value, own}} = source, units) do
     %Tempo{
@@ -316,7 +400,9 @@ defmodule Tempo.Children do
     }
   end
 
-  defp shared_marks(nil, _own, _units), do: nil
+  defp shared_marks(nil, _own, _units) do
+    nil
+  end
 
   defp shared_marks(marks, own, units) do
     kept =
@@ -325,7 +411,11 @@ defmodule Tempo.Children do
           into: %{},
           do: {unit, mark}
 
-    if kept == %{}, do: nil, else: kept
+    if kept == %{} do
+      nil
+    else
+      kept
+    end
   end
 
   # ── Readings ──────────────────────────────────────────────────────────
@@ -338,25 +428,35 @@ defmodule Tempo.Children do
   """
   @spec readings(Tempo.t() | Duration.t()) ::
           {:ok, [{Scale.position(), Scale.position()}]} | {:error, Exception.t()}
-  def readings(%Tempo{form: {:one, members}}), do: each_readings(members, &readings/1)
-  def readings(%Duration{} = duration), do: {:error, conversion(duration, :bare_duration)}
+  def readings(%Tempo{form: {:one, members}}) do
+    each_readings(members, &readings/1)
+  end
+
+  def readings(%Duration{} = duration) do
+    {:error, conversion(duration, :bare_duration)}
+  end
 
   def readings(%Tempo{form: {:value, units}} = value) do
     with {:ok, placings} <- placings(value, units), do: closed_extents(placings, value)
   end
 
   def readings(%Tempo{form: {:span, from, to}} = span) do
-    if margin?(from) or margin?(to),
-      do: paired_readings(span),
-      else: spans_readings(span)
+    if margin?(from) or margin?(to) do
+      paired_readings(span)
+    else
+      spans_readings(span)
+    end
   end
 
   # A recurrence with no end has no finite readings to judge.
-  def readings(%Tempo{form: {:every, _, :infinity, _}} = recurrence),
-    do: {:error, conversion(recurrence, :unbounded)}
+  def readings(%Tempo{form: {:every, _, :infinity, _}} = recurrence) do
+    {:error, conversion(recurrence, :unbounded)}
+  end
 
   # A set, a recurrence or a member with conditions has the readings of the spans it names.
-  def readings(%Tempo{} = expression), do: spans_readings(expression)
+  def readings(%Tempo{} = expression) do
+    spans_readings(expression)
+  end
 
   # The extents of each of several, or the first error.
   defp each_readings(expressions, read) do
@@ -369,14 +469,18 @@ defmodule Tempo.Children do
   end
 
   # The extent of each expression, placed or not, every one closed at both ends.
-  defp closed_extents(expressions, source),
-    do: each_readings(expressions, &closed_extent(&1, source))
+  defp closed_extents(expressions, source) do
+    each_readings(expressions, &closed_extent(&1, source))
+  end
 
   defp closed_extent(%Placed{start: start, stop: stop}, _source)
-       when is_integer(start) and is_integer(stop),
-       do: {:ok, [{start, stop}]}
+       when is_integer(start) and is_integer(stop) do
+    {:ok, [{start, stop}]}
+  end
 
-  defp closed_extent(%Placed{}, source), do: {:error, conversion(source, :open)}
+  defp closed_extent(%Placed{}, source) do
+    {:error, conversion(source, :open)}
+  end
 
   defp closed_extent(expression, source) do
     case Spans.extent(expression) do
@@ -386,10 +490,13 @@ defmodule Tempo.Children do
     end
   end
 
-  defp margin?(%Tempo{form: {:value, units}}),
-    do: Enum.any?(units, &match?({_, {n, [margin: _]}} when is_integer(n), &1))
+  defp margin?(%Tempo{form: {:value, units}}) do
+    Enum.any?(units, &match?({_, {n, [margin: _]}} when is_integer(n), &1))
+  end
 
-  defp margin?(_other), do: false
+  defp margin?(_other) do
+    false
+  end
 
   # A span with a margin at an end (a year's, so on the line) is each pairing
   # of its ends' readings in order.
@@ -409,8 +516,13 @@ defmodule Tempo.Children do
     end
   end
 
-  defp end_of_reading({stop_start, stop_end}, to),
-    do: if(Spans.clock_resolution?(to), do: stop_start, else: stop_end)
+  defp end_of_reading({stop_start, stop_end}, to) do
+    if Spans.clock_resolution?(to) do
+      stop_start
+    else
+      stop_end
+    end
+  end
 
   # Any other span is the spans it names, each an extent: a plural end gives one for each value.
   defp spans_readings(span) do
@@ -435,14 +547,18 @@ defmodule Tempo.Children do
   end
 
   defp single_or_members(value, units) do
-    if Expand.one_span?(units),
-      do: {:ok, [value]},
-      else: with({:ok, members} <- Spans.members(value), do: Limit.take(members, value))
+    if Expand.one_span?(units) do
+      {:ok, [value]}
+    else
+      with({:ok, members} <- Spans.members(value), do: Limit.take(members, value))
+    end
   end
 
-  defp conversion(expression, {:no_such_value, _}),
-    do: ConversionError.exception(value: expression, reason: :no_such_value)
+  defp conversion(expression, {:no_such_value, _}) do
+    ConversionError.exception(value: expression, reason: :no_such_value)
+  end
 
-  defp conversion(expression, reason),
-    do: ConversionError.exception(value: expression, reason: reason)
+  defp conversion(expression, reason) do
+    ConversionError.exception(value: expression, reason: reason)
+  end
 end

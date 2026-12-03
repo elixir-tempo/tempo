@@ -11,20 +11,25 @@ defmodule Tempo.ReadInCalendarTest do
 
   # Eid al-Fitr, 1 Shawwal in the Umm al-Qura calendar, and Saudi National
   # Day, 23 September.
-  defp eid,
-    do:
-      Tempo.every!(~o"P1Y",
-        select: [month: 10, day: 1],
-        calendar: Calendrical.Islamic.UmmAlQura,
-        metadata: %{name: "Eid al-Fitr"}
-      )
+  defp eid do
+    Tempo.every!(~o"P1Y",
+      select: [month: 10, day: 1],
+      calendar: Calendrical.Islamic.UmmAlQura,
+      metadata: %{name: "Eid al-Fitr"}
+    )
+  end
 
-  defp national_day,
-    do: Tempo.every!(~o"P1Y", select: [month: 9, day: 23], metadata: %{name: "National Day"})
+  defp national_day do
+    Tempo.every!(~o"P1Y", select: [month: 9, day: 23], metadata: %{name: "National Day"})
+  end
 
   defp gregorian_dates(set) do
     IntervalSet.map(set, fn span ->
-      {:ok, date} = span |> Interval.from() |> Tempo.to_date()
+      {:ok, date} =
+        span
+        |> Interval.from()
+        |> Tempo.to_date()
+
       {:ok, gregorian} = Date.convert(date, Calendar.ISO)
       gregorian
     end)
@@ -143,7 +148,12 @@ defmodule Tempo.ReadInCalendarTest do
             name not in [:parse_duration, :now, :today, :workdays, :weekends, :map, :try_map],
             name not in [:sigil_o, :sigil_TEMPO, :__struct__],
             not String.ends_with?(Atom.to_string(name), "!"),
-            arguments = if(arity == 1, do: [in_gregorian], else: [in_gregorian, ~o"2026"]),
+            arguments =
+              (if arity == 1 do
+                 [in_gregorian]
+               else
+                 [in_gregorian, ~o"2026"]
+               end),
             outcome = outcome(name, arguments),
             not named?(outcome),
             do: {name, arity, outcome}
@@ -158,8 +168,11 @@ defmodule Tempo.ReadInCalendarTest do
     exception -> {:raised, exception}
   end
 
-  defp named?({:raised, %module{}}),
-    do: module == ArgumentError or String.starts_with?(inspect(module), "Tempo.")
+  defp named?({:raised, %module{}}) do
+    module == ArgumentError or String.starts_with?(inspect(module), "Tempo.")
+  end
 
-  defp named?({:returned, _answer}), do: true
+  defp named?({:returned, _answer}) do
+    true
+  end
 end

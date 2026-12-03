@@ -51,7 +51,9 @@ defmodule Tempo.RecurrenceSet do
 
   """
   @spec new([Tempo.t()], keyword()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
-  def new(members, options \\ []), do: IntervalSet.new(members, options)
+  def new(members, options \\ []) do
+    IntervalSet.new(members, options)
+  end
 
   @doc """
   `new/2`, returning the set or raising.
@@ -70,12 +72,16 @@ defmodule Tempo.RecurrenceSet do
 
   ### Examples
 
-      iex> Tempo.RecurrenceSet.new!([~o"2026-12-25"]) |> Tempo.RecurrenceSet.members() |> length()
+      iex> Tempo.RecurrenceSet.new!([~o"2026-12-25"])
+      ...> |> Tempo.RecurrenceSet.members()
+      ...> |> length()
       1
 
   """
   @spec new!([Tempo.t()], keyword()) :: Tempo.t()
-  def new!(members, options \\ []), do: IntervalSet.new!(members, options)
+  def new!(members, options \\ []) do
+    IntervalSet.new!(members, options)
+  end
 
   @doc """
   The members of a recurrence set, as they were given.
@@ -97,13 +103,18 @@ defmodule Tempo.RecurrenceSet do
 
   """
   @spec members(Tempo.t()) :: [Tempo.t()]
-  def members(%Tempo{form: {:all, _members}} = set), do: IntervalSet.members(set)
+  def members(%Tempo{form: {:all, _members}} = set) do
+    IntervalSet.members(set)
+  end
 
   # A rule on its own is a set of one rule.
-  def members(%Tempo{} = rule), do: [rule]
+  def members(%Tempo{} = rule) do
+    [rule]
+  end
 
-  def members(other),
-    do: raise(ConversionError.exception(value: other, reason: :not_an_expression))
+  def members(other) do
+    raise(ConversionError.exception(value: other, reason: :not_an_expression))
+  end
 
   @doc """
   The set with the members a function is truthy for.
@@ -122,12 +133,17 @@ defmodule Tempo.RecurrenceSet do
   ### Examples
 
       iex> set = Tempo.RecurrenceSet.new!([Tempo.put_metadata(~o"2026-12-25", %{type: :public}), ~o"2026-01-01"])
-      iex> set |> Tempo.RecurrenceSet.filter(&(Tempo.metadata(&1)[:type] == :public)) |> Tempo.RecurrenceSet.members() |> length()
+      iex> set
+      ...> |> Tempo.RecurrenceSet.filter(&(Tempo.metadata(&1)[:type] == :public))
+      ...> |> Tempo.RecurrenceSet.members()
+      ...> |> length()
       1
 
   """
   @spec filter(Tempo.t(), (Tempo.t() -> as_boolean(term()))) :: Tempo.t()
-  def filter(set, fun), do: IntervalSet.filter(set, fun)
+  def filter(set, fun) do
+    IntervalSet.filter(set, fun)
+  end
 
   @doc """
   A member whose occurrences are kept only when the spans at given offsets
@@ -176,7 +192,9 @@ defmodule Tempo.RecurrenceSet do
     conditional(member, [keep: Keyword.take(options, [:at, :falls_on])], options)
   end
 
-  def keep_when(member, options), do: refused!(member, options)
+  def keep_when(member, options) do
+    refused!(member, options)
+  end
 
   @doc """
   A member whose occurrence is moved when it falls on another member's
@@ -218,16 +236,20 @@ defmodule Tempo.RecurrenceSet do
     conditional(member, [move: Keyword.take(options, [:falls_on, :to_next])], options)
   end
 
-  def move_when(member, options), do: refused!(member, options)
+  def move_when(member, options) do
+    refused!(member, options)
+  end
 
   # A member and its options, wrongly given, raise what is wrong, as the
   # functions that answer a bare value do (decision 39).
   @spec refused!(term(), term()) :: no_return()
-  defp refused!(%Tempo{}, options),
-    do: raise(ArgumentError, "options are a keyword list, not #{inspect(options)}")
+  defp refused!(%Tempo{}, options) do
+    raise(ArgumentError, "options are a keyword list, not #{inspect(options)}")
+  end
 
-  defp refused!(member, _options),
-    do: raise(ConversionError.exception(value: member, reason: :not_an_expression))
+  defp refused!(member, _options) do
+    raise(ConversionError.exception(value: member, reason: :not_an_expression))
+  end
 
   defp conditional(member, conditions, options) do
     %Tempo{

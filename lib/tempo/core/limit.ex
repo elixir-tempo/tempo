@@ -28,7 +28,9 @@ defmodule Tempo.Limit do
 
   """
   @spec values() :: pos_integer()
-  def values, do: Application.get_env(:ex_tempo, :max_values_at_once, @default)
+  def values do
+    Application.get_env(:ex_tempo, :max_values_at_once, @default)
+  end
 
   @doc """
   Every value of a sequence, when it has no more than the bound: the list,

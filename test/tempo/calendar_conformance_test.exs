@@ -68,7 +68,11 @@ defmodule Tempo.CalendarConformanceTest do
 
   test "every public function that takes a calendar is held to the rule" do
     found = calendar_taking()
-    listed = calls() |> Map.keys() |> MapSet.new()
+
+    listed =
+      calls()
+      |> Map.keys()
+      |> MapSet.new()
 
     missing = MapSet.difference(found, listed)
     stale = MapSet.difference(listed, found)

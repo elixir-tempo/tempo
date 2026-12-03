@@ -56,7 +56,9 @@ defmodule Tempo.Grammar.Generator do
 
   @doc "The production families a text is drawn from."
   @spec productions() :: [atom(), ...]
-  def productions, do: @productions
+  def productions do
+    @productions
+  end
 
   @doc """
   Draws texts from every production.
@@ -80,13 +82,34 @@ defmodule Tempo.Grammar.Generator do
 
   @doc "One text of a production."
   @spec text(atom()) :: String.t()
-  def text(:date_basic), do: "#{year()}#{two(month())}#{two(day())}"
-  def text(:date_extended), do: "#{year()}-#{two(month())}-#{two(day())}"
-  def text(:year_month), do: "#{year()}-#{two(month())}"
-  def text(:year_only), do: year()
-  def text(:decade), do: "#{pad(pick(0..999), 3)}"
-  def text(:century), do: "#{pad(pick(0..99), 2)}"
-  def text(:ordinal_date), do: "#{year()}#{sep()}#{pad(pick(1..365), 3)}"
+  def text(:date_basic) do
+    "#{year()}#{two(month())}#{two(day())}"
+  end
+
+  def text(:date_extended) do
+    "#{year()}-#{two(month())}-#{two(day())}"
+  end
+
+  def text(:year_month) do
+    "#{year()}-#{two(month())}"
+  end
+
+  def text(:year_only) do
+    year()
+  end
+
+  def text(:decade) do
+    "#{pad(pick(0..999), 3)}"
+  end
+
+  def text(:century) do
+    "#{pad(pick(0..99), 2)}"
+  end
+
+  def text(:ordinal_date) do
+    "#{year()}#{sep()}#{pad(pick(1..365), 3)}"
+  end
+
   # One format throughout: `1985W155` or `1985-W15-5` (ISO 8601-1 §5.2.4.1).
   def text(:week_date) do
     case sep() do
@@ -95,15 +118,18 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:week_only), do: "#{year()}#{sep()}W#{two(pick(1..52))}"
+  def text(:week_only) do
+    "#{year()}#{sep()}W#{two(pick(1..52))}"
+  end
 
-  def text(:time_basic),
-    do: "T" <> Enum.join(Enum.take([two(hour()), two(minute()), two(second())], pick(1..3)))
+  def text(:time_basic) do
+    "T" <> Enum.join(Enum.take([two(hour()), two(minute()), two(second())], pick(1..3)))
+  end
 
-  def text(:time_extended),
-    do:
-      maybe("T") <>
-        Enum.join(Enum.take([two(hour()), two(minute()), two(second())], pick(2..3)), ":")
+  def text(:time_extended) do
+    maybe("T") <>
+      Enum.join(Enum.take([two(hour()), two(minute()), two(second())], pick(2..3)), ":")
+  end
 
   def text(:time_fraction) do
     case pick(1..3) do
@@ -113,12 +139,17 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:datetime_basic), do: text(:date_basic) <> text(:time_basic)
+  def text(:datetime_basic) do
+    text(:date_basic) <> text(:time_basic)
+  end
 
-  def text(:datetime_extended),
-    do: text(:date_extended) <> "T" <> String.trim_leading(text(:time_extended), "T")
+  def text(:datetime_extended) do
+    text(:date_extended) <> "T" <> String.trim_leading(text(:time_extended), "T")
+  end
 
-  def text(:datetime_shift), do: text(:datetime_extended) <> shift()
+  def text(:datetime_shift) do
+    text(:datetime_extended) <> shift()
+  end
 
   def text(:duration) do
     date = Enum.filter([{"Y", 0..5}, {"M", 0..11}, {"D", 0..30}], fn _ -> pick(0..1) == 1 end)
@@ -135,7 +166,9 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:duration_fraction), do: "PT#{pick(0..23)}H#{pick(0..59)}M#{pick(0..59)}#{fraction()}S"
+  def text(:duration_fraction) do
+    "PT#{pick(0..23)}H#{pick(0..59)}M#{pick(0..59)}#{fraction()}S"
+  end
 
   def text(:interval_start_end) do
     year = pick(1900..2100)
@@ -144,8 +177,13 @@ defmodule Tempo.Grammar.Generator do
     "#{year}-#{two(month)}-#{two(day)}/#{year + pick(0..2)}-#{two(pick(month..12))}-#{two(day)}"
   end
 
-  def text(:interval_start_duration), do: text(:date_extended) <> "/" <> length_of_a_span()
-  def text(:interval_duration_end), do: length_of_a_span() <> "/" <> text(:date_extended)
+  def text(:interval_start_duration) do
+    text(:date_extended) <> "/" <> length_of_a_span()
+  end
+
+  def text(:interval_duration_end) do
+    length_of_a_span() <> "/" <> text(:date_extended)
+  end
 
   def text(:interval_abbreviated_end) do
     year = year()
@@ -161,7 +199,9 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:recurrence), do: "R#{pick(["", pick(1..12)])}/" <> text(:interval_start_duration)
+  def text(:recurrence) do
+    "R#{pick(["", pick(1..12)])}/" <> text(:interval_start_duration)
+  end
 
   def text(:explicit_date) do
     case pick(1..4) do
@@ -172,8 +212,9 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:explicit_datetime),
-    do: "#{year()}Y#{month()}M#{day()}DT#{hour()}H#{minute()}M#{second()}S"
+  def text(:explicit_datetime) do
+    "#{year()}Y#{month()}M#{day()}DT#{hour()}H#{minute()}M#{second()}S"
+  end
 
   def text(:explicit_shift) do
     case pick(1..3) do
@@ -203,7 +244,9 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:year_prefixed), do: "Y#{pick(["", "-"])}#{pick(10_000..9_999_999)}"
+  def text(:year_prefixed) do
+    "Y#{pick(["", "-"])}#{pick(10_000..9_999_999)}"
+  end
 
   def text(:year_annotated) do
     case pick(1..3) do
@@ -213,7 +256,9 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  def text(:season), do: "#{year()}-#{pick(21..24)}"
+  def text(:season) do
+    "#{year()}-#{pick(21..24)}"
+  end
 
   def text(:group) do
     case pick(1..3) do
@@ -226,7 +271,8 @@ defmodule Tempo.Grammar.Generator do
   def text(:set_in_unit) do
     members =
       Enum.map_join(
-        Enum.uniq([month(), month(), month()]) |> Enum.sort(),
+        Enum.uniq([month(), month(), month()])
+        |> Enum.sort(),
         ",",
         &Integer.to_string/1
       )
@@ -278,21 +324,47 @@ defmodule Tempo.Grammar.Generator do
 
   # ── Components ────────────────────────────────────────────────────────
 
-  defp year, do: pick(1600..2400) |> Integer.to_string()
-  defp month, do: pick(1..12)
+  defp year do
+    pick(1600..2400)
+    |> Integer.to_string()
+  end
+
+  defp month do
+    pick(1..12)
+  end
+
   # A day every month of every calendar generated here has.
-  defp day, do: pick(1..28)
+  defp day do
+    pick(1..28)
+  end
+
   # A duration that is an end of an interval is of some length: `P0D` is a
   # duration, and an interval of no length is none (law 2).
   defp length_of_a_span do
     duration = text(:duration)
-    if Regex.match?(~r/[1-9]/, duration), do: duration, else: "P1D"
+
+    if Regex.match?(~r/[1-9]/, duration) do
+      duration
+    else
+      "P1D"
+    end
   end
 
-  defp hour, do: pick(0..23)
-  defp minute, do: pick(0..59)
-  defp second, do: pick(0..59)
-  defp fraction, do: pick([".", ","]) <> Integer.to_string(pick(1..999_999))
+  defp hour do
+    pick(0..23)
+  end
+
+  defp minute do
+    pick(0..59)
+  end
+
+  defp second do
+    pick(0..59)
+  end
+
+  defp fraction do
+    pick([".", ","]) <> Integer.to_string(pick(1..999_999))
+  end
 
   defp shift do
     case pick(1..4) do
@@ -303,10 +375,29 @@ defmodule Tempo.Grammar.Generator do
     end
   end
 
-  defp sep, do: pick(["", "-"])
-  defp maybe(text), do: pick(["", text])
-  defp two(n), do: pad(n, 2)
-  defp pad(n, width), do: n |> Integer.to_string() |> String.pad_leading(width, "0")
-  defp pick(%Range{} = range), do: Enum.random(range)
-  defp pick(list) when is_list(list), do: Enum.random(list)
+  defp sep do
+    pick(["", "-"])
+  end
+
+  defp maybe(text) do
+    pick(["", text])
+  end
+
+  defp two(n) do
+    pad(n, 2)
+  end
+
+  defp pad(n, width) do
+    n
+    |> Integer.to_string()
+    |> String.pad_leading(width, "0")
+  end
+
+  defp pick(%Range{} = range) do
+    Enum.random(range)
+  end
+
+  defp pick(list) when is_list(list) do
+    Enum.random(list)
+  end
 end

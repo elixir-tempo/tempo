@@ -7,8 +7,15 @@ defmodule Tempo.ExplainTest do
   # the frame it is in and what walking it gives. Each line is held here for
   # each kind of expression.
 
-  defp lines(expression), do: expression |> Tempo.explain() |> String.split("\n")
-  defp first_line(expression), do: hd(lines(expression))
+  defp lines(expression) do
+    expression
+    |> Tempo.explain()
+    |> String.split("\n")
+  end
+
+  defp first_line(expression) do
+    hd(lines(expression))
+  end
 
   describe "what it is" do
     test "a value, by how it is written" do
@@ -67,7 +74,11 @@ defmodule Tempo.ExplainTest do
             {"R/2026-01-01/P1D/FLT9H30MN", "hour 9, minute 30"},
             {"R/2026-01-01/P1Y/FL(easter)eN", "the day of easter"}
           ] do
-        cadence = text |> String.split("/") |> Enum.at(2)
+        cadence =
+          text
+          |> String.split("/")
+          |> Enum.at(2)
+
         repeat = %{"P1M" => "1 month", "P1Y" => "1 year", "P1D" => "1 day"}[cadence]
 
         assert {text, first_line(Tempo.from_iso8601!(text))} ==

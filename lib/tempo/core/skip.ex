@@ -56,11 +56,21 @@ defmodule Tempo.Skip do
     end
   end
 
-  defp month?(month), do: is_integer(month) or match?({n, :leap} when is_integer(n), month)
+  defp month?(month) do
+    is_integer(month) or match?({n, :leap} when is_integer(n), month)
+  end
 
-  defp listed(nil), do: []
-  defp listed(held) when is_list(held), do: held
-  defp listed(held), do: [held]
+  defp listed(nil) do
+    []
+  end
+
+  defp listed(held) when is_list(held) do
+    held
+  end
+
+  defp listed(held) do
+    [held]
+  end
 
   # A month of the year as `{moved?, year, month}`: where it is, or the
   # month taken for it where the year lacks it.
@@ -83,13 +93,17 @@ defmodule Tempo.Skip do
 
   # A leap month the year lacks is the month it would follow, or the month
   # it would come before.
-  defp moved_month(calendar, year, {month, :leap}, :backward),
-    do: named_month(calendar, year, month)
+  defp moved_month(calendar, year, {month, :leap}, :backward) do
+    named_month(calendar, year, month)
+  end
 
-  defp moved_month(calendar, year, {month, :leap}, :forward),
-    do: named_month(calendar, year, month + 1)
+  defp moved_month(calendar, year, {month, :leap}, :forward) do
+    named_month(calendar, year, month + 1)
+  end
 
-  defp moved_month(_calendar, _year, _no_month_of_the_calendar, _direction), do: nil
+  defp moved_month(_calendar, _year, _no_month_of_the_calendar, _direction) do
+    nil
+  end
 
   defp named_month(calendar, year, named) do
     case Calendar.month_from_traditional(calendar, year, named) do
@@ -100,8 +114,13 @@ defmodule Tempo.Skip do
 
   # A month with no day asked for is itself where it was moved; a day is
   # given where the month was moved or lacks it.
-  defp dates(_calendar, {true, year, month}, [], _direction), do: [[year: year, month: month]]
-  defp dates(_calendar, {false, _year, _month}, [], _direction), do: []
+  defp dates(_calendar, {true, year, month}, [], _direction) do
+    [[year: year, month: month]]
+  end
+
+  defp dates(_calendar, {false, _year, _month}, [], _direction) do
+    []
+  end
 
   defp dates(calendar, {moved?, year, month}, days, direction) do
     last = Calendar.days_in_month(calendar, year, month)
@@ -113,11 +132,15 @@ defmodule Tempo.Skip do
     end)
   end
 
-  defp day_for(_calendar, year, month, last, :backward), do: [year: year, month: month, day: last]
+  defp day_for(_calendar, year, month, last, :backward) do
+    [year: year, month: month, day: last]
+  end
 
   defp day_for(calendar, year, month, _last, :forward) do
-    if month < Calendar.months_in_year(calendar, year),
-      do: [year: year, month: month + 1, day: 1],
-      else: [year: year + 1, month: 1, day: 1]
+    if month < Calendar.months_in_year(calendar, year) do
+      [year: year, month: month + 1, day: 1]
+    else
+      [year: year + 1, month: 1, day: 1]
+    end
   end
 end

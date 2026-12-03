@@ -11,14 +11,27 @@ defmodule Tempo.RecurrenceSetTest do
 
   alias Tempo.{Interval, IntervalSet, RecurrenceSet}
 
-  defp named(text, name), do: Tempo.put_metadata(Tempo.from_iso8601!(text), %{name: name})
-  defp typed(text, type), do: Tempo.put_metadata(Tempo.from_iso8601!(text), %{type: type})
+  defp named(text, name) do
+    Tempo.put_metadata(Tempo.from_iso8601!(text), %{name: name})
+  end
 
-  defp days({:ok, set}), do: days(set)
-  defp days(set), do: IntervalSet.map(set, &Tempo.to_iso8601!(Interval.from(&1)))
+  defp typed(text, type) do
+    Tempo.put_metadata(Tempo.from_iso8601!(text), %{type: type})
+  end
 
-  defp years({:ok, set}),
-    do: set |> IntervalSet.map(&Tempo.year(Interval.from(&1))) |> Enum.sort()
+  defp days({:ok, set}) do
+    days(set)
+  end
+
+  defp days(set) do
+    IntervalSet.map(set, &Tempo.to_iso8601!(Interval.from(&1)))
+  end
+
+  defp years({:ok, set}) do
+    set
+    |> IntervalSet.map(&Tempo.year(Interval.from(&1)))
+    |> Enum.sort()
+  end
 
   describe "a set's occurrences" do
     test "are its members' occurrences, in time order" do

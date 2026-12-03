@@ -494,7 +494,9 @@ iex> Tempo.to_interval(~o"6M15D", within: ~o"2026")
 
 ```elixir
 # 1.6
-Tempo.select(~o"2026/2029", ~o"12M25D") |> elem(1) |> Tempo.IntervalSet.count()
+Tempo.select(~o"2026/2029", ~o"12M25D")
+|> elem(1)
+|> Tempo.IntervalSet.count()
 #=> 1
 ```
 
@@ -712,14 +714,19 @@ A rule read from an RRULE with a start is read as RFC 5545 reads it. A monthly r
 
 ```elixir
 # 1.6
-Tempo.RRule.parse!("FREQ=MONTHLY;COUNT=3", from: ~o"2026-01-31") |> Tempo.to_interval()
+Tempo.RRule.parse!("FREQ=MONTHLY;COUNT=3", from: ~o"2026-01-31")
+|> Tempo.to_interval()
 #=> {:ok, #Tempo.IntervalSet<[~o"2026Y1M31D/2M28D", ~o"2026Y2M28D/3M28D", ~o"2026Y3M31D/4M30D"]>}
 ```
 
 ```elixir
-iex> "FREQ=MONTHLY;COUNT=3" |> Tempo.RRule.parse!(from: ~o"2026-01-31") |> Enum.map(&Tempo.Interval.from/1)
+iex> "FREQ=MONTHLY;COUNT=3"
+...> |> Tempo.RRule.parse!(from: ~o"2026-01-31")
+...> |> Enum.map(&Tempo.Interval.from/1)
 [~o"2026Y1M31D", ~o"2026Y3M31D", ~o"2026Y5M31D"]
-iex> "FREQ=YEARLY;BYMONTHDAY=15;COUNT=3" |> Tempo.RRule.parse!(from: ~o"2026-06-01") |> Enum.map(&Tempo.Interval.from/1)
+iex> "FREQ=YEARLY;BYMONTHDAY=15;COUNT=3"
+...> |> Tempo.RRule.parse!(from: ~o"2026-06-01")
+...> |> Enum.map(&Tempo.Interval.from/1)
 [~o"2026Y6M15D", ~o"2026Y7M15D", ~o"2026Y8M15D"]
 ```
 
@@ -732,9 +739,13 @@ A recurrence with no end and no window is a `Tempo.ConversionError` whose reason
 Data of your own travels with a value as `Tempo.metadata/1`, on any expression, where 1.6 kept it on an interval alone. It is no part of the value's text. IXDTF tags read from a text are in it under `:ixdtf_tags`.
 
 ```elixir
-iex> ~o"2026-06-15" |> Tempo.put_metadata(%{source: "hr"}) |> Tempo.metadata()
+iex> ~o"2026-06-15"
+...> |> Tempo.put_metadata(%{source: "hr"})
+...> |> Tempo.metadata()
 %{source: "hr"}
-iex> ~o"2026-06-15" |> Tempo.put_metadata(%{source: "hr"}) |> Tempo.to_iso8601()
+iex> ~o"2026-06-15"
+...> |> Tempo.put_metadata(%{source: "hr"})
+...> |> Tempo.to_iso8601()
 {:ok, "2026Y6M15D"}
 ```
 

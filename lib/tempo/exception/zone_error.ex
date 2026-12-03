@@ -30,11 +30,14 @@ defmodule Tempo.ZoneError do
         }
 
   @impl true
-  def exception(bindings) when is_list(bindings), do: struct!(__MODULE__, bindings)
+  def exception(bindings) when is_list(bindings) do
+    struct!(__MODULE__, bindings)
+  end
 
   @impl true
-  def message(%__MODULE__{zone: zone, reason: :unknown}),
-    do: "The time zone #{inspect(zone)} is not known to the time zone database"
+  def message(%__MODULE__{zone: zone, reason: :unknown}) do
+    "The time zone #{inspect(zone)} is not known to the time zone database"
+  end
 
   def message(%__MODULE__{zone: zone, reason: :no_database}) do
     "The time zone #{inspect(zone)} needs a time zone database that knows it, and the one " <>
@@ -56,8 +59,9 @@ defmodule Tempo.ZoneError do
       "; give disambiguation: :earlier or :later, or a time shift, to say which"
   end
 
-  def message(%__MODULE__{reason: :mixed, value: value}),
-    do: "#{inspect(value)} has parts in two zones; an expression is in one zone"
+  def message(%__MODULE__{reason: :mixed, value: value}) do
+    "#{inspect(value)} has parts in two zones; an expression is in one zone"
+  end
 
   def message(%__MODULE__{zone: zone, reason: :inconsistent, value: value}) do
     "#{inspect(value)} has a time shift the clock of #{inspect(zone)} does not have then; " <>
@@ -65,8 +69,9 @@ defmodule Tempo.ZoneError do
       "the reading on the zone's clock"
   end
 
-  def message(%__MODULE__{zone: zone, reason: :critical}),
-    do: "The critical suffix #{inspect(zone)} is not one Tempo can act on"
+  def message(%__MODULE__{zone: zone, reason: :critical}) do
+    "The critical suffix #{inspect(zone)} is not one Tempo can act on"
+  end
 
   defp change([before, later], opening, joining) do
     ", #{opening} #{written(before)} #{joining} #{written(later)}"
@@ -78,9 +83,23 @@ defmodule Tempo.ZoneError do
 
   # A time shift as RFC 3339 writes it: five hours behind UTC is -05:00.
   defp written(shift) do
-    sign = if Enum.any?(shift, fn {_unit, value} -> value < 0 end), do: "-", else: "+"
-    hours = shift |> Keyword.get(:hour, 0) |> abs()
-    minutes = shift |> Keyword.get(:minute, 0) |> abs()
+    sign =
+      if Enum.any?(shift, fn {_unit, value} -> value < 0 end) do
+        "-"
+      else
+        "+"
+      end
+
+    hours =
+      shift
+      |> Keyword.get(:hour, 0)
+      |> abs()
+
+    minutes =
+      shift
+      |> Keyword.get(:minute, 0)
+      |> abs()
+
     sign <> two(hours) <> ":" <> two(minutes)
   end
 

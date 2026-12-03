@@ -58,7 +58,9 @@ defmodule Tempo.Unit do
 
   # Each unit's place in that order, so that two units are compared, and a
   # list of them sorted, without a walk along it.
-  @rank @order |> Enum.with_index() |> Map.new()
+  @rank @order
+        |> Enum.with_index()
+        |> Map.new()
 
   # The unit a value's children are in, one below the unit it is written to.
   @child %{
@@ -120,20 +122,31 @@ defmodule Tempo.Unit do
 
   @doc "Whether a unit is counted by the calendar: a year, a month, a week or a day."
   @spec calendar?(t()) :: boolean()
-  def calendar?(unit), do: unit in @calendar_units
+  def calendar?(unit) do
+    unit in @calendar_units
+  end
 
   @doc "Whether a unit is of the clock: an hour, a minute, a second or a part of one."
   @spec clock?(t()) :: boolean()
-  def clock?(unit) when unit in @clock_units, do: true
-  def clock?(_unit), do: false
+  def clock?(unit) when unit in @clock_units do
+    true
+  end
+
+  def clock?(_unit) do
+    false
+  end
 
   @doc "Whether a unit is a label read from a date, rather than a unit of its own."
   @spec label?(t()) :: boolean()
-  def label?(unit), do: is_map_key(@labels, unit)
+  def label?(unit) do
+    is_map_key(@labels, unit)
+  end
 
   @doc "The unit a value written to `unit` is made of: a year of months, a day of hours."
   @spec child(t()) :: t() | nil
-  def child(unit), do: Map.get(@child, unit)
+  def child(unit) do
+    Map.get(@child, unit)
+  end
 
   @doc """
   Whether a unit may be written directly after another in one value: a month,
@@ -141,21 +154,29 @@ defmodule Tempo.Unit do
   clock after a day; a finer clock unit after a coarser.
   """
   @spec follows?(t() | :group, t() | :group) :: boolean()
-  def follows?(unit, previous) when previous in [:century, :decade, :year],
-    do: not clock?(unit) and compare(previous, unit) == :lt
+  def follows?(unit, previous) when previous in [:century, :decade, :year] do
+    not clock?(unit) and compare(previous, unit) == :lt
+  end
 
-  def follows?(unit, :week), do: unit in [:day_of_week, :group]
+  def follows?(unit, :week) do
+    unit in [:day_of_week, :group]
+  end
 
-  def follows?(unit, previous) when previous in [:month, :season, :quarter, :traditional_month],
-    do: unit in [:day, :group]
+  def follows?(unit, previous) when previous in [:month, :season, :quarter, :traditional_month] do
+    unit in [:day, :group]
+  end
 
-  def follows?(unit, previous) when previous in [:day, :day_of_week, :day_of_year],
-    do: clock?(unit) or unit == :group
+  def follows?(unit, previous) when previous in [:day, :day_of_week, :day_of_year] do
+    clock?(unit) or unit == :group
+  end
 
-  def follows?(unit, previous) when previous in @clock_units,
-    do: child(previous) == unit or unit == :group
+  def follows?(unit, previous) when previous in @clock_units do
+    child(previous) == unit or unit == :group
+  end
 
-  def follows?(_unit, _previous), do: false
+  def follows?(_unit, _previous) do
+    false
+  end
 
   @doc """
   The leading units of a value an abbreviated end inherits, given the unit the
@@ -191,7 +212,9 @@ defmodule Tempo.Unit do
     end
   end
 
-  defp chained([], _first, _previous), do: []
+  defp chained([], _first, _previous) do
+    []
+  end
 
   @doc """
   Orders a caller's units coarsest first, refusing a key that is no unit,
@@ -228,10 +251,17 @@ defmodule Tempo.Unit do
 
   # A group is written where the unit it groups is (`2026Y2G3MU`, two groups
   # of three months, after the year), and stands for that unit beside the rest.
-  defp ordered_as({:group, {_nth, [{unit, size}]}}) when is_integer(size), do: unit
-  defp ordered_as({unit, _held}), do: unit
+  defp ordered_as({:group, {_nth, [{unit, size}]}}) when is_integer(size) do
+    unit
+  end
 
-  defp argument(message), do: ArgumentError.exception(message)
+  defp ordered_as({unit, _held}) do
+    unit
+  end
+
+  defp argument(message) do
+    ArgumentError.exception(message)
+  end
 
   # A year is divided one way: into months and days, weeks and weekdays,
   # days of the year, quarters or seasons.
@@ -249,35 +279,53 @@ defmodule Tempo.Unit do
 
   @doc "The unit enumerated to find a label; a unit that is no label is its own grain."
   @spec grain(t()) :: t()
-  def grain(unit), do: Map.get(@labels, unit, unit)
+  def grain(unit) do
+    Map.get(@labels, unit, unit)
+  end
 
   @doc "A clock unit's length in ticks, which are microseconds."
   @spec ticks(:hour | :minute | :second | :microsecond) :: pos_integer()
-  def ticks(unit), do: Map.fetch!(@ticks, unit)
+  def ticks(unit) do
+    Map.fetch!(@ticks, unit)
+  end
 
   @doc "The units a value with no year runs through on its cycle, from its coarsest unit down."
   @spec cycle_chain(t()) :: [t()] | nil
-  def cycle_chain(unit), do: Map.get(@cycle_chains, unit)
+  def cycle_chain(unit) do
+    Map.get(@cycle_chains, unit)
+  end
 
   @doc "The least value a unit holds."
   @spec minimum(t()) :: integer() | {0, 6}
-  def minimum(unit), do: Map.fetch!(@minimum, unit)
+  def minimum(unit) do
+    Map.fetch!(@minimum, unit)
+  end
 
   @doc "Every unit, coarsest first."
   @spec order() :: [t(), ...]
-  def order, do: @order
+  def order do
+    @order
+  end
 
   @doc "Orders two units: `:lt` when the first is the coarser."
   @spec compare(t(), t()) :: :lt | :eq | :gt
-  def compare(unit, unit), do: :eq
+  def compare(unit, unit) do
+    :eq
+  end
 
   def compare(a, b) do
-    if rank(a) < rank(b), do: :lt, else: :gt
+    if rank(a) < rank(b) do
+      :lt
+    else
+      :gt
+    end
   end
 
   @doc "A unit's place among the units, coarsest first, as `order/0` lists them; `nil` for what is no unit."
   @spec rank(term()) :: non_neg_integer() | nil
-  def rank(unit), do: Map.get(@rank, unit)
+  def rank(unit) do
+    Map.get(@rank, unit)
+  end
 
   @doc """
   The finest unit a value is written to: its resolution. A value ending in a
@@ -300,13 +348,27 @@ defmodule Tempo.Unit do
     end
   end
 
-  defp resolution_of_parts([], units), do: units |> Enum.drop(-1) |> resolution()
-  defp resolution_of_parts(parts, _units), do: resolution(parts)
+  defp resolution_of_parts([], units) do
+    units
+    |> Enum.drop(-1)
+    |> resolution()
+  end
+
+  defp resolution_of_parts(parts, _units) do
+    resolution(parts)
+  end
 
   @doc "The coarsest unit a value is written to."
   @spec coarsest(units()) :: t()
-  def coarsest([{:group, {_nth, [{unit, _size}]}} | _]), do: unit
-  def coarsest(units), do: units |> hd() |> elem(0)
+  def coarsest([{:group, {_nth, [{unit, _size}]}} | _]) do
+    unit
+  end
+
+  def coarsest(units) do
+    units
+    |> hd()
+    |> elem(0)
+  end
 
   @doc """
   Whether a value has a year, a decade or a century, and so a place on the
@@ -314,24 +376,47 @@ defmodule Tempo.Unit do
   where its first unit is one: it is answered without a walk along them.
   """
   @spec anchored?(units()) :: boolean()
-  def anchored?([{unit, _held} | _]) when unit in [:century, :decade], do: true
-  def anchored?([{:year, held} | _]), do: held != :any
-  def anchored?(_units), do: false
+  def anchored?([{unit, _held} | _]) when unit in [:century, :decade] do
+    true
+  end
+
+  def anchored?([{:year, held} | _]) do
+    held != :any
+  end
+
+  def anchored?(_units) do
+    false
+  end
 
   @doc "The units with an unspecified year (`X*Y6M`) left off: what places a value on a cycle."
   @spec cyclic(units()) :: units()
-  def cyclic([{:year, :any} | rest]), do: rest
-  def cyclic(units), do: units
+  def cyclic([{:year, :any} | rest]) do
+    rest
+  end
+
+  def cyclic(units) do
+    units
+  end
 
   @doc "Whether what a unit holds names one value, as a whole number does."
   @spec singular?(held()) :: boolean()
-  def singular?(held) when is_integer(held), do: true
-  def singular?({n, _annotation}) when is_integer(n), do: true
-  def singular?(_held), do: false
+  def singular?(held) when is_integer(held) do
+    true
+  end
+
+  def singular?({n, _annotation}) when is_integer(n) do
+    true
+  end
+
+  def singular?(_held) do
+    false
+  end
 
   @doc "Whether every unit of a value holds one value."
   @spec concrete?(units()) :: boolean()
-  def concrete?(units), do: Enum.all?(units, fn {_unit, held} -> singular?(held) end)
+  def concrete?(units) do
+    Enum.all?(units, fn {_unit, held} -> singular?(held) end)
+  end
 
   @doc """
   Whether a value is placed on the scale as it stands: every unit one of the
@@ -348,15 +433,23 @@ defmodule Tempo.Unit do
     Enum.all?(units, &plain_unit?/1)
   end
 
-  defp plain_unit?({:microsecond, {microseconds, precision}}),
-    do: is_integer(microseconds) and is_integer(precision)
+  defp plain_unit?({:microsecond, {microseconds, precision}}) do
+    is_integer(microseconds) and is_integer(precision)
+  end
 
-  defp plain_unit?({unit, n}) when is_integer(n), do: unit in @plain and (n >= 0 or unit == :year)
-  defp plain_unit?(_other), do: false
+  defp plain_unit?({unit, n}) when is_integer(n) do
+    unit in @plain and (n >= 0 or unit == :year)
+  end
+
+  defp plain_unit?(_other) do
+    false
+  end
 
   @doc "The units of a value that are of the date: before the first clock unit."
   @spec date_units(units()) :: units()
-  def date_units(units), do: Enum.reject(units, fn {unit, _} -> clock?(unit) end)
+  def date_units(units) do
+    Enum.reject(units, fn {unit, _} -> clock?(unit) end)
+  end
 
   @doc """
   Whether a value's clock reads 24:00 with nothing but zeros below the hour:
@@ -384,5 +477,7 @@ defmodule Tempo.Unit do
 
   @doc "The units of a value that are of the clock."
   @spec clock_units(units()) :: units()
-  def clock_units(units), do: Enum.filter(units, fn {unit, _} -> clock?(unit) end)
+  def clock_units(units) do
+    Enum.filter(units, fn {unit, _} -> clock?(unit) end)
+  end
 end

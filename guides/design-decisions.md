@@ -42,7 +42,9 @@ iex> {:ok, in_june} = Tempo.intersection(mondays, ~o"2026-06")
 iex> Tempo.IntervalSet.count(in_june)
 5
 iex> {:ok, with_a_wednesday} = Tempo.union(mondays, ~o"2026-06-10")
-iex> with_a_wednesday |> Enum.take(3) |> Enum.map(&Tempo.to_iso8601!/1)
+iex> with_a_wednesday
+...> |> Enum.take(3)
+...> |> Enum.map(&Tempo.to_iso8601!/1)
 ["2026Y6M1D/2026Y6M1D", "2026Y6M8D/2026Y6M8D", "2026Y6M10D/2026Y6M10D"]
 iex> {:error, %Tempo.ConversionError{reason: :unbounded}} =
 ...>   Tempo.intersection(mondays, ~o"R/2026-06-02/P1W/FL2KN")
@@ -704,9 +706,15 @@ And where the steps live: in a module the caller imports, `Tempo.Builder`, so th
 
 ```elixir
 iex> import Tempo.Builder
-iex> every(:week) |> on(:monday) |> at(hour: 9) |> starting(~o"2026-06-01") |> times(10)
+iex> every(:week)
+...> |> on(:monday)
+...> |> at(hour: 9)
+...> |> starting(~o"2026-06-01")
+...> |> times(10)
 {:ok, ~o"R10/2026Y6M1D/P1W/FL1KT9HN"}
-iex> ~o"2026-06" |> on(:monday) |> at(hour: 9)
+iex> ~o"2026-06"
+...> |> on(:monday)
+...> |> at(hour: 9)
 {:ok, ~o"2026Y6ML1KT9HN"}
 ```
 
@@ -722,7 +730,9 @@ iex> ~o"2026-06" |> on(:monday) |> at(hour: 9)
 
 ```elixir
 iex> import Tempo.Builder
-iex> ~o"2026-06-15" |> uncertain() |> approximate()
+iex> ~o"2026-06-15"
+...> |> uncertain()
+...> |> approximate()
 {:ok, ~o"2026Y6M15D%"}
 iex> grouped(~o"2026", 2, month: 3)
 {:ok, ~o"2026Y2G3MU"}

@@ -45,7 +45,11 @@ defmodule Tempo.CensusTest do
   defp starts(value) do
     value
     |> Enum.take(@walk_limit)
-    |> Enum.map(fn yielded -> yielded |> extent!() |> elem(0) end)
+    |> Enum.map(fn yielded ->
+      yielded
+      |> extent!()
+      |> elem(0)
+    end)
   end
 
   defp members(value) do

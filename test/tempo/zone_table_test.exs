@@ -29,10 +29,16 @@ defmodule Tempo.ZoneTableTest do
     defdelegate time_zone_periods_from_wall_datetime(naive, zone), to: Tz.TimeZoneDatabase
   end
 
-  defp tick(%NaiveDateTime{} = naive),
-    do: naive |> NaiveDateTime.to_gregorian_seconds() |> elem(0) |> Kernel.*(@second)
+  defp tick(%NaiveDateTime{} = naive) do
+    naive
+    |> NaiveDateTime.to_gregorian_seconds()
+    |> elem(0)
+    |> Kernel.*(@second)
+  end
 
-  defp utc(tick), do: DateTime.from_gregorian_seconds(div(tick, @second))
+  defp utc(tick) do
+    DateTime.from_gregorian_seconds(div(tick, @second))
+  end
 
   # The offset the database has at a tick, in ticks, as `DateTime` reads it.
   defp database_offset(zone, tick) do
@@ -42,7 +48,12 @@ defmodule Tempo.ZoneTableTest do
 
   # Every zone the tz data names on a `Zone` line.
   defp zones do
-    dir = :tz |> :code.priv_dir() |> Path.join("tzdata*") |> Path.wildcard() |> List.first()
+    dir =
+      :tz
+      |> :code.priv_dir()
+      |> Path.join("tzdata*")
+      |> Path.wildcard()
+      |> List.first()
 
     for file <- ~w(africa antarctica asia australasia europe northamerica southamerica etcetera),
         path = Path.join(dir, file),
@@ -75,7 +86,10 @@ defmodule Tempo.ZoneTableTest do
       close =
         for zone <- zones(),
             table = Table.of(zone, Tz.TimeZoneDatabase, 0),
-            [a, b] <- table.ticks |> Tuple.to_list() |> Enum.chunk_every(2, 1, :discard),
+            [a, b] <-
+              table.ticks
+              |> Tuple.to_list()
+              |> Enum.chunk_every(2, 1, :discard),
             a >= @year_1900 and b - a < 6 * @day,
             do: {zone, utc(a), div(b - a, @hour)}
 

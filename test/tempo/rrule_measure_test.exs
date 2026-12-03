@@ -28,8 +28,9 @@ defmodule Tempo.RRuleMeasureTest do
   # has its first after the year 2200.
   @days_tried 366 * 200
 
-  defp measured(text, start),
-    do: RRuleMeasure.occurrences(text, start, Date.add(NaiveDateTime.to_date(start), @days_tried))
+  defp measured(text, start) do
+    RRuleMeasure.occurrences(text, start, Date.add(NaiveDateTime.to_date(start), @days_tried))
+  end
 
   defp given(rule, start) do
     {:ok, recurrence} = recurrence(rule, from: Tempo.from_elixir!(start))
@@ -44,11 +45,13 @@ defmodule Tempo.RRuleMeasureTest do
   # occurrence the rule counts, or none (a second month from February is
   # never March), Tempo gives the same; where it finds some, Tempo gives
   # those first.
-  defp held(rule, start, measured, true = _complete?, given),
-    do: assert({rule, start, given} == {rule, start, measured})
+  defp held(rule, start, measured, true = _complete?, given) do
+    assert({rule, start, given} == {rule, start, measured})
+  end
 
-  defp held(rule, start, measured, false = _complete?, given),
-    do: assert({rule, start, Enum.take(given, length(measured))} == {rule, start, measured})
+  defp held(rule, start, measured, false = _complete?, given) do
+    assert({rule, start, Enum.take(given, length(measured))} == {rule, start, measured})
+  end
 
   describe "the measure" do
     # The examples it can say: of days or coarser, with weeks from Monday,
@@ -86,13 +89,22 @@ defmodule Tempo.RRuleMeasureTest do
   end
 
   # A rule's text where text is what was given, its data where it was made.
-  defp recurrence(text, options) when is_binary(text), do: RRule.parse(text, options)
-  defp recurrence(%{} = rule, options), do: RRule.from_rule(rule, options)
+  defp recurrence(text, options) when is_binary(text) do
+    RRule.parse(text, options)
+  end
+
+  defp recurrence(%{} = rule, options) do
+    RRule.from_rule(rule, options)
+  end
 
   describe "the fixture" do
     test "holds 192 rules from three starts" do
       assert length(@cases) == 192 * 3
-      assert @cases |> Enum.map(& &1["start"]) |> Enum.uniq() |> length() == 3
+
+      assert @cases
+             |> Enum.map(& &1["start"])
+             |> Enum.uniq()
+             |> length() == 3
     end
 
     test "has the occurrences the measure gives each rule" do

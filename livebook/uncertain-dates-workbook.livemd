@@ -28,7 +28,8 @@ Historians, archivists, genealogists, and anyone parsing messy records meet date
 An `X` is an unknown digit. `~o"156X"` is *some year in the 1560s* — one value spanning the whole decade, iterable and comparable like any other:
 
 ```elixir
-Tempo.explain(~o"156X") |> IO.puts()
+Tempo.explain(~o"156X")
+|> IO.puts()
 ```
 
 A mask *above* concrete finer units is subtler: `~o"1985-XX-15"` is *the 15th of some unknown month of 1985*. One actual day occurred — we just don't know which of twelve candidates. Converting expands the candidate set:
@@ -43,7 +44,8 @@ Tempo.IntervalSet.count(candidates)
 When the record says *"1984 or 1986"*, that's not a span — it's an epistemic choice between listed values:
 
 ```elixir
-Tempo.explain(~o"[1984,1986]") |> IO.puts()
+Tempo.explain(~o"[1984,1986]")
+|> IO.puts()
 ```
 
 ## Margins — plus or minus

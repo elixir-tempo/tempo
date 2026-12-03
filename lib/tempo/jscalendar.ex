@@ -83,10 +83,10 @@ if Code.ensure_loaded?(JSCalendar) do
       with {:ok, object} <- decoded(JSCalendar.decode(json)), do: from_jscalendar(object, options)
     end
 
-    def parse(other, _options),
-      do:
-        {:error,
-         ArgumentError.exception("a JSCalendar document is JSON text, not #{inspect(other)}")}
+    def parse(other, _options) do
+      {:error,
+       ArgumentError.exception("a JSCalendar document is JSON text, not #{inspect(other)}")}
+    end
 
     @doc """
     `parse/2`, returning its answer or raising the error.
@@ -107,7 +107,9 @@ if Code.ensure_loaded?(JSCalendar) do
     ### Examples
 
         iex> json = ~s({"@type":"Event","uid":"e","updated":"2026-06-01T09:00:00Z","start":"2026-06-02T09:00:00","duration":"PT1H"})
-        iex> json |> Tempo.JSCalendar.parse!() |> Tempo.IntervalSet.count()
+        iex> json
+        ...> |> Tempo.JSCalendar.parse!()
+        ...> |> Tempo.IntervalSet.count()
         1
 
     """
@@ -122,12 +124,13 @@ if Code.ensure_loaded?(JSCalendar) do
     # The `jscalendar` library answers a document it cannot read with a
     # reason (`:invalid_json`, `{:unknown_type, type}`); Tempo answers with
     # an exception that names it.
-    defp decoded({:ok, object}), do: {:ok, object}
+    defp decoded({:ok, object}) do
+      {:ok, object}
+    end
 
-    defp decoded({:error, reason}),
-      do:
-        {:error,
-         ArgumentError.exception("the text is no JSCalendar document: #{inspect(reason)}")}
+    defp decoded({:error, reason}) do
+      {:error, ArgumentError.exception("the text is no JSCalendar document: #{inspect(reason)}")}
+    end
 
     @doc """
     The events of a JSCalendar object already decoded, as `parse/2` gives
@@ -188,7 +191,9 @@ if Code.ensure_loaded?(JSCalendar) do
 
         iex> json = ~s({"@type":"Event","uid":"e","updated":"2026-06-01T09:00:00Z","start":"2026-06-02T09:00:00","duration":"PT1H"})
         iex> {:ok, object} = JSCalendar.decode(json)
-        iex> object |> Tempo.JSCalendar.from_jscalendar!() |> Tempo.IntervalSet.count()
+        iex> object
+        ...> |> Tempo.JSCalendar.from_jscalendar!()
+        ...> |> Tempo.IntervalSet.count()
         1
 
     """
@@ -200,8 +205,13 @@ if Code.ensure_loaded?(JSCalendar) do
       end
     end
 
-    defp object_occurrences(%Event{} = event, options), do: occurrences(event, options)
-    defp object_occurrences(%JSCalendar.Task{}, _options), do: {:ok, []}
+    defp object_occurrences(%Event{} = event, options) do
+      occurrences(event, options)
+    end
+
+    defp object_occurrences(%JSCalendar.Task{}, _options) do
+      {:ok, []}
+    end
 
     defp object_occurrences(%Group{entries: entries}, options) do
       entries
@@ -211,10 +221,13 @@ if Code.ensure_loaded?(JSCalendar) do
       |> flat()
     end
 
-    defp object_occurrences(other, _options),
-      do: {:error, ConversionError.exception(value: other, reason: :not_a_calendar_object)}
+    defp object_occurrences(other, _options) do
+      {:error, ConversionError.exception(value: other, reason: :not_a_calendar_object)}
+    end
 
-    defp occurrences(%Event{start: nil}, _options), do: {:ok, []}
+    defp occurrences(%Event{start: nil}, _options) do
+      {:ok, []}
+    end
 
     defp occurrences(%Event{} = event, options) do
       with {:ok, from} <- at_zone(event.start, event.time_zone),
@@ -281,7 +294,9 @@ if Code.ensure_loaded?(JSCalendar) do
     end
 
     # A local time in the event's zone, floating when it has none.
-    defp at_zone(%NaiveDateTime{} = naive, nil), do: Tempo.from_elixir(naive)
+    defp at_zone(%NaiveDateTime{} = naive, nil) do
+      Tempo.from_elixir(naive)
+    end
 
     defp at_zone(%NaiveDateTime{} = naive, zone) when is_binary(zone) do
       with {:ok, value} <- Tempo.from_elixir(naive), do: Tempo.in_zone(value, zone)
@@ -337,13 +352,25 @@ if Code.ensure_loaded?(JSCalendar) do
 
     # What is taken for a day or a month a year lacks (RFC 7529, as RFC 8984
     # takes it up); `omit`, the default, is no part of a rule.
-    defp skip(skip) when skip in [nil, "omit"], do: {:ok, nil}
-    defp skip("forward"), do: {:ok, :forward}
-    defp skip("backward"), do: {:ok, :backward}
-    defp skip(other), do: {:error, unsupported(:skip, other)}
+    defp skip(skip) when skip in [nil, "omit"] do
+      {:ok, nil}
+    end
 
-    defp unsupported(what, value),
-      do: ConversionError.exception(value: value, reason: {:unsupported, what})
+    defp skip("forward") do
+      {:ok, :forward}
+    end
+
+    defp skip("backward") do
+      {:ok, :backward}
+    end
+
+    defp skip(other) do
+      {:error, unsupported(:skip, other)}
+    end
+
+    defp unsupported(what, value) do
+      ConversionError.exception(value: value, reason: {:unsupported, what})
+    end
 
     defp fetch(map, key, reason) do
       case Map.fetch(map, key) do
@@ -352,7 +379,9 @@ if Code.ensure_loaded?(JSCalendar) do
       end
     end
 
-    defp months(nil), do: {:ok, nil}
+    defp months(nil) do
+      {:ok, nil}
+    end
 
     defp months(values) do
       each(values, fn text ->
@@ -364,7 +393,9 @@ if Code.ensure_loaded?(JSCalendar) do
       end)
     end
 
-    defp byday(nil), do: {:ok, nil}
+    defp byday(nil) do
+      {:ok, nil}
+    end
 
     defp byday(days) do
       each(days, fn %NDay{day: day, nth_of_period: nth} ->
@@ -372,8 +403,13 @@ if Code.ensure_loaded?(JSCalendar) do
       end)
     end
 
-    defp until(nil), do: {:ok, nil}
-    defp until(%NaiveDateTime{} = until), do: Tempo.from_elixir(until)
+    defp until(nil) do
+      {:ok, nil}
+    end
+
+    defp until(%NaiveDateTime{} = until) do
+      Tempo.from_elixir(until)
+    end
 
     defp metadata(%Event{} = event) do
       %{
@@ -399,7 +435,12 @@ if Code.ensure_loaded?(JSCalendar) do
       end)
     end
 
-    defp flat({:ok, lists}), do: {:ok, List.flatten(lists)}
-    defp flat(error), do: error
+    defp flat({:ok, lists}) do
+      {:ok, List.flatten(lists)}
+    end
+
+    defp flat(error) do
+      error
+    end
   end
 end

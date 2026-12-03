@@ -14,11 +14,18 @@ defmodule Tempo.Core.CalendarTest do
   }
 
   defp years(calendar) do
-    Map.get(@years, calendar, [2024, 2026] |> Enum.map(&year_of(calendar, &1)))
+    Map.get(
+      @years,
+      calendar,
+      [2024, 2026]
+      |> Enum.map(&year_of(calendar, &1))
+    )
   end
 
   # The calendar's year holding the Gregorian year's 1 June.
-  defp year_of(Calendar.ISO, year), do: year
+  defp year_of(Calendar.ISO, year) do
+    year
+  end
 
   defp year_of(calendar, year) do
     {:ok, date} = Date.new(year, 6, 1)
@@ -181,5 +188,16 @@ defmodule Tempo.Core.CalendarTest do
 
     assert Tempo.Calendar.shift_date(Calendar.ISO, 2026, 1, 31, Duration.new!(month: 1)) ==
              {2026, 2, 28}
+  end
+
+  # Calendrical refuses only a year that is no integer, which
+  # `Tempo.Event.date/3` refuses before it asks; the adapter hands the
+  # refusal on rather than raising.
+  test "Easter is asked as a tagged answer, and a refused year is handed on" do
+    assert {:ok, %Date{}} = Tempo.Calendar.easter(2026)
+    assert {:ok, %Date{}} = Tempo.Calendar.orthodox_easter(2026)
+
+    assert {:error, %Calendrical.InvalidArgumentError{}} = Tempo.Calendar.easter(2026.0)
+    assert {:error, %Calendrical.InvalidArgumentError{}} = Tempo.Calendar.orthodox_easter(2026.0)
   end
 end

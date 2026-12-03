@@ -10,8 +10,14 @@ defmodule Tempo.ShiftTest do
   # without a year, and through free time (`plans/architecture-redesign.md`,
   # section 7.5 and section 17).
 
-  defp shifted(value, by), do: Tempo.shift(value, by) |> ok()
-  defp ok({:ok, value}), do: value
+  defp shifted(value, by) do
+    Tempo.shift(value, by)
+    |> ok()
+  end
+
+  defp ok({:ok, value}) do
+    value
+  end
 
   # One showing of a reading in Amsterdam, named by the zone's abbreviation then.
   defp amsterdam(naive, abbreviation) do

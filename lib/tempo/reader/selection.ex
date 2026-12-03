@@ -37,15 +37,22 @@ defmodule Tempo.Reader.Selection do
     end
   end
 
-  def read(_text), do: :error
+  def read(_text) do
+    :error
+  end
 
-  defp parts(<<"N", _::binary>> = rest, _context, acc), do: {:ok, Enum.reverse(acc), rest}
+  defp parts(<<"N", _::binary>> = rest, _context, acc) do
+    {:ok, Enum.reverse(acc), rest}
+  end
 
   # The end of one of a set of selections.
-  defp parts(<<stop, _::binary>> = rest, _context, acc) when stop in [?,, ?}],
-    do: {:ok, Enum.reverse(acc), rest}
+  defp parts(<<stop, _::binary>> = rest, _context, acc) when stop in [?,, ?}] do
+    {:ok, Enum.reverse(acc), rest}
+  end
 
-  defp parts(<<"T", rest::binary>>, :date, acc), do: parts(rest, :clock, acc)
+  defp parts(<<"T", rest::binary>>, :date, acc) do
+    parts(rest, :clock, acc)
+  end
 
   defp parts(<<"L", _::binary>> = text, context, acc) do
     with {:ok, inner, rest} <- read(text),
@@ -72,7 +79,9 @@ defmodule Tempo.Reader.Selection do
     end
   end
 
-  defp parts(text, context, acc), do: part_read(numbered(text, context), context, acc)
+  defp parts(text, context, acc) do
+    part_read(numbered(text, context), context, acc)
+  end
 
   defp numbered(text, context) do
     case Number.value(text) do
@@ -96,38 +105,60 @@ defmodule Tempo.Reader.Selection do
     end
   end
 
-  defp event_part({:ok, event}, rest, context, acc),
-    do: parts(rest, context, [{:event, event} | acc])
+  defp event_part({:ok, event}, rest, context, acc) do
+    parts(rest, context, [{:event, event} | acc])
+  end
 
-  defp event_part(:error, _rest, _context, _acc), do: :error
+  defp event_part(:error, _rest, _context, _acc) do
+    :error
+  end
 
-  defp roll_part({:ok, convention}, rest, context, acc),
-    do: parts(rest, context, [{:roll, convention} | acc])
+  defp roll_part({:ok, convention}, rest, context, acc) do
+    parts(rest, context, [{:roll, convention} | acc])
+  end
 
-  defp roll_part(:error, _rest, _context, _acc), do: :error
+  defp roll_part(:error, _rest, _context, _acc) do
+    :error
+  end
 
   # `modified-nearest`: one of the conventions a day is rolled to a weekday by.
   defp roll(name) do
     Enum.find_value(Workdays.conventions(), :error, fn convention ->
-      if written(convention) == name, do: {:ok, convention}
+      if written(convention) == name do
+        {:ok, convention}
+      end
     end)
   end
 
-  defp written(convention), do: convention |> Atom.to_string() |> String.replace("_", "-")
+  defp written(convention) do
+    convention
+    |> Atom.to_string()
+    |> String.replace("_", "-")
+  end
 
-  defp part_read({:ok, part, rest}, context, acc), do: parts(rest, context, [part | acc])
-  defp part_read(:error, _context, _acc), do: :error
+  defp part_read({:ok, part, rest}, context, acc) do
+    parts(rest, context, [part | acc])
+  end
+
+  defp part_read(:error, _context, _acc) do
+    :error
+  end
 
   defp window(<<"/", rest::binary>>) do
     with {:ok, duration, rest} <- Duration.read(rest), do: {:ok, [{:window, duration}], rest}
   end
 
-  defp window(rest), do: {:ok, [], rest}
+  defp window(rest) do
+    {:ok, [], rest}
+  end
 
-  defp part(held, <<"I", rest::binary>>, _context), do: {:ok, {:instance, held}, rest}
+  defp part(held, <<"I", rest::binary>>, _context) do
+    {:ok, {:instance, held}, rest}
+  end
 
-  defp part(held, <<"+m", rest::binary>>, :date),
-    do: {:ok, {:traditional_month, {held, :leap}}, rest}
+  defp part(held, <<"+m", rest::binary>>, :date) do
+    {:ok, {:traditional_month, {held, :leap}}, rest}
+  end
 
   defp part(held, <<designator::binary-size(1), rest::binary>>, :date)
        when is_map_key(@date_designators, designator) do
@@ -139,15 +170,30 @@ defmodule Tempo.Reader.Selection do
     {:ok, {Map.fetch!(@clock_designators, designator), held}, rest}
   end
 
-  defp part(_held, _rest, _context), do: :error
+  defp part(_held, _rest, _context) do
+    :error
+  end
 
   # `easter`, `march-equinox@+09:00`: a lowercase name, and the zone its date is read in.
   defp event(text) do
     case String.split(text, "@", parts: 2) do
-      [name] -> if name?(name), do: {:ok, {name, nil}}, else: :error
-      [name, zone] -> if name?(name) and zone != "", do: {:ok, {name, zone}}, else: :error
+      [name] ->
+        if name?(name) do
+          {:ok, {name, nil}}
+        else
+          :error
+        end
+
+      [name, zone] ->
+        if name?(name) and zone != "" do
+          {:ok, {name, zone}}
+        else
+          :error
+        end
     end
   end
 
-  defp name?(name), do: String.match?(name, ~r/\A[a-z][a-z0-9-]*\z/)
+  defp name?(name) do
+    String.match?(name, ~r/\A[a-z][a-z0-9-]*\z/)
+  end
 end

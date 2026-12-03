@@ -15,10 +15,13 @@ defmodule Tempo.Conditions do
 
   @doc "Whether a set member is conditional on the others."
   @spec conditional?(term()) :: boolean()
-  def conditional?(%Tempo{form: {:when, _member, [{kind, _}]}}) when kind in [:keep, :move],
-    do: true
+  def conditional?(%Tempo{form: {:when, _member, [{kind, _}]}}) when kind in [:keep, :move] do
+    true
+  end
 
-  def conditional?(_member), do: false
+  def conditional?(_member) do
+    false
+  end
 
   @doc "The placed spans of conditional members, judged against the other members' placed spans."
   @spec resolve([Tempo.t()], [Placed.t()], keyword()) ::
@@ -34,7 +37,11 @@ defmodule Tempo.Conditions do
   # Each reads the plain members, and the other conditionals where they
   # stand before they are judged, never where one is moved, nor itself.
   defp resolved_beside({conditional, index}, {:ok, acc}, others, unmoved, options) do
-    beside = others ++ (unmoved |> List.delete_at(index) |> List.flatten())
+    beside =
+      others ++
+        (unmoved
+         |> List.delete_at(index)
+         |> List.flatten())
 
     case resolved(conditional, beside, options) do
       {:ok, spans} -> {:cont, {:ok, acc ++ spans}}
@@ -58,8 +65,9 @@ defmodule Tempo.Conditions do
   end
 
   # The conditional member's metadata beneath each of its spans' own.
-  defp beneath(%Placed{} = placed, metadata),
-    do: Placed.update_span(placed, &%{&1 | metadata: Map.merge(metadata, &1.metadata)})
+  defp beneath(%Placed{} = placed, metadata) do
+    Placed.update_span(placed, &%{&1 | metadata: Map.merge(metadata, &1.metadata)})
+  end
 
   defp resolved(
          %Tempo{form: {:when, member, [{kind, conditions}]}, metadata: metadata},
@@ -85,13 +93,19 @@ defmodule Tempo.Conditions do
   end
 
   defp falls_on(%{} = wanted, others, _options) do
-    {:ok, others |> Enum.filter(&holds?(&1.span.metadata, wanted)) |> extents()}
+    {:ok,
+     others
+     |> Enum.filter(&holds?(&1.span.metadata, wanted))
+     |> extents()}
   end
 
-  defp falls_on(_none, _others, _options), do: {:ok, []}
+  defp falls_on(_none, _others, _options) do
+    {:ok, []}
+  end
 
-  defp holds?(metadata, wanted),
-    do: Enum.all?(wanted, fn {key, value} -> Map.get(metadata, key) == value end)
+  defp holds?(metadata, wanted) do
+    Enum.all?(wanted, fn {key, value} -> Map.get(metadata, key) == value end)
+  end
 
   defp extents(placed) do
     for %Placed{start: start, stop: stop} <- placed,
@@ -102,20 +116,26 @@ defmodule Tempo.Conditions do
 
   # Kept when the span at each offset from the occurrence falls on one.
   defp judged(:keep, span, conditions, falls_on) do
-    if Enum.all?(conditions[:at] || [], &offset_falls_on?(span, &1, falls_on)),
-      do: [span],
-      else: []
+    if Enum.all?(conditions[:at] || [], &offset_falls_on?(span, &1, falls_on)) do
+      [span]
+    else
+      []
+    end
   end
 
   # Moved, when it falls on one, to the first span the selector gives after it.
   defp judged(:move, %Placed{start: start, stop: stop, span: span} = placed, conditions, falls_on)
        when is_integer(start) and is_integer(stop) do
-    if overlaps?({start, stop}, falls_on),
-      do: moved(span, stop, conditions[:to_next]),
-      else: [placed]
+    if overlaps?({start, stop}, falls_on) do
+      moved(span, stop, conditions[:to_next])
+    else
+      [placed]
+    end
   end
 
-  defp judged(:move, placed, _conditions, _falls_on), do: [placed]
+  defp judged(:move, placed, _conditions, _falls_on) do
+    [placed]
+  end
 
   defp offset_falls_on?(
          %Placed{start: start, stop: stop, span: span},
@@ -130,14 +150,21 @@ defmodule Tempo.Conditions do
     )
   end
 
-  defp offset_falls_on?(_open, _offset, _falls_on), do: false
+  defp offset_falls_on?(_open, _offset, _falls_on) do
+    false
+  end
 
-  defp moved_falls_on?({:ok, start}, length, falls_on),
-    do: overlaps?({start, start + length}, falls_on)
+  defp moved_falls_on?({:ok, start}, length, falls_on) do
+    overlaps?({start, start + length}, falls_on)
+  end
 
-  defp moved_falls_on?({:error, _}, _length, _falls_on), do: false
+  defp moved_falls_on?({:error, _}, _length, _falls_on) do
+    false
+  end
 
-  defp overlaps?(extent, extents), do: Enum.any?(extents, &Scale.overlap?(extent, &1))
+  defp overlaps?(extent, extents) do
+    Enum.any?(extents, &Scale.overlap?(extent, &1))
+  end
 
   defp moved(%Tempo{form: {:span, from, _}} = span, stop, selector) do
     after_it = Spans.at_position(stop, from, :start, span.calendar, span.zone)

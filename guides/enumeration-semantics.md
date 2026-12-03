@@ -183,7 +183,8 @@ So count a walk to know how many readings there are, and ask `Tempo.duration/1` 
 The units a walk gives are the value's own calendar's. The Hebrew year 5786 has twelve months, and a leap year thirteen:
 
 ```elixir
-iex> ~o"5786[u-ca=hebrew]" |> Enum.count()
+iex> ~o"5786[u-ca=hebrew]"
+...> |> Enum.count()
 12
 ```
 
@@ -204,10 +205,14 @@ An uncertain or approximate value is walked as the value it is written as, and e
 
 ```elixir
 iex> interval = ~o"1984?/2004~"
-iex> interval |> Tempo.Interval.from() |> Tempo.qualification()
+iex> interval
+...> |> Tempo.Interval.from()
+...> |> Tempo.qualification()
 %{year: :uncertain}
 
-iex> interval |> Tempo.Interval.to() |> Tempo.qualification(:year)
+iex> interval
+...> |> Tempo.Interval.to()
+...> |> Tempo.qualification(:year)
 :approximate
 
 iex> Enum.count(interval)

@@ -28,8 +28,15 @@ The result is the expression `R10/2026-06-01/P1W/FL1KT9HN` reads to, written in 
 
 ```elixir
 iex> {:ok, standups} =
-...>   every(:week) |> on(:monday) |> at(hour: 9) |> starting(~o"2026-06-01") |> times(10)
-iex> standups |> Tempo.IntervalSet.members() |> Enum.take(3) |> Enum.map(&Tempo.Interval.from/1)
+...>   every(:week)
+...>   |> on(:monday)
+...>   |> at(hour: 9)
+...>   |> starting(~o"2026-06-01")
+...>   |> times(10)
+iex> standups
+...> |> Tempo.IntervalSet.members()
+...> |> Enum.take(3)
+...> |> Enum.map(&Tempo.Interval.from/1)
 [~o"2026Y6M1DT9H", ~o"2026Y6M8DT9H", ~o"2026Y6M15DT9H"]
 ```
 
@@ -41,7 +48,8 @@ Every step returns `{:ok, expression}`, and what it returns is complete: the ste
 iex> every(:week)
 {:ok, ~o"R/../P1W"}
 
-iex> every(:week) |> on(:monday)
+iex> every(:week)
+...> |> on(:monday)
 {:ok, ~o"R/../P1W/FL1KN"}
 ```
 
@@ -50,18 +58,26 @@ iex> every(:week) |> on(:monday)
 A recurrence with no start of its own is placed by a window, so a step part-way through a pipeline can be asked what it holds:
 
 ```elixir
-iex> {:ok, mondays} = every(:week) |> on(:monday)
-iex> mondays |> Tempo.to_interval!(within: ~o"2026-06") |> Tempo.IntervalSet.count()
+iex> {:ok, mondays} =
+...>   every(:week)
+...>   |> on(:monday)
+iex> mondays
+...> |> Tempo.to_interval!(within: ~o"2026-06")
+...> |> Tempo.IntervalSet.count()
 5
 ```
 
 The order of the steps is free where they say different things. These two pipelines build one expression:
 
 ```elixir
-iex> every(:week) |> on(:monday) |> at(hour: 9)
+iex> every(:week)
+...> |> on(:monday)
+...> |> at(hour: 9)
 {:ok, ~o"R/../P1W/FL1KT9HN"}
 
-iex> every(:week) |> at(hour: 9) |> on(:monday)
+iex> every(:week)
+...> |> at(hour: 9)
+...> |> on(:monday)
 {:ok, ~o"R/../P1W/FL1KT9HN"}
 ```
 
@@ -85,16 +101,20 @@ iex> every(~o"PT90M")
 `on/3` selects days: a weekday by its name, several of them, or the parts of a selection.
 
 ```elixir
-iex> every(:week) |> on([:monday, :wednesday, :friday])
+iex> every(:week)
+...> |> on([:monday, :wednesday, :friday])
 {:ok, ~o"R/../P1W/FL{1,3,5}KN"}
 
-iex> every(:year) |> on(month: 12, day: 25)
+iex> every(:year)
+...> |> on(month: 12, day: 25)
 {:ok, ~o"R/../P1Y/FL12M25DN"}
 
-iex> every(:month) |> on(day: -1)
+iex> every(:month)
+...> |> on(day: -1)
 {:ok, ~o"R/../P1M/FL-1DN"}
 
-iex> every(:year) |> on(event: "easter")
+iex> every(:year)
+...> |> on(event: "easter")
 {:ok, ~o"R/../P1Y/FL(easter)eN"}
 ```
 
@@ -103,10 +123,12 @@ iex> every(:year) |> on(event: "easter")
 Its `:nth` option says which of the days in each repeat: the second, or the last.
 
 ```elixir
-iex> every(:month) |> on(:monday, nth: 2)
+iex> every(:month)
+...> |> on(:monday, nth: 2)
 {:ok, ~o"R/../P1M/FL1K2IN"}
 
-iex> every(:month) |> on(:friday, nth: -1)
+iex> every(:month)
+...> |> on(:friday, nth: -1)
 {:ok, ~o"R/../P1M/FL5K-1IN"}
 ```
 
@@ -119,18 +141,26 @@ A selection made beforehand, with `Tempo.selection/1`, is given as it is. This o
 ```elixir
 iex> {:ok, good_friday} =
 ...>   Tempo.selection(selection: [event: "easter"], window: ~o"-P7D", day_of_week: 5, instance: -1)
-iex> {:ok, every_good_friday} = every(:year) |> on(good_friday)
-iex> every_good_friday |> Tempo.to_interval!(within: ~o"2026") |> Tempo.IntervalSet.map(&Tempo.Interval.from/1)
+iex> {:ok, every_good_friday} =
+...>   every(:year)
+...>   |> on(good_friday)
+iex> every_good_friday
+...> |> Tempo.to_interval!(within: ~o"2026")
+...> |> Tempo.IntervalSet.map(&Tempo.Interval.from/1)
 [~o"2026Y4M3D"]
 ```
 
 A day can be counted from another the expression already selects. `:within` gives the window it is counted in, forward or, with a negative length, back:
 
 ```elixir
-iex> every(:year) |> on(event: "easter") |> on(:sunday, nth: -1, within: [day: 50])
+iex> every(:year)
+...> |> on(event: "easter")
+...> |> on(:sunday, nth: -1, within: [day: 50])
 {:ok, ~o"R/../P1Y/FLL(easter)eN/P50D7K-1IN"}
 
-iex> every(:year) |> on(event: "easter") |> on(:friday, nth: 1, within: [day: -3])
+iex> every(:year)
+...> |> on(event: "easter")
+...> |> on(:friday, nth: 1, within: [day: -3])
 {:ok, ~o"R/../P1Y/FLL(easter)eN/P-3D5K1IN"}
 ```
 
@@ -139,14 +169,19 @@ iex> every(:year) |> on(event: "easter") |> on(:friday, nth: 1, within: [day: -3
 It is how a holiday falling on a weekend is moved. Christmas on a Sunday, kept on the Monday in the eight days from it:
 
 ```elixir
-iex> every(:year) |> on(month: 12, day: 25) |> on(:sunday) |> on(:monday, nth: -1, within: [day: 8])
+iex> every(:year)
+...> |> on(month: 12, day: 25)
+...> |> on(:sunday)
+...> |> on(:monday, nth: -1, within: [day: 8])
 {:ok, ~o"R/../P1Y/FLL12M25D7KN/P8D1K-1IN"}
 ```
 
 `lasting/2` makes each day selected the start of a stretch: a holiday of several days.
 
 ```elixir
-iex> every(:year) |> on(month: 8, day: 16) |> lasting(day: 2)
+iex> every(:year)
+...> |> on(month: 8, day: 16)
+...> |> lasting(day: 2)
 {:ok, ~o"R/../P1Y/FLL8M16DN/P2DN"}
 ```
 
@@ -155,17 +190,21 @@ iex> every(:year) |> on(month: 8, day: 16) |> lasting(day: 2)
 `at/2` selects a time of day, given as its parts or written as a value:
 
 ```elixir
-iex> every(:day) |> at(hour: 9, minute: 30)
+iex> every(:day)
+...> |> at(hour: 9, minute: 30)
 {:ok, ~o"R/../P1D/FLT9H30MN"}
 
-iex> every(:day) |> at(~o"T17:00")
+iex> every(:day)
+...> |> at(~o"T17:00")
 {:ok, ~o"R/../P1D/FLT17H0MN"}
 ```
 
 A time given to a day counted by its position is a time on that day, so the second Monday at nine is nine o'clock of each second Monday:
 
 ```elixir
-iex> every(:month) |> on(:monday, nth: 2) |> at(hour: 9)
+iex> every(:month)
+...> |> on(:monday, nth: 2)
+...> |> at(hour: 9)
 {:ok, ~o"R/../P1M/FLL1K2INT9HN"}
 ```
 
@@ -177,7 +216,9 @@ iex> every(:month) |> on(:monday, nth: 2) |> at(hour: 9)
 iex> uncertain(~o"2026-06-15")
 {:ok, ~o"2026Y6M15D?"}
 
-iex> ~o"2026-06-15" |> uncertain(:month) |> approximate(:day)
+iex> ~o"2026-06-15"
+...> |> uncertain(:month)
+...> |> approximate(:day)
 {:ok, ~o"2026Y6?M15~D"}
 ```
 
@@ -211,10 +252,14 @@ A mask (`202X`), a margin (`2026±2Y`) and significant digits (`1950S2Y`) are ra
 `starting/2` gives a recurrence its first repeat, and `until/2` its last; `times/2` counts its occurrences instead, and `ending/2` counts them back from where they end.
 
 ```elixir
-iex> every(:day) |> starting(~o"2026-06-01") |> until(~o"2026-06-30")
+iex> every(:day)
+...> |> starting(~o"2026-06-01")
+...> |> until(~o"2026-06-30")
 {:ok, ~o"R/2026Y6M1D/P1D/2026Y6M30D"}
 
-iex> every(:month) |> ending(~o"2026-06-01") |> times(5)
+iex> every(:month)
+...> |> ending(~o"2026-06-01")
+...> |> times(5)
 {:ok, ~o"R5/P1M/2026Y6M1D"}
 ```
 
@@ -234,24 +279,33 @@ iex> until(~o"2026-06-01", ~o"2026-06-12")
 `in_zone/2` places an expression in a time zone, or at a fixed offset, as a suffix written after it does:
 
 ```elixir
-iex> every(:week) |> on(:monday) |> at(hour: 9) |> in_zone("Europe/Paris")
+iex> every(:week)
+...> |> on(:monday)
+...> |> at(hour: 9)
+...> |> in_zone("Europe/Paris")
 {:ok, ~o"R/../P1W/FL1KT9HN[Europe/Paris]"}
 ```
 
 A start given after the zone is read on its clock, so the order of the two does not matter:
 
 ```elixir
-iex> every(:week) |> in_zone("Europe/Paris") |> starting(~o"2026-06-01T09:00")
+iex> every(:week)
+...> |> in_zone("Europe/Paris")
+...> |> starting(~o"2026-06-01T09:00")
 {:ok, ~o"R/2026Y6M1DT9H0M/P1W[Europe/Paris]"}
 ```
 
 `in_calendar/2` counts a recurrence with no start in another calendar. A start given to it after is brought to that calendar, and a start given to a recurrence whose calendar is still the default gives it its own:
 
 ```elixir
-iex> every(:year) |> on(month: 7, day: 1) |> in_calendar(Calendrical.Hebrew)
+iex> every(:year)
+...> |> on(month: 7, day: 1)
+...> |> in_calendar(Calendrical.Hebrew)
 {:ok, ~o"R/../P1Y/FL7M1DN[u-ca=hebrew]"}
 
-iex> every(:year) |> in_calendar(Calendrical.Hebrew) |> starting(~o"2026-06-01")
+iex> every(:year)
+...> |> in_calendar(Calendrical.Hebrew)
+...> |> starting(~o"2026-06-01")
 {:ok, ~o"R/5786Y9M16D/P1Y[u-ca=hebrew]"}
 ```
 
@@ -260,7 +314,9 @@ iex> every(:year) |> in_calendar(Calendrical.Hebrew) |> starting(~o"2026-06-01")
 `weeks_beginning/2` begins its weeks on another day, as an RRULE's `WKST` does. A day of the week is numbered from the day its week begins on, so in weeks that begin on Sunday a Tuesday is day 3 and a Thursday day 5, whichever step comes first:
 
 ```elixir
-iex> every(week: 2) |> on([:tuesday, :thursday]) |> weeks_beginning(:sunday)
+iex> every(week: 2)
+...> |> on([:tuesday, :thursday])
+...> |> weeks_beginning(:sunday)
 {:ok, ~o"R/../P2W/FL{3,5}KN[u-fw=sun]"}
 ```
 
@@ -269,16 +325,24 @@ iex> every(week: 2) |> on([:tuesday, :thursday]) |> weeks_beginning(:sunday)
 `in_years/3` gives a recurrence the years it repeats in: a year, a range of them, the years from one on or up to one, or a list of those, with years left out:
 
 ```elixir
-iex> every(:year) |> on(month: 9, day: 15) |> in_years(from: 2005)
+iex> every(:year)
+...> |> on(month: 9, day: 15)
+...> |> in_years(from: 2005)
 {:ok, ~o"R/{2005Y/..}/P1Y/FL9M15DN"}
 
-iex> every(:year) |> on(month: 4, day: 29) |> in_years(1949..1988)
+iex> every(:year)
+...> |> on(month: 4, day: 29)
+...> |> in_years(1949..1988)
 {:ok, ~o"R/{1949Y..1988Y}/P1Y/FL4M29DN"}
 
-iex> every(:year) |> on(month: 3, day: 1) |> in_years(through: 2016, from: 2018)
+iex> every(:year)
+...> |> on(month: 3, day: 1)
+...> |> in_years(through: 2016, from: 2018)
 {:ok, ~o"R/{../2016Y,2018Y/..}/P1Y/FL3M1DN"}
 
-iex> every(:year) |> on(month: 6, day: 19) |> in_years([from: 1961], except: 2011)
+iex> every(:year)
+...> |> on(month: 6, day: 19)
+...> |> in_years([from: 1961], except: 2011)
 {:ok, ~o"R/{1961Y/..,^2011Y}/P1Y/FL6M19DN"}
 ```
 
@@ -287,14 +351,19 @@ iex> every(:year) |> on(month: 6, day: 19) |> in_years([from: 1961], except: 201
 Or it keeps the years that are `:even`, `:odd`, `:leap` or `:common`, of every year or of the years it was given:
 
 ```elixir
-iex> every(:year) |> on(month: 2, day: 29) |> in_years(:leap)
+iex> every(:year)
+...> |> on(month: 2, day: 29)
+...> |> in_years(:leap)
 {:ok, ~o"R/..l/P1Y/FL2M29DN"}
 ```
 
 The years are of the recurrence's calendar:
 
 ```elixir
-iex> every(:year) |> on(traditional_month: 2, day: 12) |> in_calendar(Calendrical.Hebrew) |> in_years(from: 5758)
+iex> every(:year)
+...> |> on(traditional_month: 2, day: 12)
+...> |> in_calendar(Calendrical.Hebrew)
+...> |> in_years(from: 5758)
 {:ok, ~o"R/{5758Y/..}/P1Y/FL2m12DN[u-ca=hebrew]"}
 ```
 
@@ -303,10 +372,15 @@ iex> every(:year) |> on(traditional_month: 2, day: 12) |> in_calendar(Calendrica
 The steps refine a value as they refine a recurrence. A month, on Mondays, at nine, is the Mondays of that month at nine:
 
 ```elixir
-iex> {:ok, june_mondays} = ~o"2026-06" |> on(:monday) |> at(hour: 9)
+iex> {:ok, june_mondays} =
+...>   ~o"2026-06"
+...>   |> on(:monday)
+...>   |> at(hour: 9)
 iex> june_mondays
 ~o"2026Y6ML1KT9HN"
-iex> june_mondays |> Tempo.to_interval!() |> Tempo.IntervalSet.map(&Tempo.day/1)
+iex> june_mondays
+...> |> Tempo.to_interval!()
+...> |> Tempo.IntervalSet.map(&Tempo.day/1)
 [1, 8, 15, 22, 29]
 ```
 
@@ -327,8 +401,12 @@ An interval is a stretch of time rather than a period to select in; `Tempo.selec
 
 ```elixir
 iex> all_of([
-...>   every(:year) |> on(month: 12, day: 25, day_of_week: 1..6),
-...>   every(:year) |> on(month: 12, day: 25) |> on(:sunday) |> on(:monday, nth: -1, within: [day: 8])
+...>   every(:year)
+...>   |> on(month: 12, day: 25, day_of_week: 1..6),
+...>   every(:year)
+...>   |> on(month: 12, day: 25)
+...>   |> on(:sunday)
+...>   |> on(:monday, nth: -1, within: [day: 8])
 ...> ])
 {:ok, ~o"{R/../P1Y/FL12M25D{1..6}KN,R/../P1Y/FLL12M25D7KN/P8D1K-1IN}"}
 ```
@@ -340,7 +418,9 @@ iex> all_of([
 `except/2` leaves values out, as a set of the expression and its exclusions:
 
 ```elixir
-iex> every(:week) |> starting(~o"2026-06-01") |> except(~o"2026-06-08")
+iex> every(:week)
+...> |> starting(~o"2026-06-01")
+...> |> except(~o"2026-06-08")
 {:ok, ~o"{R/2026Y6M1D/P1W,^2026Y6M8D}"}
 ```
 
@@ -360,8 +440,13 @@ iex> Tempo.IntervalSet.members(june)
 
 ```elixir
 iex> {:ok, standup} =
-...>   every(:day) |> starting(~o"2026-06-01") |> times(2) |> with_metadata(%{title: "Standup"})
-iex> standup |> Tempo.IntervalSet.members() |> Enum.map(&Tempo.metadata/1)
+...>   every(:day)
+...>   |> starting(~o"2026-06-01")
+...>   |> times(2)
+...>   |> with_metadata(%{title: "Standup"})
+iex> standup
+...> |> Tempo.IntervalSet.members()
+...> |> Enum.map(&Tempo.metadata/1)
 [%{title: "Standup"}, %{title: "Standup"}]
 ```
 
@@ -371,7 +456,10 @@ A step that cannot be built returns `{:error, exception}`, and every step after 
 
 ```elixir
 iex> {:error, %ArgumentError{message: message}} =
-...>   every(:week) |> on(:monday) |> on(:friday) |> at(hour: 9)
+...>   every(:week)
+...>   |> on(:monday)
+...>   |> on(:friday)
+...>   |> at(hour: 9)
 iex> message
 ":day_of_week is already selected (1)"
 ```

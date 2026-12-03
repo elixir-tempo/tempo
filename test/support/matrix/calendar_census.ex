@@ -82,6 +82,28 @@ defmodule Tempo.Matrix.CalendarCensus do
     Calendrical.NRF
   ]
 
+  # The calendars of weeks, which are asked a week, a day of one and a
+  # selection in one beside what every calendar is asked. Their dates are a
+  # year, a month and a day, as every calendar's are, and the week a date is
+  # in is the calendar's to say (`week_date_from_date/3`).
+  @of_weeks [Calendrical.ISOWeek, Calendrical.NRF]
+
+  # A selection of a value no period has (a month, a day, a day of the
+  # week or a week past every calendar's last, the hour 25) is refused by
+  # name, as the value is (decision 79). A position or a day of the year
+  # past the period's last selects nothing.
+  @refused_when_absent [
+    "year: month",
+    "year: month, day",
+    "month: day",
+    "month: weekday",
+    "day: hour",
+    "year: week",
+    "year: week, weekday",
+    "year: weekday",
+    "week: weekday"
+  ]
+
   @typedoc "A span, from its first microsecond to the one after its last."
   @type span :: {integer(), integer()}
 
@@ -160,12 +182,6 @@ defmodule Tempo.Matrix.CalendarCensus do
   defp anchors(calendar) do
     Enum.map(@anchors, &Date.convert!(&1, calendar))
   end
-
-  # The calendars of weeks, which are asked a week, a day of one and a
-  # selection in one beside what every calendar is asked. Their dates are a
-  # year, a month and a day, as every calendar's are, and the week a date is
-  # in is the calendar's to say (`week_date_from_date/3`).
-  @of_weeks [Calendrical.ISOWeek, Calendrical.NRF]
 
   defp week_forms_on(%Date{} = date, calendar) when calendar in @of_weeks do
     {y, w, k} = week_date(date, calendar)
@@ -846,22 +862,6 @@ defmodule Tempo.Matrix.CalendarCensus do
       selection("#{scenario} #{way}", datum, selected)
     end
   end
-
-  # A selection of a value no period has (a month, a day, a day of the
-  # week or a week past every calendar's last, the hour 25) is refused by
-  # name, as the value is (decision 79). A position or a day of the year
-  # past the period's last selects nothing.
-  @refused_when_absent [
-    "year: month",
-    "year: month, day",
-    "month: day",
-    "month: weekday",
-    "day: hour",
-    "year: week",
-    "year: week, weekday",
-    "year: weekday",
-    "week: weekday"
-  ]
 
   defp selection(scenario, datum, selected) do
     %{scenario: scenario, datum: datum, selected: refused_or(scenario, selected)}

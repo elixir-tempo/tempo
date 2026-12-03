@@ -53,7 +53,9 @@ defmodule Tempo.Duration do
 
   """
   @spec units() :: [:year | :month | :week | :day | :hour | :minute | :second | :microsecond, ...]
-  def units, do: @units
+  def units do
+    @units
+  end
 
   @doc """
   Builds a duration from its units.
@@ -111,10 +113,9 @@ defmodule Tempo.Duration do
     end
   end
 
-  def new(other),
-    do:
-      {:error,
-       argument("a duration is built from a keyword list of units, not #{inspect(other)}")}
+  def new(other) do
+    {:error, argument("a duration is built from a keyword list of units, not #{inspect(other)}")}
+  end
 
   @doc """
   Builds a duration as `new/1` does, returning it or raising.
@@ -168,10 +169,13 @@ defmodule Tempo.Duration do
 
   """
   @spec exact?(t()) :: boolean()
-  def exact?(%__MODULE__{units: units}),
-    do: not Enum.any?(units, fn {unit, _} -> unit in [:year, :month] end)
+  def exact?(%__MODULE__{units: units}) do
+    not Enum.any?(units, fn {unit, _} -> unit in [:year, :month] end)
+  end
 
-  def exact?(other), do: not_a_duration!(other)
+  def exact?(other) do
+    not_a_duration!(other)
+  end
 
   @doc """
   The length of an exact duration in microseconds, with a week seven days
@@ -205,7 +209,9 @@ defmodule Tempo.Duration do
     end
   end
 
-  def to_microseconds(other), do: {:error, not_a_duration(other)}
+  def to_microseconds(other) do
+    {:error, not_a_duration(other)}
+  end
 
   @doc """
   `to_microseconds/1`, returning its answer or raising the error.
@@ -233,12 +239,29 @@ defmodule Tempo.Duration do
     end
   end
 
-  defp ticks(:week, weeks), do: weeks * 7 * @day
-  defp ticks(:day, days), do: days * @day
-  defp ticks(:hour, hours), do: hours * 3_600_000_000
-  defp ticks(:minute, minutes), do: minutes * 60_000_000
-  defp ticks(:second, seconds), do: seconds * 1_000_000
-  defp ticks(:microsecond, {microseconds, _precision}), do: microseconds
+  defp ticks(:week, weeks) do
+    weeks * 7 * @day
+  end
+
+  defp ticks(:day, days) do
+    days * @day
+  end
+
+  defp ticks(:hour, hours) do
+    hours * 3_600_000_000
+  end
+
+  defp ticks(:minute, minutes) do
+    minutes * 60_000_000
+  end
+
+  defp ticks(:second, seconds) do
+    seconds * 1_000_000
+  end
+
+  defp ticks(:microsecond, {microseconds, _precision}) do
+    microseconds
+  end
 
   @doc """
   A duration in the reverse direction: each unit negated.
@@ -259,8 +282,13 @@ defmodule Tempo.Duration do
 
   """
   @spec negate(t()) :: t()
-  def negate(%__MODULE__{} = duration), do: multiply(duration, -1)
-  def negate(other), do: not_a_duration!(other)
+  def negate(%__MODULE__{} = duration) do
+    multiply(duration, -1)
+  end
+
+  def negate(other) do
+    not_a_duration!(other)
+  end
 
   @doc """
   A duration taken a whole number of times: each unit multiplied.
@@ -299,10 +327,13 @@ defmodule Tempo.Duration do
     }
   end
 
-  def multiply(%__MODULE__{}, n),
-    do: raise(ArgumentError, "a duration is multiplied by a whole number, not #{inspect(n)}")
+  def multiply(%__MODULE__{}, n) do
+    raise(ArgumentError, "a duration is multiplied by a whole number, not #{inspect(n)}")
+  end
 
-  def multiply(other, _n), do: not_a_duration!(other)
+  def multiply(other, _n) do
+    not_a_duration!(other)
+  end
 
   # A fraction is of its second, so a million microseconds or more are whole
   # seconds: the one carry between a duration's units.
@@ -349,8 +380,13 @@ defmodule Tempo.Duration do
 
   """
   @spec add(t(), t()) :: t()
-  def add(a, _b) when not is_struct(a, __MODULE__), do: not_a_duration!(a)
-  def add(_a, b) when not is_struct(b, __MODULE__), do: not_a_duration!(b)
+  def add(a, _b) when not is_struct(a, __MODULE__) do
+    not_a_duration!(a)
+  end
+
+  def add(_a, b) when not is_struct(b, __MODULE__) do
+    not_a_duration!(b)
+  end
 
   def add(%__MODULE__{units: a}, %__MODULE__{units: b}) do
     units =
@@ -366,8 +402,13 @@ defmodule Tempo.Duration do
     %__MODULE__{units: carried(units)}
   end
 
-  defp added({x, px}, {y, py}), do: {x + y, max(px, py)}
-  defp added(x, y), do: x + y
+  defp added({x, px}, {y, py}) do
+    {x + y, max(px, py)}
+  end
+
+  defp added(x, y) do
+    x + y
+  end
 
   @doc """
   The first duration less the second: `add/2` of the second negated.
@@ -388,9 +429,17 @@ defmodule Tempo.Duration do
 
   """
   @spec subtract(t(), t()) :: t()
-  def subtract(%__MODULE__{} = a, %__MODULE__{} = b), do: add(a, negate(b))
-  def subtract(a, %__MODULE__{}), do: not_a_duration!(a)
-  def subtract(_a, b), do: not_a_duration!(b)
+  def subtract(%__MODULE__{} = a, %__MODULE__{} = b) do
+    add(a, negate(b))
+  end
+
+  def subtract(a, %__MODULE__{}) do
+    not_a_duration!(a)
+  end
+
+  def subtract(_a, b) do
+    not_a_duration!(b)
+  end
 
   @doc """
   The sum of a list of durations, as `add/2` sums two.
@@ -411,11 +460,13 @@ defmodule Tempo.Duration do
 
   """
   @spec sum([t()]) :: t()
-  def sum(durations) when is_list(durations),
-    do: Enum.reduce(durations, %__MODULE__{units: []}, &add(&2, &1))
+  def sum(durations) when is_list(durations) do
+    Enum.reduce(durations, %__MODULE__{units: []}, &add(&2, &1))
+  end
 
-  def sum(other),
-    do: raise(ArgumentError, "a sum is of a list of durations, not #{inspect(other)}")
+  def sum(other) do
+    raise(ArgumentError, "a sum is of a list of durations, not #{inspect(other)}")
+  end
 
   @doc """
   Orders two durations by length, so that `Tempo.Duration` is a sorter:
@@ -482,8 +533,13 @@ defmodule Tempo.Duration do
     end
   end
 
-  def compare(%__MODULE__{}, b, _options), do: not_a_duration!(b)
-  def compare(a, _b, _options), do: not_a_duration!(a)
+  def compare(%__MODULE__{}, b, _options) do
+    not_a_duration!(b)
+  end
+
+  def compare(a, _b, _options) do
+    not_a_duration!(a)
+  end
 
   defp by_length(a, b, options) do
     case {laid(a, options), laid(b, options)} do
@@ -897,10 +953,13 @@ defmodule Tempo.Duration do
     end
   end
 
-  def to_unit(%__MODULE__{}, unit, _options),
-    do: {:error, argument("#{inspect(unit)} has no fixed length to count a duration in")}
+  def to_unit(%__MODULE__{}, unit, _options) do
+    {:error, argument("#{inspect(unit)} has no fixed length to count a duration in")}
+  end
 
-  def to_unit(other, _unit, _options), do: {:error, not_a_duration(other)}
+  def to_unit(other, _unit, _options) do
+    {:error, not_a_duration(other)}
+  end
 
   @doc """
   `to_unit/3`, returning its answer or raising the error.
@@ -951,17 +1010,28 @@ defmodule Tempo.Duration do
     end
   end
 
-  defp whole?({:microsecond, {microseconds, precision}}),
-    do: is_integer(microseconds) and is_integer(precision) and precision in 0..6
+  defp whole?({:microsecond, {microseconds, precision}}) do
+    is_integer(microseconds) and is_integer(precision) and precision in 0..6
+  end
 
-  defp whole?({:microsecond, _other}), do: false
-  defp whole?({_unit, value}), do: is_integer(value)
+  defp whole?({:microsecond, _other}) do
+    false
+  end
 
-  defp argument(message), do: ArgumentError.exception(message)
+  defp whole?({_unit, value}) do
+    is_integer(value)
+  end
 
-  defp not_a_duration(other),
-    do: ConversionError.exception(value: other, reason: :not_a_duration)
+  defp argument(message) do
+    ArgumentError.exception(message)
+  end
+
+  defp not_a_duration(other) do
+    ConversionError.exception(value: other, reason: :not_a_duration)
+  end
 
   @spec not_a_duration!(term()) :: no_return()
-  defp not_a_duration!(other), do: raise(not_a_duration(other))
+  defp not_a_duration!(other) do
+    raise(not_a_duration(other))
+  end
 end

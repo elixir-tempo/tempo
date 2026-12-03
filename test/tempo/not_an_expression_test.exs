@@ -60,7 +60,11 @@ defmodule Tempo.NotAnExpressionTest do
 
   # The test support modules are compiled into the application too.
   defp library?(module) do
-    source = module.module_info(:compile) |> Keyword.fetch!(:source) |> List.to_string()
+    source =
+      module.module_info(:compile)
+      |> Keyword.fetch!(:source)
+      |> List.to_string()
+
     String.contains?(source, "/lib/tempo")
   end
 
@@ -73,9 +77,17 @@ defmodule Tempo.NotAnExpressionTest do
     exception -> {:raised, exception}
   end
 
-  defp named?({:returned, _exception}), do: true
-  defp named?({:raised, %module{}}), do: module not in @crashes
-  defp named?({:answered, _answer}), do: false
+  defp named?({:returned, _exception}) do
+    true
+  end
+
+  defp named?({:raised, %module{}}) do
+    module not in @crashes
+  end
+
+  defp named?({:answered, _answer}) do
+    false
+  end
 
   test "every function given something that is none of what it takes answers with a named error" do
     unnamed =

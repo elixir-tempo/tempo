@@ -96,7 +96,13 @@ defmodule Tempo.ChangeOfTheClockTest do
       test "each hour has the minutes of its span" do
         for hour <- Enum.to_list(ChangeOfTheClock.day(@zone, @date)) do
           {from, to} = ChangeOfTheClock.span(hour)
-          minutes = Enum.map(hour, fn minute -> minute |> ChangeOfTheClock.span() |> elem(0) end)
+
+          minutes =
+            Enum.map(hour, fn minute ->
+              minute
+              |> ChangeOfTheClock.span()
+              |> elem(0)
+            end)
 
           assert {hour, minutes} == {hour, Enum.to_list(from..(to - @minute)//@minute)}
         end

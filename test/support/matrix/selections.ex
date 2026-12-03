@@ -306,14 +306,29 @@ defmodule Tempo.Matrix.Selections do
 
   # A week of a month is a week selected in a month; a part of one value
   # holds it, and one of several holds them, a range as one.
-  defp held({:week_of_month, values}), do: {:week, held_values(values)}
-  defp held({unit, values}), do: {unit, held_values(values)}
+  defp held({:week_of_month, values}) do
+    {:week, held_values(values)}
+  end
 
-  defp held_values([value]) when is_integer(value), do: value
-  defp held_values(values), do: Enum.map(values, &held_value/1)
+  defp held({unit, values}) do
+    {unit, held_values(values)}
+  end
 
-  defp held_value({first, last}), do: Range.new(first, last, 1)
-  defp held_value(value), do: value
+  defp held_values([value]) when is_integer(value) do
+    value
+  end
+
+  defp held_values(values) do
+    Enum.map(values, &held_value/1)
+  end
+
+  defp held_value({first, last}) do
+    Range.new(first, last, 1)
+  end
+
+  defp held_value(value) do
+    value
+  end
 
   ## What it selects
 

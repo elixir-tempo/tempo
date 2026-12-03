@@ -58,7 +58,10 @@ defmodule Tempo.Event do
   @spec known() :: [String.t()]
   def known do
     registered = Enum.flat_map(resolvers(), & &1.known())
-    (Map.keys(@events) ++ registered) |> Enum.uniq() |> Enum.sort()
+
+    (Map.keys(@events) ++ registered)
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   @doc """
@@ -83,10 +86,13 @@ defmodule Tempo.Event do
 
   """
   @spec solar_term?(String.t()) :: boolean()
-  def solar_term?(name) when is_binary(name), do: Map.has_key?(@solar_terms, name)
+  def solar_term?(name) when is_binary(name) do
+    Map.has_key?(@solar_terms, name)
+  end
 
-  def solar_term?(other),
-    do: raise(ArgumentError, "an event's name is a string, not #{inspect(other)}")
+  def solar_term?(other) do
+    raise(ArgumentError, "an event's name is a string, not #{inspect(other)}")
+  end
 
   @doc """
   The date of a named event in a year of the proleptic Gregorian calendar.
@@ -157,26 +163,39 @@ defmodule Tempo.Event do
     end
   end
 
-  def date(name, year, _calendar) when is_binary(name),
-    do:
-      {:error, ArgumentError.exception("an event's year is a whole number, not #{inspect(year)}")}
+  def date(name, year, _calendar) when is_binary(name) do
+    {:error, ArgumentError.exception("an event's year is a whole number, not #{inspect(year)}")}
+  end
 
-  def date(name, _year, _calendar),
-    do: {:error, ArgumentError.exception("an event's name is a string, not #{inspect(name)}")}
+  def date(name, _year, _calendar) do
+    {:error, ArgumentError.exception("an event's name is a string, not #{inspect(name)}")}
+  end
 
-  defp dated_event([event, zone], year, _calendar), do: zoned_date(event, zone, year)
-  defp dated_event([event], year, calendar), do: event_date(event, year, calendar)
+  defp dated_event([event, zone], year, _calendar) do
+    zoned_date(event, zone, year)
+  end
+
+  defp dated_event([event], year, calendar) do
+    event_date(event, year, calendar)
+  end
 
   # Every error is named where it leaves the module, the reasons the
   # computation carries in it becoming the exception's.
-  defp named({:ok, %Date{}} = date, _name), do: date
-  defp named({:error, %{__exception__: true}} = error, _name), do: error
+  defp named({:ok, %Date{}} = date, _name) do
+    date
+  end
 
-  defp named({:error, {:invalid_zone, zone}}, _name),
-    do: {:error, ZoneError.exception(zone: zone, reason: :unknown)}
+  defp named({:error, %{__exception__: true}} = error, _name) do
+    error
+  end
 
-  defp named({:error, reason}, name),
-    do: {:error, InvalidDateError.exception(value: name, unit: :event, reason: reason)}
+  defp named({:error, {:invalid_zone, zone}}, _name) do
+    {:error, ZoneError.exception(zone: zone, reason: :unknown)}
+  end
+
+  defp named({:error, reason}, name) do
+    {:error, InvalidDateError.exception(value: name, unit: :event, reason: reason)}
+  end
 
   defp event_date(name, year, calendar) do
     case Map.fetch(@events, name) do
@@ -202,8 +221,13 @@ defmodule Tempo.Event do
     end
   end
 
-  defp instant({:equinox, event}, year), do: Astro.equinox(year, event)
-  defp instant({:solstice, event}, year), do: Astro.solstice(year, event)
+  defp instant({:equinox, event}, year) do
+    Astro.equinox(year, event)
+  end
+
+  defp instant({:solstice, event}, year) do
+    Astro.solstice(year, event)
+  end
 
   defp in_zone(
          %DateTime{} = instant,
@@ -212,7 +236,14 @@ defmodule Tempo.Event do
        when sign in [?+, ?-] do
     case {Integer.parse(hours), Integer.parse(minutes)} do
       {{h, ""}, {m, ""}} when h <= 23 and m <= 59 ->
-        offset = (h * 3600 + m * 60) * if(sign == ?-, do: -1, else: 1)
+        offset =
+          (h * 3600 + m * 60) *
+            if sign == ?- do
+              -1
+            else
+              1
+            end
+
         {:ok, DateTime.add(instant, offset, :second)}
 
       _ ->
@@ -227,19 +258,41 @@ defmodule Tempo.Event do
     end
   end
 
-  defp resolve(:easter, year, _calendar),
-    do: iso_date(Calendars.easter(year), :easter)
+  defp resolve(:easter, year, _calendar) do
+    with {:ok, %Date{} = date} <- Calendars.easter(year) do
+      iso_date(date, :easter)
+    end
+  end
 
-  defp resolve(:orthodox_easter, year, _calendar),
-    do: iso_date(Calendars.orthodox_easter(year), :orthodox_easter)
+  defp resolve(:orthodox_easter, year, _calendar) do
+    with {:ok, %Date{} = date} <- Calendars.orthodox_easter(year) do
+      iso_date(date, :orthodox_easter)
+    end
+  end
 
-  defp resolve({:equinox, event}, year, _calendar), do: dated(Astro.equinox(year, event))
-  defp resolve({:solstice, event}, year, _calendar), do: dated(Astro.solstice(year, event))
-  defp resolve(:new_moon, year, _calendar), do: new_moon(year)
-  defp resolve({:solar_term, number}, year, calendar), do: solar_term(number, year, calendar)
+  defp resolve({:equinox, event}, year, _calendar) do
+    dated(Astro.equinox(year, event))
+  end
 
-  defp dated({:ok, %DateTime{} = datetime}), do: {:ok, DateTime.to_date(datetime)}
-  defp dated({:error, _reason} = error), do: error
+  defp resolve({:solstice, event}, year, _calendar) do
+    dated(Astro.solstice(year, event))
+  end
+
+  defp resolve(:new_moon, year, _calendar) do
+    new_moon(year)
+  end
+
+  defp resolve({:solar_term, number}, year, calendar) do
+    solar_term(number, year, calendar)
+  end
+
+  defp dated({:ok, %DateTime{} = datetime}) do
+    {:ok, DateTime.to_date(datetime)}
+  end
+
+  defp dated({:error, _reason} = error) do
+    error
+  end
 
   defp new_moon(year) do
     with {:ok, %Date{} = start} <- Date.new(year, 1, 1),
@@ -259,24 +312,39 @@ defmodule Tempo.Event do
     a_solar_term(Calendars.solar_term(calendar, number, year), number, calendar)
   end
 
-  defp a_solar_term({:ok, %Date{} = date}, number, _calendar),
-    do: iso_date(date, {:solar_term, number})
+  defp a_solar_term({:ok, %Date{} = date}, number, _calendar) do
+    iso_date(date, {:solar_term, number})
+  end
 
-  defp a_solar_term({:error, :undefined}, _number, calendar),
-    do: {:error, {:no_solar_terms, calendar}}
+  defp a_solar_term({:error, :undefined}, _number, calendar) do
+    {:error, {:no_solar_terms, calendar}}
+  end
 
-  defp a_solar_term(_other, number, _calendar),
-    do: {:error, {:uncomputable_event, {:solar_term, number}}}
+  defp a_solar_term(_other, number, _calendar) do
+    {:error, {:uncomputable_event, {:solar_term, number}}}
+  end
 
   defp resolve_registered(name, year, calendar) do
     Enum.find_value(resolvers(), {:error, {:unknown_event, name}}, fn resolver ->
-      if name in resolver.known(), do: a_date(resolver.date(name, year, calendar))
+      if name in resolver.known() do
+        a_date(resolver.date(name, year, calendar))
+      end
     end)
   end
 
-  defp a_date({:ok, %Date{}} = date), do: date
-  defp a_date({:error, _reason} = error), do: error
-  defp a_date(given), do: {:error, {:not_a_date, given}}
+  defp a_date({:ok, %Date{}} = date) do
+    date
+  end
 
-  defp resolvers, do: List.wrap(Application.get_env(:ex_tempo, :event_resolvers, []))
+  defp a_date({:error, _reason} = error) do
+    error
+  end
+
+  defp a_date(given) do
+    {:error, {:not_a_date, given}}
+  end
+
+  defp resolvers do
+    List.wrap(Application.get_env(:ex_tempo, :event_resolvers, []))
+  end
 end

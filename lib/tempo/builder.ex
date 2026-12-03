@@ -100,16 +100,24 @@ defmodule Tempo.Builder do
 
   """
   @spec every(atom() | Duration.t() | keyword()) :: result()
-  def every(unit) when unit in @cadence_units, do: Tempo.every([{unit, 1}])
-  def every(%Duration{} = cadence), do: Tempo.every(cadence)
-  def every(units) when is_list(units), do: Tempo.every(units)
+  def every(unit) when unit in @cadence_units do
+    Tempo.every([{unit, 1}])
+  end
 
-  def every(other),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "a cadence is one of #{inspect(@cadence_units)}, a duration or its units, not #{inspect(other)}"
-       )}
+  def every(%Duration{} = cadence) do
+    Tempo.every(cadence)
+  end
+
+  def every(units) when is_list(units) do
+    Tempo.every(units)
+  end
+
+  def every(other) do
+    {:error,
+     ArgumentError.exception(
+       "a cadence is one of #{inspect(@cadence_units)}, a duration or its units, not #{inspect(other)}"
+     )}
+  end
 
   @doc """
   Selects days: in each repeat of a recurrence, or in a value.
@@ -145,11 +153,13 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:month) |> on(:monday, nth: 2)
+      iex> every(:month)
+      ...> |> on(:monday, nth: 2)
       {:ok, ~o"R/../P1M/FL1K2IN"}
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 12, day: 25)
+      iex> every(:year)
+      ...> |> on(month: 12, day: 25)
       {:ok, ~o"R/../P1Y/FL12M25DN"}
 
       iex> import Tempo.Builder
@@ -160,11 +170,16 @@ defmodule Tempo.Builder do
   the 25th of December moved to the Monday in the eight days from it:
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(event: "easter") |> on(:sunday, nth: -1, within: [day: 50])
+      iex> every(:year)
+      ...> |> on(event: "easter")
+      ...> |> on(:sunday, nth: -1, within: [day: 50])
       {:ok, ~o"R/../P1Y/FLL(easter)eN/P50D7K-1IN"}
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 12, day: 25) |> on(:sunday) |> on(:monday, nth: -1, within: [day: 8])
+      iex> every(:year)
+      ...> |> on(month: 12, day: 25)
+      ...> |> on(:sunday)
+      ...> |> on(:monday, nth: -1, within: [day: 8])
       {:ok, ~o"R/../P1Y/FLL12M25D7KN/P8D1K-1IN"}
 
   """
@@ -179,19 +194,26 @@ defmodule Tempo.Builder do
     end
   end
 
-  defp within(expression, nil), do: {:ok, expression}
+  defp within(expression, nil) do
+    {:ok, expression}
+  end
 
   defp within(expression, window) do
     with {:ok, window} <- a_length(window), do: Build.nesting(expression, window)
   end
 
-  defp a_length(%Duration{} = length), do: {:ok, length}
-  defp a_length([_ | _] = units), do: Duration.new(units)
+  defp a_length(%Duration{} = length) do
+    {:ok, length}
+  end
 
-  defp a_length(other),
-    do:
-      {:error,
-       ArgumentError.exception("a length is a duration or its units, not #{inspect(other)}")}
+  defp a_length([_ | _] = units) do
+    Duration.new(units)
+  end
+
+  defp a_length(other) do
+    {:error,
+     ArgumentError.exception("a length is a duration or its units, not #{inspect(other)}")}
+  end
 
   @doc """
   The days an expression selects, each the start of a stretch of a length:
@@ -214,7 +236,9 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 8, day: 16) |> lasting(day: 2)
+      iex> every(:year)
+      ...> |> on(month: 8, day: 16)
+      ...> |> lasting(day: 2)
       {:ok, ~o"R/../P1Y/FLL8M16DN/P2DN"}
 
   """
@@ -259,20 +283,25 @@ defmodule Tempo.Builder do
     Tempo.Calendar.day_of_week_from_iso(calendar, Keyword.fetch!(@weekdays, day))
   end
 
-  defp no_days(other),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "days are a weekday's name, a list of them, the parts of a selection or a selection, not #{inspect(other)}"
-       )}
+  defp no_days(other) do
+    {:error,
+     ArgumentError.exception(
+       "days are a weekday's name, a list of them, the parts of a selection or a selection, not #{inspect(other)}"
+     )}
+  end
 
-  defp nth(parts, nil), do: {:ok, parts}
-  defp nth(parts, n) when is_integer(n) and n != 0, do: {:ok, parts ++ [instance: n]}
+  defp nth(parts, nil) do
+    {:ok, parts}
+  end
 
-  defp nth(_parts, other),
-    do:
-      {:error,
-       ArgumentError.exception(":nth is a whole number other than zero, not #{inspect(other)}")}
+  defp nth(parts, n) when is_integer(n) and n != 0 do
+    {:ok, parts ++ [instance: n]}
+  end
+
+  defp nth(_parts, other) do
+    {:error,
+     ArgumentError.exception(":nth is a whole number other than zero, not #{inspect(other)}")}
+  end
 
   @doc """
   Selects a time of day: in each repeat of a recurrence, or in a value.
@@ -294,11 +323,15 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:week) |> on(:monday) |> at(hour: 9)
+      iex> every(:week)
+      ...> |> on(:monday)
+      ...> |> at(hour: 9)
       {:ok, ~o"R/../P1W/FL1KT9HN"}
 
       iex> import Tempo.Builder
-      iex> ~o"2026-06" |> on(:monday) |> at(~o"T09:30")
+      iex> ~o"2026-06"
+      ...> |> on(:monday)
+      ...> |> at(~o"T09:30")
       {:ok, ~o"2026Y6ML1KT9H30MN"}
 
   """
@@ -310,22 +343,28 @@ defmodule Tempo.Builder do
     end
   end
 
-  defp clock_parts(%Tempo{form: {:value, units}, zone: nil, shift: nil}), do: clock_parts(units)
-
-  defp clock_parts([_ | _] = parts) do
-    if Keyword.keyword?(parts) and Enum.all?(Keyword.keys(parts), &(&1 in @clock)),
-      do: {:ok, parts},
-      else: no_time(parts)
+  defp clock_parts(%Tempo{form: {:value, units}, zone: nil, shift: nil}) do
+    clock_parts(units)
   end
 
-  defp clock_parts(other), do: no_time(other)
+  defp clock_parts([_ | _] = parts) do
+    if Keyword.keyword?(parts) and Enum.all?(Keyword.keys(parts), &(&1 in @clock)) do
+      {:ok, parts}
+    else
+      no_time(parts)
+    end
+  end
 
-  defp no_time(other),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "a time of day is its hours, minutes and seconds, or a value of them with no zone, not #{inspect(other)}"
-       )}
+  defp clock_parts(other) do
+    no_time(other)
+  end
+
+  defp no_time(other) do
+    {:error,
+     ArgumentError.exception(
+       "a time of day is its hours, minutes and seconds, or a value of them with no zone, not #{inspect(other)}"
+     )}
+  end
 
   @doc """
   Marks a value uncertain, as ISO 8601-2's `?` does: the whole value, or
@@ -363,7 +402,9 @@ defmodule Tempo.Builder do
 
   """
   @spec uncertain(step(), :all | Tempo.unit() | [Tempo.unit()]) :: result()
-  def uncertain(step, units \\ :all), do: marked(step, :uncertain, units)
+  def uncertain(step, units \\ :all) do
+    marked(step, :uncertain, units)
+  end
 
   @doc """
   Marks a value approximate, as ISO 8601-2's `~` does: the whole value, or
@@ -389,12 +430,16 @@ defmodule Tempo.Builder do
       {:ok, ~o"2026-06~"}
 
       iex> import Tempo.Builder
-      iex> ~o"2026-06-15" |> uncertain() |> approximate()
+      iex> ~o"2026-06-15"
+      ...> |> uncertain()
+      ...> |> approximate()
       {:ok, ~o"2026-06-15%"}
 
   """
   @spec approximate(step(), :all | Tempo.unit() | [Tempo.unit()]) :: result()
-  def approximate(step, units \\ :all), do: marked(step, :approximate, units)
+  def approximate(step, units \\ :all) do
+    marked(step, :approximate, units)
+  end
 
   defp marked(step, mark, units) do
     with {:ok, expression} <- Build.expression(step),
@@ -402,19 +447,26 @@ defmodule Tempo.Builder do
          do: Build.qualifying(expression, mark, units)
   end
 
-  defp units_named(:all), do: {:ok, :all}
-  defp units_named(unit) when is_atom(unit), do: {:ok, [unit]}
-
-  defp units_named([_ | _] = units) do
-    if Enum.all?(units, &is_atom/1),
-      do: {:ok, units},
-      else: {:error, ArgumentError.exception("units are named by atoms, not #{inspect(units)}")}
+  defp units_named(:all) do
+    {:ok, :all}
   end
 
-  defp units_named(other),
-    do:
-      {:error,
-       ArgumentError.exception("units are :all, a unit or a list of them, not #{inspect(other)}")}
+  defp units_named(unit) when is_atom(unit) do
+    {:ok, [unit]}
+  end
+
+  defp units_named([_ | _] = units) do
+    if Enum.all?(units, &is_atom/1) do
+      {:ok, units}
+    else
+      {:error, ArgumentError.exception("units are named by atoms, not #{inspect(units)}")}
+    end
+  end
+
+  defp units_named(other) do
+    {:error,
+     ArgumentError.exception("units are :all, a unit or a list of them, not #{inspect(other)}")}
+  end
 
   @doc """
   The nth group of a length within a value, as ISO 8601-2 writes one
@@ -443,7 +495,9 @@ defmodule Tempo.Builder do
 
       iex> import Tempo.Builder
       iex> {:ok, second_ten_days} = grouped(~o"2026-06", 2, day: 10)
-      iex> second_ten_days |> Tempo.to_interval!() |> Tempo.Interval.instants()
+      iex> second_ten_days
+      ...> |> Tempo.to_interval!()
+      ...> |> Tempo.Interval.instants()
       {:ok, {~N[2026-06-11 00:00:00], ~N[2026-06-21 00:00:00]}}
 
   """
@@ -505,12 +559,16 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:week) |> on(:monday) |> starting(~o"2026-06-01")
+      iex> every(:week)
+      ...> |> on(:monday)
+      ...> |> starting(~o"2026-06-01")
       {:ok, ~o"R/2026-06-01/P1W/FL1KN"}
 
   """
   @spec starting(step(), Tempo.t()) :: result()
-  def starting(step, from), do: rebuilt(step, from: from)
+  def starting(step, from) do
+    rebuilt(step, from: from)
+  end
 
   @doc """
   Where an expression ends, the value it runs through: a recurrence's last
@@ -534,7 +592,9 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:day) |> starting(~o"2026-06-01") |> until(~o"2026-06-30")
+      iex> every(:day)
+      ...> |> starting(~o"2026-06-01")
+      ...> |> until(~o"2026-06-30")
       {:ok, ~o"R/2026-06-01/P1D/2026-06-30"}
 
       iex> import Tempo.Builder
@@ -547,18 +607,18 @@ defmodule Tempo.Builder do
     with {:ok, expression} <- Build.expression(step), do: until_of(expression, until)
   end
 
-  defp until_of(%Tempo{form: {:every, _, _, _}} = recurrence, until),
-    do: rebuilt(recurrence, until: until)
+  defp until_of(%Tempo{form: {:every, _, _, _}} = recurrence, until) do
+    rebuilt(recurrence, until: until)
+  end
 
-  defp until_of(%Tempo{form: {:value, _}} = value, until),
-    do: Interval.new(from: value, to: until)
+  defp until_of(%Tempo{form: {:value, _}} = value, until) do
+    Interval.new(from: value, to: until)
+  end
 
-  defp until_of(other, _until),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "a recurrence or a value runs until a value, not #{inspect(other)}"
-       )}
+  defp until_of(other, _until) do
+    {:error,
+     ArgumentError.exception("a recurrence or a value runs until a value, not #{inspect(other)}")}
+  end
 
   @doc """
   How many occurrences a recurrence has.
@@ -579,12 +639,16 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:week) |> starting(~o"2026-06-01") |> times(10)
+      iex> every(:week)
+      ...> |> starting(~o"2026-06-01")
+      ...> |> times(10)
       {:ok, ~o"R10/2026-06-01/P1W"}
 
   """
   @spec times(step(), pos_integer()) :: result()
-  def times(step, count), do: rebuilt(step, count: count)
+  def times(step, count) do
+    rebuilt(step, count: count)
+  end
 
   @doc """
   Where a recurrence counted back from its end ends: its last repeat ends
@@ -606,12 +670,16 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:month) |> ending(~o"2026-06-01") |> times(5)
+      iex> every(:month)
+      ...> |> ending(~o"2026-06-01")
+      ...> |> times(5)
       {:ok, ~o"R5/P1M/2026-06-01"}
 
   """
   @spec ending(step(), Tempo.t()) :: result()
-  def ending(step, to), do: rebuilt(step, to: to)
+  def ending(step, to) do
+    rebuilt(step, to: to)
+  end
 
   @doc """
   An expression in a time zone: its clock readings are the zone's.
@@ -633,7 +701,10 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:week) |> on(:monday) |> at(hour: 9) |> in_zone("Europe/Paris")
+      iex> every(:week)
+      ...> |> on(:monday)
+      ...> |> at(hour: 9)
+      ...> |> in_zone("Europe/Paris")
       {:ok, ~o"R/../P1W/FL1KT9HN[Europe/Paris]"}
 
   """
@@ -664,11 +735,16 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 7, day: 1) |> in_calendar(Calendrical.Hebrew)
+      iex> every(:year)
+      ...> |> on(month: 7, day: 1)
+      ...> |> in_calendar(Calendrical.Hebrew)
       {:ok, ~o"R/../P1Y/FL7M1DN[u-ca=hebrew]"}
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(traditional_month: 2, day: 12) |> in_years(from: 5758) |> in_calendar(Calendrical.Hebrew)
+      iex> every(:year)
+      ...> |> on(traditional_month: 2, day: 12)
+      ...> |> in_years(from: 5758)
+      ...> |> in_calendar(Calendrical.Hebrew)
       {:ok, ~o"R/{5758Y/..}/P1Y/FL2m12DN[u-ca=hebrew]"}
 
   """
@@ -691,7 +767,9 @@ defmodule Tempo.Builder do
          do: {:ok, [from: domain, calendar: calendar]}
   end
 
-  defp domain_in(_start, calendar), do: {:ok, [calendar: calendar]}
+  defp domain_in(_start, calendar) do
+    {:ok, [calendar: calendar]}
+  end
 
   @doc """
   An expression whose weeks begin on another day than Monday: its numbered
@@ -716,7 +794,9 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(week: 2) |> on([:tuesday, :thursday]) |> weeks_beginning(:sunday)
+      iex> every(week: 2)
+      ...> |> on([:tuesday, :thursday])
+      ...> |> weeks_beginning(:sunday)
       {:ok, ~o"R/../P2W/FL{3,5}KN[u-fw=sun]"}
 
   """
@@ -743,7 +823,9 @@ defmodule Tempo.Builder do
     end
   end
 
-  defp weeks_from(expression, day), do: Tempo.to_week_start(expression, day)
+  defp weeks_from(expression, day) do
+    Tempo.to_week_start(expression, day)
+  end
 
   defp ends_in(options, calendar) do
     Enum.reduce_while(options, {:ok, []}, fn
@@ -789,15 +871,21 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 2, day: 29) |> in_years(:leap)
+      iex> every(:year)
+      ...> |> on(month: 2, day: 29)
+      ...> |> in_years(:leap)
       {:ok, ~o"R/..l/P1Y/FL2M29DN"}
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 9, day: 15) |> in_years(from: 2005)
+      iex> every(:year)
+      ...> |> on(month: 9, day: 15)
+      ...> |> in_years(from: 2005)
       {:ok, ~o"R/{2005Y/..}/P1Y/FL9M15DN"}
 
       iex> import Tempo.Builder
-      iex> every(:year) |> on(month: 6, day: 19) |> in_years([from: 1961], except: 2011)
+      iex> every(:year)
+      ...> |> on(month: 6, day: 19)
+      ...> |> in_years([from: 1961], except: 2011)
       {:ok, ~o"R/{1961Y/..,^2011Y}/P1Y/FL6M19DN"}
 
   """
@@ -805,7 +893,9 @@ defmodule Tempo.Builder do
           result()
   def in_years(step, years, options \\ [])
 
-  def in_years(step, filter, []) when is_atom(filter), do: rebuilt(step, years: filter)
+  def in_years(step, filter, []) when is_atom(filter) do
+    rebuilt(step, years: filter)
+  end
 
   def in_years(step, years, options) do
     with {:ok, expression} <- Build.expression(step),
@@ -823,7 +913,9 @@ defmodule Tempo.Builder do
     end
   end
 
-  defp each_year([], _calendar), do: {:ok, []}
+  defp each_year([], _calendar) do
+    {:ok, []}
+  end
 
   defp each_year(years, calendar) do
     Enum.reduce_while(years, {:ok, []}, fn year, {:ok, acc} ->
@@ -834,11 +926,13 @@ defmodule Tempo.Builder do
     end)
   end
 
-  defp year_member(year, calendar) when is_integer(year),
-    do: Tempo.new(year: year, calendar: calendar)
+  defp year_member(year, calendar) when is_integer(year) do
+    Tempo.new(year: year, calendar: calendar)
+  end
 
-  defp year_member(%Range{step: 1} = years, calendar),
-    do: Tempo.new(year: years, calendar: calendar)
+  defp year_member(%Range{step: 1} = years, calendar) do
+    Tempo.new(year: years, calendar: calendar)
+  end
 
   defp year_member({:from, year}, calendar) when is_integer(year) do
     with {:ok, first} <- Tempo.new(year: year, calendar: calendar),
@@ -850,12 +944,12 @@ defmodule Tempo.Builder do
          do: Interval.new(from: :open, to: last)
   end
 
-  defp year_member(other, _calendar),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "years are a year, a range of them, from: or through: a year, not #{inspect(other)}"
-       )}
+  defp year_member(other, _calendar) do
+    {:error,
+     ArgumentError.exception(
+       "years are a year, a range of them, from: or through: a year, not #{inspect(other)}"
+     )}
+  end
 
   @doc """
   A set of expressions, each a member: a holiday and the day it is moved to,
@@ -877,8 +971,10 @@ defmodule Tempo.Builder do
 
       iex> import Tempo.Builder
       iex> all_of([
-      ...>   every(:year) |> on(month: 12, day: 25, day_of_week: 1..5),
-      ...>   every(:year) |> on(selection: [month: 12, day: 25, day_of_week: 6..7], window: ~o"P8D", day_of_week: 1, instance: -1)
+      ...>   every(:year)
+      ...>   |> on(month: 12, day: 25, day_of_week: 1..5),
+      ...>   every(:year)
+      ...>   |> on(selection: [month: 12, day: 25, day_of_week: 6..7], window: ~o"P8D", day_of_week: 1, instance: -1)
       ...> ])
       {:ok, ~o"{R/../P1Y/FL12M25D{1..5}KN,R/../P1Y/FLL12M25D{6..7}KN/P8D1K-1IN}"}
 
@@ -888,8 +984,9 @@ defmodule Tempo.Builder do
     with {:ok, members} <- each_step(steps), do: IntervalSet.new(members)
   end
 
-  def all_of(other),
-    do: {:error, ArgumentError.exception("all_of/1 takes a list of steps, not #{inspect(other)}")}
+  def all_of(other) do
+    {:error, ArgumentError.exception("all_of/1 takes a list of steps, not #{inspect(other)}")}
+  end
 
   defp each_step(steps) do
     Enum.reduce_while(steps, {:ok, []}, fn step, {:ok, acc} ->
@@ -921,12 +1018,16 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> every(:week) |> starting(~o"2026-06-01") |> except(~o"2026-06-08")
+      iex> every(:week)
+      ...> |> starting(~o"2026-06-01")
+      ...> |> except(~o"2026-06-08")
       {:ok, ~o"{R/2026-06-01/P1W,^2026-06-08}"}
 
   """
   @spec except(step(), Tempo.t() | [Tempo.t()]) :: result()
-  def except(step, %Tempo{} = value), do: except(step, [value])
+  def except(step, %Tempo{} = value) do
+    except(step, [value])
+  end
 
   def except(step, values) when is_list(values) do
     with {:ok, expression} <- Build.expression(step), do: excluding(expression, values)
@@ -948,7 +1049,9 @@ defmodule Tempo.Builder do
     IntervalSet.new(kept, except: excluded ++ values, metadata: set.metadata)
   end
 
-  defp excluding(expression, values), do: IntervalSet.new([expression], except: values)
+  defp excluding(expression, values) do
+    IntervalSet.new([expression], except: values)
+  end
 
   @doc """
   An expression carrying a caller's map: a recurrence's every occurrence
@@ -970,7 +1073,10 @@ defmodule Tempo.Builder do
   ### Examples
 
       iex> import Tempo.Builder
-      iex> {:ok, standup} = every(:day) |> at(hour: 9) |> with_metadata(%{title: "Standup"})
+      iex> {:ok, standup} =
+      ...>   every(:day)
+      ...>   |> at(hour: 9)
+      ...>   |> with_metadata(%{title: "Standup"})
       iex> Tempo.metadata(standup)
       %{title: "Standup"}
 
@@ -1032,7 +1138,10 @@ defmodule Tempo.Builder do
   # `on(:monday)` before `weeks_beginning(:sunday)` is Monday still, the
   # second day of those weeks.
   defp remade(recurrence, cadence, options) do
-    with {:ok, remade} <- cadence |> Tempo.every(options) |> in_zone_of(recurrence.zone) do
+    with {:ok, remade} <-
+           cadence
+           |> Tempo.every(options)
+           |> in_zone_of(recurrence.zone) do
       {:ok, with_weekdays_of(remade, recurrence.calendar)}
     end
   end
@@ -1047,17 +1156,22 @@ defmodule Tempo.Builder do
     remade
   end
 
-  defp a_recurrence(%Tempo{form: {:every, _, _, _}} = recurrence, _change), do: {:ok, recurrence}
+  defp a_recurrence(%Tempo{form: {:every, _, _, _}} = recurrence, _change) do
+    {:ok, recurrence}
+  end
 
-  defp a_recurrence(other, [{option, _}]),
-    do:
-      {:error,
-       ArgumentError.exception(
-         "#{inspect(option)} is given to a recurrence (start one with every/1), not #{inspect(other)}"
-       )}
+  defp a_recurrence(other, [{option, _}]) do
+    {:error,
+     ArgumentError.exception(
+       "#{inspect(option)} is given to a recurrence (start one with every/1), not #{inspect(other)}"
+     )}
+  end
 
-  defp in_zone_of({:ok, %Tempo{zone: nil} = built}, %Tempo.Zone{} = zone),
-    do: Build.in_zone(built, zone)
+  defp in_zone_of({:ok, %Tempo{zone: nil} = built}, %Tempo.Zone{} = zone) do
+    Build.in_zone(built, zone)
+  end
 
-  defp in_zone_of(result, _zone), do: result
+  defp in_zone_of(result, _zone) do
+    result
+  end
 end

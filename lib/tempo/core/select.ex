@@ -57,10 +57,13 @@ defmodule Tempo.Select do
           {:ok, [Tempo.t()]} | {:error, Exception.t()}
   # A placed period is selected in at the place it was given, not placed again.
   def in_period(%Placed{start: start, stop: stop, span: period}, parts, options)
-      when is_integer(start) and is_integer(stop),
-      do: in_period(period, parts, Keyword.put(options, :extent, {start, stop}))
+      when is_integer(start) and is_integer(stop) do
+    in_period(period, parts, Keyword.put(options, :extent, {start, stop}))
+  end
 
-  def in_period(%Placed{span: period}, parts, options), do: in_period(period, parts, options)
+  def in_period(%Placed{span: period}, parts, options) do
+    in_period(period, parts, options)
+  end
 
   def in_period(%Tempo{} = period, parts, options) do
     {before, nested, window, later} = around_nested(parts)
@@ -87,10 +90,14 @@ defmodule Tempo.Select do
   end
 
   # A caller that has the period's extent gives it (`:extent`), and it is not reckoned again.
-  defp known_extent({start, stop} = extent, _period) when is_integer(start) and is_integer(stop),
-    do: {:ok, extent}
+  defp known_extent({start, stop} = extent, _period)
+       when is_integer(start) and is_integer(stop) do
+    {:ok, extent}
+  end
 
-  defp known_extent(_none, period), do: bounded_extent(period)
+  defp known_extent(_none, period) do
+    bounded_extent(period)
+  end
 
   # A position after a set of selections counts among all they select in
   # the period, as a position counts last among what the rules before it
@@ -103,12 +110,16 @@ defmodule Tempo.Select do
     end
   end
 
-  defp counted_among_all(_nested, later), do: {nil, later}
+  defp counted_among_all(_nested, later) do
+    {nil, later}
+  end
 
   # A window a nested selection opens may run out of the period that made
   # it: the Friday before a New Year's Day is in the year before. What is
   # selected in a window is selected in the whole of it.
-  defp outer_of(_period, nil, outer), do: outer
+  defp outer_of(_period, nil, outer) do
+    outer
+  end
 
   defp outer_of(window, _nested, outer) do
     case bounded_extent(window) do
@@ -166,12 +177,19 @@ defmodule Tempo.Select do
 
   # Where a nested selection is made: the period, or each value the parts
   # before it select there.
-  defp scopes(period, [], _outer, _options), do: [period]
-  defp scopes(period, before, outer, options), do: selected(period, before, outer, options)
+  defp scopes(period, [], _outer, _options) do
+    [period]
+  end
+
+  defp scopes(period, before, outer, options) do
+    selected(period, before, outer, options)
+  end
 
   # The periods the later parts select in: each scope itself, or a window
   # from each value a nested selection picks in it.
-  defp windows(scopes, nil, _window, _options), do: {:ok, scopes}
+  defp windows(scopes, nil, _window, _options) do
+    {:ok, scopes}
+  end
 
   # A set of selections picks what each of its selections picks, in time
   # order, a value two of them pick once.
@@ -204,25 +222,39 @@ defmodule Tempo.Select do
     |> in_time_order()
   end
 
-  defp in_time_order({:ok, picked}),
-    do: {:ok, picked |> Enum.uniq() |> Enum.sort_by(&Spans.start_position/1) |> first_showings()}
+  defp in_time_order({:ok, picked}) do
+    {:ok,
+     picked
+     |> Enum.uniq()
+     |> Enum.sort_by(&Spans.start_position/1)
+     |> first_showings()}
+  end
 
-  defp in_time_order(error), do: error
+  defp in_time_order(error) do
+    error
+  end
 
-  defp windowed(value, nil, _period), do: value
+  defp windowed(value, nil, _period) do
+    value
+  end
 
   # A window of a negative length runs back from the value: the seven days
   # before Easter, and not Easter.
   defp windowed(%Tempo{form: {:value, _}} = value, %Duration{} = window, period) do
-    if backward?(window),
-      do: back_window(Shift.shift(value, window), window, value, period),
-      else: %{period | form: {:span, value, window}}
+    if backward?(window) do
+      back_window(Shift.shift(value, window), window, value, period)
+    else
+      %{period | form: {:span, value, window}}
+    end
   end
 
-  defp windowed(%Tempo{form: {:span, from, _}} = span, %Duration{} = window, _period),
-    do: %{span | form: {:span, from, window}}
+  defp windowed(%Tempo{form: {:span, from, _}} = span, %Duration{} = window, _period) do
+    %{span | form: {:span, from, window}}
+  end
 
-  defp windowed(other, _window, _period), do: other
+  defp windowed(other, _window, _period) do
+    other
+  end
 
   defp backward?(%Duration{units: []}) do
     false
@@ -232,11 +264,13 @@ defmodule Tempo.Select do
     Enum.all?(units, fn {_unit, held} -> is_integer(held) and held <= 0 end)
   end
 
-  defp back_window({:ok, from}, window, _value, period),
-    do: %{period | form: {:span, from, Spans.negated(window)}}
+  defp back_window({:ok, from}, window, _value, period) do
+    %{period | form: {:span, from, Spans.negated(window)}}
+  end
 
-  defp back_window({:error, _}, window, value, period),
-    do: %{period | form: {:span, value, window}}
+  defp back_window({:error, _}, window, value, period) do
+    %{period | form: {:span, value, window}}
+  end
 
   # ── One period ────────────────────────────────────────────────────────
 
@@ -245,7 +279,9 @@ defmodule Tempo.Select do
   # period, filtered by the rule's years, then positioned.
   defp selected(period, parts, outer, options, known \\ nil)
 
-  defp selected(period, [], _outer, _options, _known), do: [period]
+  defp selected(period, [], _outer, _options, _known) do
+    [period]
+  end
 
   defp selected(period, parts, outer, options, known) do
     {instance, parts} = Keyword.pop(parts, :instance)
@@ -269,13 +305,19 @@ defmodule Tempo.Select do
   # What a period picks: nothing, where its one day is not one its parts
   # name; the day itself, or the times named on it; else what its parts
   # select, moved, filtered and positioned as they say.
-  defp picked(:none, _period, _extent, _moves, _options), do: []
+  defp picked(:none, _period, _extent, _moves, _options) do
+    []
+  end
 
-  defp picked({:day, []}, period, {start, _stop}, moves, _options),
-    do: positioned([the_day(period, start)], moves.instance)
+  defp picked({:day, []}, period, {start, _stop}, moves, _options) do
+    positioned([the_day(period, start)], moves.instance)
+  end
 
-  defp picked({:times, values}, period, extent, moves, _options),
-    do: values |> Enum.flat_map(&met(&1, period, extent)) |> positioned(moves.instance)
+  defp picked({:times, values}, period, extent, moves, _options) do
+    values
+    |> Enum.flat_map(&met(&1, period, extent))
+    |> positioned(moves.instance)
+  end
 
   defp picked({_kept_or_day, parts}, period, extent, moves, options) do
     period
@@ -291,10 +333,13 @@ defmodule Tempo.Select do
 
   # The day a period within one day is, as a value: a span of one day is
   # the day it holds.
-  defp the_day(%Tempo{form: {:value, _units}} = period, _start), do: period
+  defp the_day(%Tempo{form: {:value, _units}} = period, _start) do
+    period
+  end
 
-  defp the_day(period, start),
-    do: as_value(period, Shift.period_units(start, :day, frame(period)))
+  defp the_day(period, start) do
+    as_value(period, Shift.period_units(start, :day, frame(period)))
+  end
 
   # A period within one day is a day the parts naming a month, a day of the
   # month or a weekday are true of or not: the period selects nothing where
@@ -308,57 +353,84 @@ defmodule Tempo.Select do
     if Enum.all?(finer, fn {unit, _} -> Unit.clock?(unit) end) and
          Enum.all?(dated, &plain_held?/1) do
       day = one_day(period, start, stop)
-      day |> day_tested(dated, finer, period.calendar) |> at_times(period, day)
+
+      day
+      |> day_tested(dated, finer, period.calendar)
+      |> at_times(period, day)
     else
       {:ok, parts}
     end
   end
 
-  defp on_its_day(true, _period, parts, _extent), do: {:ok, parts}
+  defp on_its_day(true, _period, parts, _extent) do
+    {:ok, parts}
+  end
 
   defp one_day(period, start, stop) do
     frame = frame(period)
     first = Shift.period_units(start, :day, frame)
-    if Shift.period_units(stop - 1, :day, frame) == first, do: first, else: nil
+
+    if Shift.period_units(stop - 1, :day, frame) == first do
+      first
+    else
+      nil
+    end
   end
 
-  defp day_tested(nil, dated, finer, _calendar), do: {:ok, dated ++ finer}
+  defp day_tested(nil, dated, finer, _calendar) do
+    {:ok, dated ++ finer}
+  end
 
-  defp day_tested(_day, [], finer, _calendar), do: {:ok, finer}
+  defp day_tested(_day, [], finer, _calendar) do
+    {:ok, finer}
+  end
 
   defp day_tested([year: year, month: month, day: day], dated, finer, calendar) do
     weekday = Tempo.Calendar.day_of_week(calendar, year, month, day)
     actual = [month: month, day: day, day_of_week: weekday]
 
-    if Enum.all?(dated, fn {unit, held} -> holds?(held, actual[unit]) end),
-      do: {:day, finer},
-      else: :none
+    if Enum.all?(dated, fn {unit, held} -> holds?(held, actual[unit]) end) do
+      {:day, finer}
+    else
+      :none
+    end
   end
 
-  defp day_tested(_units, dated, finer, _calendar), do: {:ok, dated ++ finer}
+  defp day_tested(_units, dated, finer, _calendar) do
+    {:ok, dated ++ finer}
+  end
 
   # Times of day named by number on a day are its values, each shown at
   # the reading's first showing and none where the clock skips the reading:
   # nothing need be looked for. Anything else is looked for as it is.
   defp at_times({:day, finer} = tested, period, day) do
-    if whole_times?(finer) and Enum.all?(finer, &named_time?/1),
-      do: {:times, times_on(period, day, finer)},
-      else: tested
+    if whole_times?(finer) and Enum.all?(finer, &named_time?/1) do
+      {:times, times_on(period, day, finer)}
+    else
+      tested
+    end
   end
 
-  defp at_times({:ok, [_ | _] = finer}, period, day) when is_list(day),
-    do: at_times({:day, finer}, period, day)
+  defp at_times({:ok, [_ | _] = finer}, period, day) when is_list(day) do
+    at_times({:day, finer}, period, day)
+  end
 
-  defp at_times(tested, _period, _day), do: tested
+  defp at_times(tested, _period, _day) do
+    tested
+  end
 
   # An hour, an hour and a minute, or all three: a reading of the day.
-  defp whole_times?(finer),
-    do: Enum.sort(Keyword.keys(finer)) in [[:hour], [:hour, :minute], [:hour, :minute, :second]]
+  defp whole_times?(finer) do
+    Enum.sort(Keyword.keys(finer)) in [[:hour], [:hour, :minute], [:hour, :minute, :second]]
+  end
 
-  defp named_time?({unit, held}) when unit in [:hour, :minute, :second],
-    do: natural?(held) or (is_list(held) and Enum.all?(held, &natural?/1))
+  defp named_time?({unit, held}) when unit in [:hour, :minute, :second] do
+    natural?(held) or (is_list(held) and Enum.all?(held, &natural?/1))
+  end
 
-  defp named_time?(_part), do: false
+  defp named_time?(_part) do
+    false
+  end
 
   defp times_on(period, day, finer) do
     finer
@@ -381,34 +453,50 @@ defmodule Tempo.Select do
     end
   end
 
-  defp skipped_reading?(_value), do: false
+  defp skipped_reading?(_value) do
+    false
+  end
 
   # A whole number of a unit, or a list of them and of ranges, all counted
   # from the start.
-  defp plain_held?({_unit, n}) when is_integer(n), do: n > 0
+  defp plain_held?({_unit, n}) when is_integer(n) do
+    n > 0
+  end
 
-  defp plain_held?({_unit, held}) when is_list(held),
-    do:
-      Enum.all?(
-        held,
-        &(positive?(&1) or match?(%Range{first: f, last: l, step: 1} when f > 0 and l >= f, &1))
-      )
+  defp plain_held?({_unit, held}) when is_list(held) do
+    Enum.all?(
+      held,
+      &(positive?(&1) or match?(%Range{first: f, last: l, step: 1} when f > 0 and l >= f, &1))
+    )
+  end
 
-  defp plain_held?(_part), do: false
+  defp plain_held?(_part) do
+    false
+  end
 
-  defp positive?(n), do: is_integer(n) and n > 0
-  defp natural?(n), do: is_integer(n) and n >= 0
+  defp positive?(n) do
+    is_integer(n) and n > 0
+  end
 
-  defp holds?(n, value) when is_integer(n), do: n == value
+  defp natural?(n) do
+    is_integer(n) and n >= 0
+  end
 
-  defp holds?(held, value) when is_list(held),
-    do: Enum.any?(held, &(&1 == value or (is_struct(&1, Range) and value in &1)))
+  defp holds?(n, value) when is_integer(n) do
+    n == value
+  end
+
+  defp holds?(held, value) when is_list(held) do
+    Enum.any?(held, &(&1 == value or (is_struct(&1, Range) and value in &1)))
+  end
 
   # What a selection with a skip is given for the days and months it names
   # that a year lacks (`Tempo.Skip`): the day after or the day before, with
   # the times of day the selection names. Such a day may lie outside the
   # period it was looked for in, the first of March for a 29th of February.
-  defp skipped(_period, _parts, nil, _extent), do: []
+  defp skipped(_period, _parts, nil, _extent) do
+    []
+  end
 
   defp skipped(period, parts, direction, extent) do
     unit_parts = Enum.filter(parts, fn {unit, _} -> unit in @part_units end)
@@ -428,8 +516,13 @@ defmodule Tempo.Select do
 
   defp each_value(period, units) do
     case Expand.expand(units, frame(period)) do
-      {:ok, values} -> values |> Enum.take(Limit.values()) |> Enum.map(&as_value(period, &1))
-      {:error, _} -> []
+      {:ok, values} ->
+        values
+        |> Enum.take(Limit.values())
+        |> Enum.map(&as_value(period, &1))
+
+      {:error, _} ->
+        []
     end
   end
 
@@ -438,7 +531,9 @@ defmodule Tempo.Select do
   # The weekdays are those of the locale asked in (`:locale`), or of the
   # territory in force. A rolled value may lie outside the period it was
   # picked in: a first of the month kept on the Friday before it.
-  defp rolled(values, nil, _options), do: values
+  defp rolled(values, nil, _options) do
+    values
+  end
 
   defp rolled(values, convention, options) do
     workdays = workdays!(options[:locale])
@@ -460,8 +555,9 @@ defmodule Tempo.Select do
     end
   end
 
-  defp clipped({start, stop}, {outer_start, outer_stop}),
-    do: {max(start, outer_start), min(stop, outer_stop)}
+  defp clipped({start, stop}, {outer_start, outer_stop}) do
+    {max(start, outer_start), min(stop, outer_stop)}
+  end
 
   defp candidates(period, parts, nil, extent, _options) do
     unit_parts =
@@ -495,9 +591,11 @@ defmodule Tempo.Select do
   # numbered week is picked when the period holds the whole of what numbers
   # it, as any candidate is that lies within the period.
   defp in_container(container, period, parts, :week, extent) do
-    if within?(container, extent),
-      do: expanded(period, container, parts),
-      else: in_container(container, period, parts, :other, extent)
+    if within?(container, extent) do
+      expanded(period, container, parts)
+    else
+      in_container(container, period, parts, :other, extent)
+    end
   end
 
   defp in_container(container, period, parts, _unit, extent) do
@@ -521,12 +619,16 @@ defmodule Tempo.Select do
     end
   end
 
-  defp weekday_from_end(part, _calendar), do: part
+  defp weekday_from_end(part, _calendar) do
+    part
+  end
 
   # A candidate within the period is picked whole; one the period lies within
   # picks the period itself (an hour of the 15th, asked for the 15th); one
   # that overlaps otherwise is not picked.
-  defp met(%Tempo{} = candidate, period, extent), do: met(candidate, nil, period, extent)
+  defp met(%Tempo{} = candidate, period, extent) do
+    met(candidate, nil, period, extent)
+  end
 
   # A candidate whose extent its expansion gave is not placed again.
   defp met(%Tempo{} = candidate, nil, period, extent) do
@@ -539,40 +641,74 @@ defmodule Tempo.Select do
     end
   end
 
-  defp met(candidate, placed, period, extent), do: met_at(placed, extent, candidate, period)
+  defp met(candidate, placed, period, extent) do
+    met_at(placed, extent, candidate, period)
+  end
 
-  defp met_at({s, e}, {start, stop}, candidate, _period) when s >= start and e <= stop,
-    do: [candidate]
+  defp met_at({s, e}, {start, stop}, candidate, _period) when s >= start and e <= stop do
+    [candidate]
+  end
 
-  defp met_at({s, e}, {start, stop}, _candidate, period) when s <= start and stop <= e,
-    do: [period]
+  defp met_at({s, e}, {start, stop}, _candidate, period) when s <= start and stop <= e do
+    [period]
+  end
 
-  defp met_at(_candidate_extent, _extent, _candidate, _period), do: []
+  defp met_at(_candidate_extent, _extent, _candidate, _period) do
+    []
+  end
 
-  defp coarsest(parts), do: parts |> Enum.map(&elem(&1, 0)) |> Enum.min_by(&unit_index/1)
-  defp unit_index(unit), do: Unit.rank(Unit.grain(unit)) || 99
+  defp coarsest(parts) do
+    parts
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.min_by(&unit_index/1)
+  end
+
+  defp unit_index(unit) do
+    Unit.rank(Unit.grain(unit)) || 99
+  end
 
   # The unit a part counts its candidates in: days of the month in their
   # month, days of the week in their month, months and weeks in their year,
   # the clock in its day. The weeks of a month, asked of that month, are the
   # weeks the calendar numbers in it.
-  defp container_of(unit) when unit in [:month, :traditional_month, :week, :day_of_year],
-    do: :year
+  defp container_of(unit) when unit in [:month, :traditional_month, :week, :day_of_year] do
+    :year
+  end
 
-  defp container_of(unit) when unit in [:day, :day_of_week], do: :month
-  defp container_of(:minute), do: :hour
-  defp container_of(:second), do: :minute
-  defp container_of(_clock), do: :day
+  defp container_of(unit) when unit in [:day, :day_of_week] do
+    :month
+  end
+
+  defp container_of(:minute) do
+    :hour
+  end
+
+  defp container_of(:second) do
+    :minute
+  end
+
+  defp container_of(_clock) do
+    :day
+  end
 
   # The weeks asked of one whole month are that month's.
   defp counted_in(:week, period, extent) do
     case containers(period, :month, extent) do
-      [month] -> if Spans.extent(month) == {:ok, extent}, do: :month, else: :year
-      _several -> :year
+      [month] ->
+        if Spans.extent(month) == {:ok, extent} do
+          :month
+        else
+          :year
+        end
+
+      _several ->
+        :year
     end
   end
 
-  defp counted_in(unit, _period, _extent), do: container_of(unit)
+  defp counted_in(unit, _period, _extent) do
+    container_of(unit)
+  end
 
   # The containers a period runs through: the one its start is in, and each
   # next until the period's end. Containers tile the line, so the one that
@@ -590,7 +726,9 @@ defmodule Tempo.Select do
         case placed || Spans.extent(container) do
           {:ok, {container_start, container_stop} = extent} when container_start < stop ->
             {container,
-             if(container_stop < stop, do: next(container, extent, unit, period, frame))}
+             if container_stop < stop do
+               next(container, extent, unit, period, frame)
+             end}
 
           _ ->
             nil
@@ -638,14 +776,20 @@ defmodule Tempo.Select do
   # A container of the clock that begins at the second showing of its
   # reading carries the shift the clock has then, and is expanded there.
   defp at_showing(container, start, unit, %{zone: zone, shift: nil})
-       when unit in [:hour, :minute],
-       do: Zone.at_showing(container, zone, start)
+       when unit in [:hour, :minute] do
+    Zone.at_showing(container, zone, start)
+  end
 
-  defp at_showing(container, _start, _unit, _frame), do: container
+  defp at_showing(container, _start, _unit, _frame) do
+    container
+  end
 
   # A container's units with the parts beneath: every concrete value they allow.
-  defp expanded(period, scope, parts),
-    do: period |> placed_values(scope, parts) |> Enum.map(&elem(&1, 0))
+  defp expanded(period, scope, parts) do
+    period
+    |> placed_values(scope, parts)
+    |> Enum.map(&elem(&1, 0))
+  end
 
   # Each with the extent its expansion gave it, where it gave one and the
   # value is still on the frame it was found on: a value given another
@@ -668,14 +812,21 @@ defmodule Tempo.Select do
     end
   end
 
-  defp on_frame(%Tempo{shift: shift} = value, extent, %{shift: shift}), do: {value, extent}
-  defp on_frame(value, _extent, _frame), do: {value, nil}
+  defp on_frame(%Tempo{shift: shift} = value, extent, %{shift: shift}) do
+    {value, extent}
+  end
+
+  defp on_frame(value, _extent, _frame) do
+    {value, nil}
+  end
 
   # A reading a zone's clock shows twice is selected in a period once, at its
   # first showing there, as a value written to that reading is read (decision
   # 36, and RFC 5545 section 3.3.5): the second showing is kept where the
   # period holds it and not the first, an hour of an hourly rule.
-  defp first_showings(values), do: Enum.uniq_by(values, & &1.form)
+  defp first_showings(values) do
+    Enum.uniq_by(values, & &1.form)
+  end
 
   # A reading a zone's clock shows twice is expanded twice, in the order the
   # clock shows it; the second is the second showing, and carries the shift
@@ -683,9 +834,11 @@ defmodule Tempo.Select do
   defp showings(placed) do
     {shown, _seen} =
       Enum.map_reduce(placed, MapSet.new(), fn {value, extent}, seen ->
-        if MapSet.member?(seen, value),
-          do: {{second_showing(value), nil}, seen},
-          else: {{value, extent}, MapSet.put(seen, value)}
+        if MapSet.member?(seen, value) do
+          {{second_showing(value), nil}, seen}
+        else
+          {{value, extent}, MapSet.put(seen, value)}
+        end
       end)
 
     shown
@@ -701,20 +854,35 @@ defmodule Tempo.Select do
     end
   end
 
-  defp second_showing(value), do: value
+  defp second_showing(value) do
+    value
+  end
 
-  defp shifted_to(value, nil), do: value
-  defp shifted_to(value, shift), do: %{value | shift: shift}
+  defp shifted_to(value, nil) do
+    value
+  end
+
+  defp shifted_to(value, shift) do
+    %{value | shift: shift}
+  end
 
   # A value found in a container at the second showing of its reading is in
   # that showing.
-  defp in_scope(value, %Tempo{shift: shift}) when is_list(shift), do: %{value | shift: shift}
-  defp in_scope(value, _scope), do: value
+  defp in_scope(value, %Tempo{shift: shift}) when is_list(shift) do
+    %{value | shift: shift}
+  end
 
-  defp scope_frame(period, %Tempo{shift: shift}) when is_list(shift),
-    do: %{frame(period) | shift: shift}
+  defp in_scope(value, _scope) do
+    value
+  end
 
-  defp scope_frame(period, _scope), do: frame(period)
+  defp scope_frame(period, %Tempo{shift: shift}) when is_list(shift) do
+    %{frame(period) | shift: shift}
+  end
+
+  defp scope_frame(period, _scope) do
+    frame(period)
+  end
 
   # A value in the period's frame: a span's ends carry the shift, a value
   # itself; in a named zone the shift is the zone's at the value.
@@ -750,8 +918,9 @@ defmodule Tempo.Select do
     end
   end
 
-  defp within?(%Placed{start: s, stop: e}, {start, stop}),
-    do: is_integer(s) and is_integer(e) and s >= start and e <= stop
+  defp within?(%Placed{start: s, stop: e}, {start, stop}) do
+    is_integer(s) and is_integer(e) and s >= start and e <= stop
+  end
 
   defp within?(%Tempo{} = value, {start, stop}) do
     case Spans.extent(value) do
@@ -768,10 +937,17 @@ defmodule Tempo.Select do
     end
   end
 
-  defp in_years?(_value, nil), do: true
+  defp in_years?(_value, nil) do
+    true
+  end
 
   defp in_years?(%Tempo{form: {form, units}}, years) when form in [:value, :span] do
-    year = if form == :value, do: Keyword.get(units, :year), else: nil
+    year =
+      if form == :value do
+        Keyword.get(units, :year)
+      else
+        nil
+      end
 
     is_integer(year) and
       year in List.flatten(Enum.map(List.wrap(years), &Enum.to_list(List.wrap(&1))))
@@ -781,10 +957,14 @@ defmodule Tempo.Select do
 
   @doc "The candidates at the positions named, counting from the end when negative; all with none."
   @spec positions([term()], integer() | [integer() | Range.t()] | nil) :: [term()]
-  def positions(candidates, instances), do: positioned(candidates, instances)
+  def positions(candidates, instances) do
+    positioned(candidates, instances)
+  end
 
   # The nth of the candidates, counting from the end when negative.
-  defp positioned(candidates, nil), do: candidates
+  defp positioned(candidates, nil) do
+    candidates
+  end
 
   defp positioned(candidates, instances) do
     count = length(candidates)
@@ -843,12 +1023,18 @@ defmodule Tempo.Select do
     end
   end
 
-  defp event_name(name, nil), do: name
-  defp event_name(name, zone), do: "#{name}@#{zone}"
+  defp event_name(name, nil) do
+    name
+  end
+
+  defp event_name(name, zone) do
+    "#{name}@#{zone}"
+  end
 
   # Parts written beside an event (a time of day) apply to its date.
-  defp with_parts(%Tempo{form: {:value, units}} = value, [], _period),
-    do: [%{value | form: {:value, units}}]
+  defp with_parts(%Tempo{form: {:value, units}} = value, [], _period) do
+    [%{value | form: {:value, units}}]
+  end
 
   defp with_parts(%Tempo{form: {:value, units}} = value, parts, period) do
     case Expand.expand(units ++ parts, frame(period)) do
@@ -924,11 +1110,21 @@ defmodule Tempo.Select do
 
   # Where a selector picks nothing more, for ever: workdays from days off
   # with no end. Nil for one that may pick in any period.
-  defp ends_at(%Workdays{} = workdays), do: Workdays.off_from(workdays)
-  defp ends_at(_selector), do: nil
+  defp ends_at(%Workdays{} = workdays) do
+    Workdays.off_from(workdays)
+  end
 
-  defp before_end?(_period, nil), do: true
-  defp before_end?(period, ends), do: Spans.start_position(period) < ends
+  defp ends_at(_selector) do
+    nil
+  end
+
+  defp before_end?(_period, nil) do
+    true
+  end
+
+  defp before_end?(period, ends) do
+    Spans.start_position(period) < ends
+  end
 
   # The period an endless base is taken in, one at a time: the unit the selector counts in.
   defp selector_unit(%Tempo{form: {:value, units}}) do
@@ -938,8 +1134,13 @@ defmodule Tempo.Select do
     end
   end
 
-  defp selector_unit({:ok, selector}), do: selector_unit(selector)
-  defp selector_unit(_selector), do: :month
+  defp selector_unit({:ok, selector}) do
+    selector_unit(selector)
+  end
+
+  defp selector_unit(_selector) do
+    :month
+  end
 
   defp each_picked(items, fun) do
     Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
@@ -950,7 +1151,9 @@ defmodule Tempo.Select do
     end)
   end
 
-  defp bounded_periods(periods, base), do: Limit.take(periods, base)
+  defp bounded_periods(periods, base) do
+    Limit.take(periods, base)
+  end
 
   defp apply_selector(%Tempo{form: {:value, units}} = selector, period, options) do
     if Unit.anchored?(units) do
@@ -962,8 +1165,9 @@ defmodule Tempo.Select do
   end
 
   # Any other selector takes the period as written.
-  defp apply_selector(selector, %Placed{span: period}, options),
-    do: apply_selector(selector, period, options)
+  defp apply_selector(selector, %Placed{span: period}, options) do
+    apply_selector(selector, period, options)
+  end
 
   defp apply_selector(
          %Tempo{form: {:span, %Tempo{form: {:value, units}}, _}} = selector,
@@ -974,7 +1178,11 @@ defmodule Tempo.Select do
       {:error, not_a_selector(selector)}
     else
       with {:ok, extent} <- bounded_extent(period) do
-        unit = units |> Unit.cyclic() |> coarsest() |> container_of()
+        unit =
+          units
+          |> Unit.cyclic()
+          |> coarsest()
+          |> container_of()
 
         selector = span_in(selector, period.calendar)
 
@@ -989,20 +1197,24 @@ defmodule Tempo.Select do
     end
   end
 
-  defp apply_selector(%Tempo{form: {:span, _, _}} = selector, _period, _options),
-    do: {:error, not_a_selector(selector)}
+  defp apply_selector(%Tempo{form: {:span, _, _}} = selector, _period, _options) do
+    {:error, not_a_selector(selector)}
+  end
 
   defp apply_selector(%Tempo{form: {kind, _, _, _}} = recurrence, period, options)
-       when kind == :every,
-       do: occurrences_in(recurrence, period, options)
+       when kind == :every do
+    occurrences_in(recurrence, period, options)
+  end
 
   # A rule read in another calendar, or a member with conditions, gives its
   # occurrences in each period as a recurrence does.
-  defp apply_selector(%Tempo{form: {:when, _, _}} = member, period, options),
-    do: occurrences_in(member, period, options)
+  defp apply_selector(%Tempo{form: {:when, _, _}} = member, period, options) do
+    occurrences_in(member, period, options)
+  end
 
-  defp apply_selector(%Tempo{form: {kind, members}}, period, options) when kind in [:all, :one],
-    do: apply_selector(members, period, options)
+  defp apply_selector(%Tempo{form: {kind, members}}, period, options) when kind in [:all, :one] do
+    apply_selector(members, period, options)
+  end
 
   # CLDR numbers a territory's weekdays from Monday; the period's calendar
   # numbers its days of the week from the day its weeks begin on.
@@ -1027,12 +1239,16 @@ defmodule Tempo.Select do
       end
 
     with {:ok, picked} <- picked do
-      {:ok, picked |> Enum.uniq_by(&Spans.extent/1) |> Enum.sort_by(&Spans.start_position/1)}
+      {:ok,
+       picked
+       |> Enum.uniq_by(&Spans.extent/1)
+       |> Enum.sort_by(&Spans.start_position/1)}
     end
   end
 
-  defp apply_selector(%Range{} = range, period, options),
-    do: in_period(period, [day: [range]], options)
+  defp apply_selector(%Range{} = range, period, options) do
+    in_period(period, [day: [range]], options)
+  end
 
   defp apply_selector(fun, period, options) when is_function(fun, 1) do
     case fun.(period) do
@@ -1041,13 +1257,18 @@ defmodule Tempo.Select do
     end
   end
 
-  defp apply_selector(selector, _period, _options), do: {:error, not_a_selector(selector)}
+  defp apply_selector(selector, _period, _options) do
+    {:error, not_a_selector(selector)}
+  end
 
   defp occurrences_in(recurrence, period, options) do
     with {:ok, spans} <- Spans.placed(recurrence, Keyword.put(options, :within, period)),
          {:ok, spans} <- Limit.take(spans, recurrence),
          {:ok, extent} <- bounded_extent(period) do
-      {:ok, spans |> Enum.filter(&within?(&1, extent)) |> Placed.written()}
+      {:ok,
+       spans
+       |> Enum.filter(&within?(&1, extent))
+       |> Placed.written()}
     end
   end
 
@@ -1276,7 +1497,9 @@ defmodule Tempo.Select do
     calendar
   end
 
-  defp days_off(nil, _period, _options), do: {:ok, []}
+  defp days_off(nil, _period, _options) do
+    {:ok, []}
+  end
 
   defp days_off(except, period, options) do
     with {:ok, spans} <- Spans.placed(except, Keyword.put(options, :within, period)),

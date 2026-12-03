@@ -57,8 +57,9 @@ defmodule Tempo.Clock.Test do
     :ok
   end
 
-  def put(other),
-    do: raise(ArgumentError, "the time is pinned as a DateTime, not #{inspect(other)}")
+  def put(other) do
+    raise(ArgumentError, "the time is pinned as a DateTime, not #{inspect(other)}")
+  end
 
   @doc """
   Moves the pinned time on by a number of seconds, or back for a negative
@@ -88,8 +89,9 @@ defmodule Tempo.Clock.Test do
     :ok
   end
 
-  def advance(other),
-    do: raise(ArgumentError, "the clock is moved by whole seconds, not #{inspect(other)}")
+  def advance(other) do
+    raise(ArgumentError, "the clock is moved by whole seconds, not #{inspect(other)}")
+  end
 
   @doc """
   Clears the pinned time from the calling process, and with it this
@@ -111,7 +113,11 @@ defmodule Tempo.Clock.Test do
   @spec reset() :: :ok
   def reset do
     Process.delete(@now)
-    if Process.get(@clock) == __MODULE__, do: Process.delete(@clock)
+
+    if Process.get(@clock) == __MODULE__ do
+      Process.delete(@clock)
+    end
+
     :ok
   end
 

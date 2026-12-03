@@ -43,8 +43,13 @@ defmodule Tempo.Walk do
     end
   end
 
-  defp clock_unit?({:microsecond, _precision}), do: true
-  defp clock_unit?(unit), do: Unit.clock?(unit)
+  defp clock_unit?({:microsecond, _precision}) do
+    true
+  end
+
+  defp clock_unit?(unit) do
+    Unit.clock?(unit)
+  end
 
   @doc "How many values of a unit a span holds, by the closed form where there is one."
   @spec count({Scale.position(), Scale.position()}, Unit.t(), frame()) ::
@@ -70,7 +75,9 @@ defmodule Tempo.Walk do
   # Through a day in which the zone's offset does not change the units are
   # whole and are counted by their length; through a day in which it does,
   # each is stepped to where the clock leaves it.
-  defp counted(tick, stop, _step, _zone, count) when tick >= stop, do: count
+  defp counted(tick, stop, _step, _zone, count) when tick >= stop do
+    count
+  end
 
   defp counted(tick, stop, step, {zone, shift} = in_zone, count) do
     day_end = min(tick + @day, stop)
@@ -191,11 +198,13 @@ defmodule Tempo.Walk do
     [year: y]
   end
 
-  def at_day(day, :decade, calendar),
-    do: [decade: Integer.floor_div(at_day(day, :year, calendar)[:year], 10)]
+  def at_day(day, :decade, calendar) do
+    [decade: Integer.floor_div(at_day(day, :year, calendar)[:year], 10)]
+  end
 
-  def at_day(day, :century, calendar),
-    do: [century: Integer.floor_div(at_day(day, :year, calendar)[:year], 100)]
+  def at_day(day, :century, calendar) do
+    [century: Integer.floor_div(at_day(day, :year, calendar)[:year], 100)]
+  end
 
   def at_day(day, :week, calendar) do
     {y, m, d} = Calendar.date(calendar, day)
@@ -254,40 +263,72 @@ defmodule Tempo.Walk do
 
   defp days_of(start, stop, frame) do
     first_day = Integer.floor_div(wall(start, frame), @day)
-    last_day = if stop, do: Integer.floor_div(wall(stop, frame) - 1, @day), else: nil
+
+    last_day =
+      if stop do
+        Integer.floor_div(wall(stop, frame) - 1, @day)
+      else
+        nil
+      end
+
     {first_day, last_day}
   end
 
   # The month a day is in: the one the day before was in, where it still is.
   defp month_about(day, %{first: first, after_last: after_last} = month, _calendar)
-       when day >= first and day < after_last,
-       do: month
+       when day >= first and day < after_last do
+    month
+  end
 
-  defp month_about(day, _other, calendar), do: Calendar.month_of_day(calendar, day)
+  defp month_about(day, _other, calendar) do
+    Calendar.month_of_day(calendar, day)
+  end
 
   defp dated(
          day,
          %{counts?: true, year: year, month: month, first: first, label: label},
          _calendar
-       ),
-       do: [year: year, month: month, day: label + day - first]
+       ) do
+    [year: year, month: month, day: label + day - first]
+  end
 
-  defp dated(day, _month, calendar), do: at_day(day, :day, calendar)
+  defp dated(day, _month, calendar) do
+    at_day(day, :day, calendar)
+  end
 
   # A day the zone's clock leaves out is no day of a walk there.
-  defp day_skipped?(day, %{zone: zone, shift: shift}), do: Zone.day_skipped?(zone, shift, day)
+  defp day_skipped?(day, %{zone: zone, shift: shift}) do
+    Zone.day_skipped?(zone, shift, day)
+  end
 
   defp next_period(day, unit, calendar) do
     {_first, after_last} = period_of(at_day(day, unit, calendar), calendar)
     after_last
   end
 
-  defp period_of([year: y], calendar), do: period!(calendar, :year, y, nil)
-  defp period_of([year: y, month: m], calendar), do: period!(calendar, :month, y, m)
-  defp period_of([year: y, week: w], calendar), do: period!(calendar, :week, y, w)
-  defp period_of([year: y, quarter: q], calendar), do: period!(calendar, :quarter, y, q)
-  defp period_of([decade: d], calendar), do: span_of_years(calendar, d * 10, d * 10 + 9)
-  defp period_of([century: c], calendar), do: span_of_years(calendar, c * 100, c * 100 + 99)
+  defp period_of([year: y], calendar) do
+    period!(calendar, :year, y, nil)
+  end
+
+  defp period_of([year: y, month: m], calendar) do
+    period!(calendar, :month, y, m)
+  end
+
+  defp period_of([year: y, week: w], calendar) do
+    period!(calendar, :week, y, w)
+  end
+
+  defp period_of([year: y, quarter: q], calendar) do
+    period!(calendar, :quarter, y, q)
+  end
+
+  defp period_of([decade: d], calendar) do
+    span_of_years(calendar, d * 10, d * 10 + 9)
+  end
+
+  defp period_of([century: c], calendar) do
+    span_of_years(calendar, c * 100, c * 100 + 99)
+  end
 
   defp span_of_years(calendar, first, last) do
     {a, _} = period!(calendar, :year, first, nil)
@@ -314,10 +355,13 @@ defmodule Tempo.Walk do
   # except where a zone's clock changes within the unit
   # (`Tempo.Zone.unit_end/4`). A part of a second is below any change of a
   # clock, and of any offset.
-  defp next_tick(tick, step, %{zone: zone, shift: shift}) when step >= @second,
-    do: Zone.unit_end(zone, shift, tick, step)
+  defp next_tick(tick, step, %{zone: zone, shift: shift}) when step >= @second do
+    Zone.unit_end(zone, shift, tick, step)
+  end
 
-  defp next_tick(tick, step, _frame), do: next_whole(tick, step)
+  defp next_tick(tick, step, _frame) do
+    next_whole(tick, step)
+  end
 
   defp next_whole(tick, step) do
     Integer.floor_div(tick, step) * step + step
@@ -337,14 +381,29 @@ defmodule Tempo.Walk do
     end
   end
 
-  defp reading(tick, unit, calendar, frame), do: at_tick(wall(tick, frame), unit, calendar)
+  defp reading(tick, unit, calendar, frame) do
+    at_tick(wall(tick, frame), unit, calendar)
+  end
 
-  defp step_of({:microsecond, precision}), do: Integer.pow(10, 6 - precision)
-  defp step_of(:microsecond), do: 1
-  defp step_of(unit), do: Unit.ticks(unit)
+  defp step_of({:microsecond, precision}) do
+    Integer.pow(10, 6 - precision)
+  end
 
-  defp written_unit(:microsecond), do: {:microsecond, 6}
-  defp written_unit(unit), do: unit
+  defp step_of(:microsecond) do
+    1
+  end
+
+  defp step_of(unit) do
+    Unit.ticks(unit)
+  end
+
+  defp written_unit(:microsecond) do
+    {:microsecond, 6}
+  end
+
+  defp written_unit(unit) do
+    unit
+  end
 
   @doc """
   The readings one clock unit apart on the day cycle, from a start to an end
@@ -354,7 +413,13 @@ defmodule Tempo.Walk do
   @spec cycle_clock_steps(integer(), integer(), Unit.t() | {:microsecond, 1..6}) :: Enumerable.t()
   def cycle_clock_steps(start, stop, unit) do
     step = step_of(unit)
-    stop = if stop <= start, do: stop + @day, else: stop
+
+    stop =
+      if stop <= start do
+        stop + @day
+      else
+        stop
+      end
 
     start
     |> Stream.iterate(&next_whole(&1, step))
@@ -364,7 +429,9 @@ defmodule Tempo.Walk do
 
   @doc "A position on the UTC line as the wall reading of the frame; a floating position is its own wall reading."
   @spec wall(integer(), frame()) :: integer()
-  def wall(tick, %{zone: nil, shift: nil}), do: tick
+  def wall(tick, %{zone: nil, shift: nil}) do
+    tick
+  end
 
   def wall(tick, %{zone: zone, shift: shift}) do
     {wall, _offset} = Zone.wall_of_utc(zone, shift, tick)
