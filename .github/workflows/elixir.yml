@@ -141,6 +141,15 @@ jobs:
         if: matrix.lint
         run: mix test --cover --include guides --include total
 
+      # Optional dependencies: `ical`, `jscalendar` and `table`. The project always has them,
+      # so only this step compiles the package as an application without
+      # them does.
+      - name: Compile without optional dependencies (warnings as errors)
+        if: matrix.lint
+        env:
+          MIX_ENV: prod
+        run: mix compile --no-optional-deps --warnings-as-errors
+
       - name: Restore PLT cache
         if: matrix.lint
         uses: actions/cache@v6
