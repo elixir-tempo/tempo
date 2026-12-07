@@ -1,6 +1,6 @@
 # Changelog
 
-## [v2.7.0] — Unreleased
+## [v2.7.0] — 2026-12-07
 
 ### Breaking changes
 
