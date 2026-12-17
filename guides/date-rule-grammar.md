@@ -170,7 +170,9 @@ same-day    = "#" 1*DIGIT                     ; a rule kept apart from another o
 
 * **in even years**, **in odd years**, **in leap years**, **in non-leap years** — the date in those years; leap years are the calendar's own.
 
-* **every n years since** — the date every n years from that year.
+* **every n years since** — the date every n years from that year. With an `:active` window the count still runs from that year: `12-01 every 6 years since 1934` active until 2024-10-01 falls last in 2018.
+
+* **in even years**, **in odd years** and **every n years since** on a Julian or Bangla date count Gregorian years, read as the calendar's own where the date falls in a fixed Gregorian year (`julian 01-06 in odd years` is `R/..o/P1Y/FL1M6DN[u-ca=julian]`). A date whose Gregorian year moves, as the Julian 25th of December's and every Islamic date's does, is refused by name.
 
 * **since**, **prior to** — the years from the one given, and those before it; with a month or a day, the years whose date is on or after it, or before it. A year here is a Gregorian year, also for a date of another calendar: `12 Cheshvan since 1997` is from the Hebrew year that begins in 1997.
 
@@ -236,7 +238,7 @@ These are well formed and return a `Tempo.ParseError` that names them:
 
 * **A clause that moves the end of a date into another day** — `12-31 14:00 PT12H if Sunday then 00:00`.
 
-* **A year filter on a date of another calendar**, and a year both even or odd and leap or not.
+* **A leap-year filter on a date of another calendar**, any year filter on a Persian, Hebrew or lunisolar date or on a date of another calendar stepped from another, and a year both even or odd and leap or not.
 
 ## 10. How the grammar is tested
 
