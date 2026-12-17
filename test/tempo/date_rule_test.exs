@@ -378,6 +378,30 @@ defmodule Tempo.DateRuleTest do
       assert Tempo.to_iso8601!(bounded) == "R/{2015Y..2019Y}/P1Y/FL12M25DN"
     end
 
+    test ":active on every N years counts from since, within the window" do
+      # Mexico's change of federal government, as date-holidays 4.0.1 writes it.
+      {:ok, before} =
+        DateRule.parse("12-01 every 6 years since 1934", active: [{nil, ~D[2024-10-01]}])
+
+      {:ok, since} =
+        DateRule.parse("10-01 every 6 years since 2024", active: [{~D[2024-10-01], nil}])
+
+      {:ok, later} =
+        DateRule.parse("01-01 every 2 years since 2000", active: [{~D[2001-01-01], nil}])
+
+      assert Tempo.to_iso8601!(before) == "R/{1934Y..2023Y}/P6Y/FL12M1DN"
+      assert Tempo.to_iso8601!(since) == "R/{2024Y/..}/P6Y/FL10M1DN"
+      assert Tempo.to_iso8601!(later) == "R/{2002Y/..}/P2Y/FL1M1DN"
+
+      {:ok, days} = Tempo.to_interval(before, within: ~o"2012/2030")
+      assert IntervalSet.map(days, &Tempo.year/1) == [2012, 2018]
+
+      assert {:error, %ParseError{reason: "every N years in more than one active window" <> _}} =
+               DateRule.parse("01-01 every 2 years since 2000",
+                 active: [{~D[2001-01-01], ~D[2003-01-01]}, {~D[2010-01-01], nil}]
+               )
+    end
+
     test ":disable moves the date of its year to the :enable dates of that year" do
       {:ok, moved} = DateRule.parse("05-08", disable: [~D[2020-05-08]], enable: [~D[2020-05-11]])
       {:ok, days} = Tempo.to_interval(moved, within: ~o"2019/2021")

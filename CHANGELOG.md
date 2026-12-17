@@ -14,6 +14,8 @@
 
 * An event selected in a recurrence of another calendar (`Tempo.every(~o"P1Y", select: [event: "qingming"], calendar: Calendrical.Vietnamese)`) is its day in that calendar; its Gregorian month and day were read as that calendar's.
 
+* `Tempo.DateRule.parse/2` reads every N years since a year with an `:active` window (`12-01 every 6 years since 1934`, Mexico's change of government), counting from `since` within the window; it was refused as having no `since`.
+
 ## [v2.7.0] — 2026-12-07
 
 ### Breaking changes

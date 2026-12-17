@@ -682,7 +682,7 @@ defmodule Tempo.Reader.DateRule.Expression do
   defp year_domain(plan) do
     with {:ok, filter} <- domain_filter(plan),
          {:ok, ranges} <- active_ranges(plan),
-         {:ok, cadence} <- domain_cadence(plan, ranges) do
+         {:ok, ranges, cadence} <- domain_cadence(plan, ranges) do
       year_offset(%{ranges: ranges, filter: filter, cadence: cadence}, plan)
     end
   end
@@ -786,17 +786,35 @@ defmodule Tempo.Reader.DateRule.Expression do
     {:ok, nil}
   end
 
-  # Every N years counts from the `since` year, where the domain starts.
-  defp domain_cadence(%{every_years: every, from_year: from}, [{from, _to}]) do
-    {:ok, every}
+  # Every N years counts from the `since` year. A domain an active window
+  # starts later starts at the first year the count reaches in it, and one
+  # it leaves no such year in is empty.
+  defp domain_cadence(%{every_years: every, from_year: _from}, []) do
+    {:ok, [], every}
+  end
+
+  defp domain_cadence(%{every_years: every, from_year: from}, [{start, to}]) do
+    ranges =
+      [{counted_from(from, start, every), to}]
+      |> Enum.reject(&empty_range?/1)
+
+    {:ok, ranges, every}
+  end
+
+  defp domain_cadence(%{every_years: _every, from_year: _from}, _ranges) do
+    {:error, "every N years in more than one active window is not read yet"}
   end
 
   defp domain_cadence(%{every_years: _every}, _ranges) do
     {:error, "every N years without since is not read yet"}
   end
 
-  defp domain_cadence(_plan, _ranges) do
-    {:ok, 1}
+  defp domain_cadence(_plan, ranges) do
+    {:ok, ranges, 1}
+  end
+
+  defp counted_from(from, start, every) do
+    start + Integer.mod(from - start, every)
   end
 
   # `since` and `prior to` are an inclusive range of years (`to_year` is
@@ -861,19 +879,15 @@ defmodule Tempo.Reader.DateRule.Expression do
     end
   end
 
-  # The Gregorian day numbers of the rule's occurrences in a Gregorian year.
+  # The Gregorian day numbers of the date's occurrences in a Gregorian year,
+  # whichever years the rule is kept in: its year gates (a cadence among
+  # them, which counts from a `since` dropped with them) are its domain's.
   defp base_days_in(plan, year) do
     base =
-      Map.drop(plan, [
-        :active,
-        :from_year,
-        :to_year,
-        :substitute,
-        :weekday_gate,
-        :disable,
-        :enable,
-        :replacements
-      ])
+      Map.drop(
+        plan,
+        @year_gates ++ [:substitute, :weekday_gate, :disable, :enable, :replacements]
+      )
 
     with {:ok, recurrence} <- build(base, []),
          {:ok, within} <- Tempo.new(year: year),
