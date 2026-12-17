@@ -6,6 +6,8 @@
 
 * `Tempo.DateRule.parse/2` reads a Korean or Vietnamese solar term (`vietnamese 5-01 solarterm`), reckoned at Seoul's or Hanoi's meridian, so Qingming 1972 is the 4th of April in Vietnam and the 5th in China.
 
+* `Tempo.DateRule.parse/2` reads an observed day or a weekday gate on a date stepped from another (`1 day before chinese 5-01 solarterm and if Saturday then previous Friday`), applied to the day stepped to.
+
 ### Fixed
 
 * An event selected in a recurrence of another calendar (`Tempo.every(~o"P1Y", select: [event: "qingming"], calendar: Calendrical.Vietnamese)`) is its day in that calendar; its Gregorian month and day were read as that calendar's.

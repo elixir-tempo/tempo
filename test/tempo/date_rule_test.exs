@@ -272,6 +272,36 @@ defmodule Tempo.DateRuleTest do
     test "a time it changes the start to is no change of the day" do
       assert written("12-31 14:00 if Sunday then 00:00") == "R/../P1Y/FL12M31DN"
     end
+
+    test "on a date stepped from another is on the day stepped to" do
+      # 4 April is a Saturday in 2026 and a Sunday in 2027.
+      assert dates_in("1 day before 04-05 if Saturday then previous Friday", 2026) ==
+               {:ok, ["2026-04-03"]}
+
+      assert dates_in("1 day before 04-05 and if Saturday then previous Friday", 2026) ==
+               {:ok, ["2026-04-03", "2026-04-04"]}
+
+      assert dates_in("1 day before 04-05 not on Sunday", 2027) == {:ok, []}
+      assert dates_in("1 day before 04-05 not on Sunday", 2026) == {:ok, ["2026-04-04"]}
+
+      {:ok, added} = DateRule.parse("1 day before 04-05 and if Saturday then previous Friday")
+
+      assert members(added) == [
+               "R/../P1Y/FLL4M5DN/P-1D{1..7}K1IN",
+               "R/../P1Y/FLLLL4M5DN/P-1D{1..7}K1IN6KN/P-7D5K1IN"
+             ]
+    end
+
+    test "on a day before a solar term is Taiwan's Children's Day" do
+      # Qingming 2015 was Sunday the 5th, 2016 Monday the 4th; the day before
+      # a Saturday adds the Friday, a Sunday the Tuesday.
+      rule =
+        "1 day before chinese 5-01 solarterm and if Saturday then previous Friday if Sunday then next Tuesday"
+
+      assert dates_in(rule, 2015) == {:ok, ["2015-04-03", "2015-04-04"]}
+      assert dates_in(rule, 2016) == {:ok, ["2016-04-03", "2016-04-05"]}
+      assert dates_in(rule, 2017) == {:ok, ["2017-04-03"]}
+    end
   end
 
   describe "the :observed option" do

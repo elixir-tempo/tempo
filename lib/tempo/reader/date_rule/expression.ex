@@ -153,13 +153,17 @@ defmodule Tempo.Reader.DateRule.Expression do
   # ── occurrence shapes ─────────────────────────────────────────────────
 
   # A date stepped from another is a window off it for each step, the one
-  # nearest the date first.
+  # nearest the date first. A gate or an observed day on it is on the day
+  # stepped to, which is selected whole and then limited or moved, as a
+  # date with no step is.
   defp occurrence_shapes(%{steps: steps} = plan) do
-    if gated?(plan) do
-      {:error, "an observed day or weekday gate on a stepped date is not read yet"}
-    else
-      with {:ok, anchor} <- unstepped_shape(Map.delete(plan, :steps)) do
-        {:ok, [{:base, Enum.reduce(steps, anchor, &stepped_shape/2)}]}
+    with {:ok, anchor} <- unstepped_shape(Map.delete(plan, :steps)) do
+      %{parts: parts, calendar: calendar} = stepped = Enum.reduce(steps, anchor, &stepped_shape/2)
+
+      if gated?(plan) do
+        gated_pieces(plan, [selection: parts], calendar)
+      else
+        {:ok, [{:base, stepped}]}
       end
     end
   end
@@ -512,10 +516,20 @@ defmodule Tempo.Reader.DateRule.Expression do
 
   defp limited_shape(anchor, calendar, weekdays) do
     if weekdays == Enum.to_list(@all_weekdays) do
-      shape(anchor, calendar)
+      shape(unlimited(anchor), calendar)
     else
       shape(anchor ++ [day_of_week: weekday_set(weekdays)], calendar)
     end
+  end
+
+  # A stepped date is gated as a selection of the day stepped to; kept on
+  # every weekday, it is that day as the steps select it.
+  defp unlimited(selection: parts) do
+    parts
+  end
+
+  defp unlimited(anchor) do
+    anchor
   end
 
   defp observed_shape(anchor, calendar, weekdays, direction, target) do
