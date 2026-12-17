@@ -1,5 +1,15 @@
 # Changelog
 
+## [v2.8.0] — Unreleased
+
+### Added
+
+* `Tempo.DateRule.parse/2` reads a Korean or Vietnamese solar term (`vietnamese 5-01 solarterm`), reckoned at Seoul's or Hanoi's meridian, so Qingming 1972 is the 4th of April in Vietnam and the 5th in China.
+
+### Fixed
+
+* An event selected in a recurrence of another calendar (`Tempo.every(~o"P1Y", select: [event: "qingming"], calendar: Calendrical.Vietnamese)`) is its day in that calendar; its Gregorian month and day were read as that calendar's.
+
 ## [v2.7.0] — 2026-12-07
 
 ### Breaking changes

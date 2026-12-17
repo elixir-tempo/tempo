@@ -221,14 +221,14 @@ defmodule Tempo.Reader.DateRule.Plan do
     end
   end
 
-  # A solar term's later day is a step of days from the term.
-  defp base_plan(%{fn: "chinese", solarterm: term, day: day}, steps) do
-    plan = %{kind: :solar_term, calendar: calendar_of("chinese"), count: term, day: 1}
+  # A solar term's later day is a step of days from the term. The term is
+  # reckoned at the meridian of the calendar that names it: the Gregorian
+  # reckons it at the Chinese one, so a Chinese term is a Gregorian event,
+  # and a Korean or Vietnamese term an event of its own calendar.
+  defp base_plan(%{fn: calendar, solarterm: term, day: day}, steps)
+       when calendar in @lunisolar_words do
+    plan = %{kind: :solar_term, calendar: term_calendar(calendar), count: term, day: 1}
     stepped(plan, later_day(day) ++ steps)
-  end
-
-  defp base_plan(%{fn: calendar, solarterm: _term}, _steps) when calendar in @lunisolar_words do
-    {:error, "a solar term of this calendar is not read yet"}
   end
 
   # A lunisolar date folds a count of days into its day; a weekday step
@@ -403,6 +403,14 @@ defmodule Tempo.Reader.DateRule.Plan do
   defp calendar_of(word) do
     {:ok, calendar} = Tempo.Calendar.date_rule_calendar(word)
     calendar
+  end
+
+  defp term_calendar("chinese") do
+    Tempo.Calendar.default()
+  end
+
+  defp term_calendar(word) do
+    calendar_of(word)
   end
 
   defp easter_kind("easter") do

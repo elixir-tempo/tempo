@@ -152,7 +152,7 @@ Parts written after the set select within each of its values, and a position wri
 
 ## Days a calendar computes
 
-An event names a day a calendar computes, rather than one it numbers: Easter and Orthodox Easter, the equinoxes and solstices, the new moon, and the twenty-four solar terms of the Chinese calendar. `Tempo.Event.known/0` lists them. An astronomical event is the day it falls on in UTC, or in the zone written after an `@`:
+An event names a day a calendar computes, rather than one it numbers: Easter and Orthodox Easter, the equinoxes and solstices, the new moon, and the twenty-four solar terms. `Tempo.Event.known/0` lists them. A solar term is reckoned at the Chinese meridian, or, selected in a recurrence of the Korean or Vietnamese calendar, at that calendar's, and is written in its months. An astronomical event is the day it falls on in UTC, or in the zone written after an `@`:
 
 ```elixir
 iex> Tempo.select(~o"2026", ~o"L(qingming)eN")

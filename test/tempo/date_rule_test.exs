@@ -138,6 +138,19 @@ defmodule Tempo.DateRuleTest do
       assert written("chinese 8-15 solarterm") == "R/../P1Y/FLL(xiaoman)eN/P15D{1..7}K-1IN"
     end
 
+    test "a Korean or Vietnamese solar term is reckoned at its calendar's meridian" do
+      assert written("vietnamese 5-01 solarterm") == "R/../P1Y/FL(qingming)eN[u-ca=vietnamese]"
+      assert written("korean 5-01 solarterm") == "R/../P1Y/FL(qingming)eN[u-ca=dangi]"
+
+      # Qingming 1972 fell on the 4th at Hanoi's meridian, UTC+7, and the
+      # 5th at Beijing's and Seoul's.
+      assert dates_in("vietnamese 5-01 solarterm", 1972) == {:ok, ["1972-04-04"]}
+      assert dates_in("chinese 5-01 solarterm", 1972) == {:ok, ["1972-04-05"]}
+      assert dates_in("korean 5-01 solarterm", 1972) == {:ok, ["1972-04-05"]}
+      assert dates_in("1 day before vietnamese 5-01 solarterm", 2026) == {:ok, ["2026-04-04"]}
+      assert dates_in("korean 78-32-5-01 solarterm", 2015) == {:ok, ["2015-04-05"]}
+    end
+
     test "a date of another calendar with its year is in that year of it" do
       assert written("31 Shahrivar 1401") == "R/{1401Y}/P1Y/FL6M31DN[u-ca=persian]"
       assert written("julian 2015-01-09") == "R/{2015Y}/P1Y/FL1M9DN[u-ca=julian]"
@@ -440,8 +453,10 @@ defmodule Tempo.DateRuleTest do
       assert {:error, %ParseError{rest: "tomorrow", as: "a date rule"}} =
                DateRule.parse("12-25 tomorrow")
 
-      assert {:error, %ParseError{reason: "a solar term of this calendar is not read yet"}} =
-               DateRule.parse("korean 78-32-5-01 solarterm")
+      assert {:error, %ParseError{reason: "if equal is not read yet"}} =
+               DateRule.parse(
+                 "2nd sunday after 05-01 if equal easter 49 then 3rd sunday after 05-01"
+               )
 
       assert {:error, %ParseError{reason: "a clause that changes the time of a date" <> _}} =
                DateRule.parse("12-31 14:00 PT12H if Sunday then 00:00")

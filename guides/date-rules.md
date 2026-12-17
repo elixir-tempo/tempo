@@ -88,7 +88,7 @@ An offset from Easter always lands on the same weekday, so the expression says i
 
 ## Equinoxes, solstices and solar terms
 
-An equinox or a solstice is the day it falls on where the rule says, `in` a time zone; a solar term of the Chinese, Korean or Vietnamese calendar is named by its number, 1 to 24, and the day of it.
+An equinox or a solstice is the day it falls on where the rule says, `in` a time zone; a solar term of the Chinese, Korean or Vietnamese calendar is named by its number, 1 to 24, and the day of it, and is reckoned at the meridian of the calendar that names it.
 
 | Rule | Reads as | ISO 8601 |
 |---|---|---|
@@ -316,8 +316,6 @@ iex> Exception.message(error)
 ```
 
 These parts of the grammar return an error that names them:
-
-* **A solar term of the Korean or Vietnamese calendar** — `korean 5-01 solarterm`; a Chinese solar term is read at the Chinese meridian.
 
 * **`if equal`** — a date replaced when it falls on another rule's date.
 

@@ -31,6 +31,8 @@ defmodule Tempo.Select do
     Zone
   }
 
+  alias Tempo.Calendar, as: Calendars
+
   @part_units [
     :month,
     :traditional_month,
@@ -999,21 +1001,26 @@ defmodule Tempo.Select do
 
   # ── Events ────────────────────────────────────────────────────────────
 
-  defp years_through(%Tempo{calendar: calendar} = period, {start, stop}) do
-    frame = frame(period)
+  # An event is dated in a Gregorian year, whatever the calendar of the
+  # period it is selected in (a solar term in a Vietnamese year), so the
+  # years a period runs through are counted on the Gregorian calendar, and
+  # each date found is written in the period's calendar.
+  defp years_through(period, {start, stop}) do
+    frame = %{frame(period) | calendar: Calendars.default()}
     first = Keyword.fetch!(Shift.period_units(start, :year, frame), :year)
     last = Keyword.fetch!(Shift.period_units(stop - 1, :year, frame), :year)
-    _ = calendar
     Enum.to_list(first..last)
   end
 
   defp event_date(name, zone, year, %Tempo{calendar: calendar} = period) do
     case Event.date(event_name(name, zone), year, calendar) do
       {:ok, %Date{} = date} ->
+        {year, month, day} = in_calendar(date, calendar)
+
         [
           %{
             period
-            | form: {:value, [year: date.year, month: date.month, day: date.day]},
+            | form: {:value, [year: year, month: month, day: day]},
               qualifications: nil
           }
         ]
@@ -1029,6 +1036,11 @@ defmodule Tempo.Select do
 
   defp event_name(name, zone) do
     "#{name}@#{zone}"
+  end
+
+  defp in_calendar(%Date{} = date, calendar) do
+    days = Calendars.iso_days(Calendars.default(), date.year, date.month, date.day)
+    Calendars.date(calendar, days)
   end
 
   # Parts written beside an event (a time of day) apply to its date.

@@ -321,9 +321,9 @@ defmodule Tempo.Reader.DateRule.Expression do
      Tempo.Calendar.default()}
   end
 
-  defp plain_anchor(%{kind: :solar_term, count: term, day: 1}) do
+  defp plain_anchor(%{kind: :solar_term, calendar: calendar, count: term, day: 1}) do
     case solar_term_name(term) do
-      {:ok, name} -> {:ok, [event: name], Tempo.Calendar.default()}
+      {:ok, name} -> {:ok, [event: name], calendar}
       :error -> :none
     end
   end

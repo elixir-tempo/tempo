@@ -125,6 +125,23 @@ defmodule Tempo.EventTest do
                [~o"2024-03-31", ~o"2025-04-20", ~o"2026-04-05"]
     end
 
+    test "in a recurrence of another calendar is its day in that calendar, reckoned at its meridian" do
+      # Qingming 1972 fell on the 4th at Hanoi's meridian and the 5th at Beijing's.
+      for {calendar, day} <- [
+            {Calendrical.Vietnamese, ~D[1972-04-04]},
+            {Calendrical.Chinese, ~D[1972-04-05]}
+          ] do
+        {:ok, terms} =
+          ~o"P1Y"
+          |> Tempo.every!(select: [event: "qingming"], calendar: calendar)
+          |> Tempo.to_interval(within: ~o"1972")
+
+        assert [term] = IntervalSet.members(terms)
+        assert {:ok, %Date{calendar: ^calendar} = date} = Tempo.to_date(Interval.from(term))
+        assert Date.convert!(date, Calendar.ISO) == day
+      end
+    end
+
     test "a name no resolver knows is refused when it is read" do
       assert {:error, %Tempo.InvalidDateError{reason: {:unknown_event, "brigadoon"}}} =
                Tempo.from_iso8601("R/../P1Y/FL(brigadoon)eN")
