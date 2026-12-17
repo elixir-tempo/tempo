@@ -508,6 +508,25 @@ iex> Tempo.IntervalSet.map(in_2026, &Tempo.to_calendar!(&1, Calendar.ISO))
 
 **Why.** date-holidays writes Bangladesh's national days in the 1987 rules, in which each falls on the Gregorian day it is kept on: Victory Day, the 16th of December, is 2 Poush. The 2019 revision made it 1 Poush, so in either of the others the rule would fall a day late from 2019. A rule is a date of the calendar its dataset writes it in.
 
+### A Gregorian year filter on a date of another calendar (decision 112)
+
+**The question.** date-holidays keeps Ethiopia's Timkat as `julian 01-06 in odd years`, its odd years Gregorian. A rule of another calendar is a recurrence in that calendar's years, so which years does the filter count?
+
+**The alternatives.** Count the calendar's years from the fixed offset at which the date falls in a Gregorian year, and refuse a date whose Gregorian year moves; or keep the Gregorian years as a second expression, the recurrence intersected with them.
+
+**The choice.** The first. The offset is checked in every year of the rule, years 1 to 9999 where it has no end.
+
+```elixir
+iex> {:ok, timkat} = Tempo.DateRule.parse("julian 01-06 in odd years")
+iex> timkat
+~o"R/..o/P1Y/FL1M6DN[u-ca=julian]"
+iex> {:ok, in_years} = Tempo.to_interval(timkat, within: ~o"2026/2027")
+iex> Tempo.IntervalSet.map(in_years, &Tempo.to_calendar!(&1, Calendar.ISO))
+[~o"2027Y1M19D/2027Y1M19D"]
+```
+
+**Why.** It keeps one expression in one calendar, a plain recurrence its readers and writers already handle. The Julian 6th of January falls in the Gregorian year of its own number in every year from 1 to 9999, so an odd Gregorian year is an odd Julian one. Where a date's Gregorian year moves, as the Julian 25th of December's does and every Islamic date's, no filter of the calendar's years is the same, and the rule is refused rather than read as another.
+
 ## Seasons
 
 ISO 8601-2 numbers seasons: 21 to 24 are spring, summer, autumn and winter, and 25 to 32 the same seasons of the northern and southern hemispheres. Spring is March to May in the north and September to November in the south.

@@ -8,6 +8,8 @@
 
 * `Tempo.DateRule.parse/2` reads an observed day or a weekday gate on a date stepped from another (`1 day before chinese 5-01 solarterm and if Saturday then previous Friday`), applied to the day stepped to.
 
+* `Tempo.DateRule.parse/2` reads a Gregorian year filter or cadence on a Julian or Bangla date (`julian 01-06 in odd years`) as one of the calendar's years, where the date keeps to one Gregorian year (decision 112). A date whose Gregorian year moves is refused by name.
+
 ### Fixed
 
 * An event selected in a recurrence of another calendar (`Tempo.every(~o"P1Y", select: [event: "qingming"], calendar: Calendrical.Vietnamese)`) is its day in that calendar; its Gregorian month and day were read as that calendar's.

@@ -241,6 +241,39 @@ defmodule Tempo.DateRuleTest do
       assert written("03-02 in even years") == "R/..e/P1Y/FL3M2DN"
     end
 
+    test "Gregorian years on a date of another calendar that keeps to one, in its own years" do
+      # The Julian 6th of January falls in the Gregorian year of its number.
+      assert written("julian 01-06 in odd years") == "R/..o/P1Y/FL1M6DN[u-ca=julian]"
+
+      assert written("julian 01-06 every 4 years since 1902") ==
+               "R/{1902Y/..}/P4Y/FL1M6DN[u-ca=julian]"
+
+      assert dates_in("julian 01-06 in odd years", 2027) == {:ok, ["2027-01-19"]}
+      assert dates_in("julian 01-06 in odd years", 2026) == {:ok, []}
+      assert dates_in("julian 08-30 every 4 years since 1903", 2027) == {:ok, ["2027-09-12"]}
+      assert dates_in("julian 08-30 every 4 years since 1903", 2026) == {:ok, []}
+
+      # 1 Boishakh 1433 is in 2026, so an even Gregorian year is an odd Bangla one.
+      assert written("bengali-revised 1-1 in even years") ==
+               "R/..o/P1Y/FL1M1DN[u-ca=bangla-1987]"
+
+      assert written("bengali-revised 1-1 every 4 years since 2020") ==
+               "R/{1427Y/..}/P4Y/FL1M1DN[u-ca=bangla-1987]"
+    end
+
+    test "Gregorian years on a date whose Gregorian year moves are refused by name" do
+      # The Julian 25th of December falls in January now and in December before 1100.
+      for rule <- ["julian 12-25 in even years", "1 Ramadan every 2 years since 2000"] do
+        assert {:error,
+                %ParseError{reason: "a year filter on a date of another calendar that" <> _}} =
+                 DateRule.parse(rule)
+      end
+
+      assert {:error,
+              %ParseError{reason: "a year filter on a date of another calendar is not read yet"}} =
+               DateRule.parse("julian 01-06 in leap years")
+    end
+
     test "on some weekdays" do
       assert written("02-01 on Monday, Tuesday") == "R/../P1Y/FL2M1D{1..2}KN"
       assert written("12-26 not on Friday, Monday") == "R/../P1Y/FL12M26D{2..4,6..7}KN"

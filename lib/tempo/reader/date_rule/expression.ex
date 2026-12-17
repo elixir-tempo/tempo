@@ -60,6 +60,14 @@ defmodule Tempo.Reader.DateRule.Expression do
     :calendar_year
   ]
 
+  # The kinds of date whose Gregorian year is found by converting its month
+  # and day, each in microseconds (a Persian year, found from its equinox,
+  # takes a hundred times as long), and the years checked for an open end
+  # of a rule's years: ISO 8601's four-digit years from 1, as a calendar
+  # with no year 0 (`Calendrical.Julian`) numbers 1 BC the year before 1.
+  @dated_kinds [:julian, :bangla, :islamic]
+  @four_digit_years {1, 9999}
+
   @doc false
   @spec build(map(), keyword()) :: {:ok, Tempo.t()} | {:error, String.t() | Exception.t()}
   def build(%{no_date: true}, _options) do
@@ -675,8 +683,68 @@ defmodule Tempo.Reader.DateRule.Expression do
     with {:ok, filter} <- domain_filter(plan),
          {:ok, ranges} <- active_ranges(plan),
          {:ok, cadence} <- domain_cadence(plan, ranges) do
-      {:ok, %{ranges: ranges, filter: filter, cadence: cadence}}
+      year_offset(%{ranges: ranges, filter: filter, cadence: cadence}, plan)
     end
+  end
+
+  # A year filter or a cadence counts Gregorian years, as date-holidays
+  # does. On a date of another calendar that falls in the Gregorian year a
+  # fixed number of years from its own, in every year of the rule, it counts
+  # the calendar's years from that offset (decision 112); a date whose
+  # Gregorian year moves is refused when its members are built.
+  defp year_offset(%{filter: filter, cadence: cadence} = domain, %{kind: kind} = plan)
+       when filter in [nil, :even, :odd] and (not is_nil(filter) or cadence != 1) and
+              kind in @dated_kinds and not is_map_key(plan, :steps) do
+    case fixed_offset(domain.ranges, plan) do
+      {:ok, offset} -> {:ok, Map.put(domain, :year_offset, offset)}
+      :varies -> {:ok, Map.put(domain, :year_offset, :varies)}
+    end
+  end
+
+  defp year_offset(domain, _plan) do
+    {:ok, domain}
+  end
+
+  defp fixed_offset(ranges, plan) do
+    offsets =
+      ranges
+      |> Enum.map(&offset_through(&1, plan))
+      |> Enum.uniq()
+
+    case offsets do
+      [{:ok, offset}] -> {:ok, offset}
+      _varies -> :varies
+    end
+  end
+
+  # The offset of the date's own year from the Gregorian year it falls in,
+  # when it is the same in every year of the range.
+  defp offset_through({from, to}, %{calendar: calendar, month: month, day: day}) do
+    {first, last} = @four_digit_years
+    from = from || first
+    to = to || last
+    offset = own_offset(own_year_in(from, calendar), calendar, month, day)
+    own_years = (from + offset)..(to + offset)//1
+
+    if Enum.all?(own_years, &(own_offset(&1, calendar, month, day) == offset)) do
+      {:ok, offset}
+    else
+      :varies
+    end
+  end
+
+  # The year of the calendar in the middle of a Gregorian year, whose date
+  # gives the offset every other year is checked against.
+  defp own_year_in(year, calendar) do
+    days = Tempo.Calendar.iso_days(Tempo.Calendar.default(), year, 7, 1)
+    {own, _month, _day} = Tempo.Calendar.date(calendar, days)
+    own
+  end
+
+  defp own_offset(year, calendar, month, day) do
+    days = Tempo.Calendar.iso_days(calendar, year, month, day)
+    {gregorian, _month, _day} = Tempo.Calendar.date(Tempo.Calendar.default(), days)
+    year - gregorian
   end
 
   defp one_year_only(plan) do
@@ -1311,6 +1379,22 @@ defmodule Tempo.Reader.DateRule.Expression do
     end
   end
 
+  # A filter or a cadence of Gregorian years is one of the calendar's years
+  # the date's fixed offset on: an even Gregorian year is an odd Julian one
+  # where the date falls a year apart.
+  defp domain_of_calendar(%{year_offset: offset} = domain, _shape, _calendar)
+       when is_integer(offset) do
+    ranges = Enum.map(domain.ranges, &offset_range(&1, offset))
+    filter = offset_filter(domain.filter, offset)
+
+    {:ok, %{Map.delete(domain, :year_offset) | ranges: ranges, filter: filter}}
+  end
+
+  defp domain_of_calendar(%{year_offset: :varies}, _shape, _calendar) do
+    {:error,
+     "a year filter on a date of another calendar that falls in no fixed Gregorian year is not read"}
+  end
+
   defp domain_of_calendar(%{filter: filter, cadence: cadence}, _shape, _calendar)
        when not is_nil(filter) or cadence != 1 do
     {:error, "a year filter on a date of another calendar is not read yet"}
@@ -1320,6 +1404,34 @@ defmodule Tempo.Reader.DateRule.Expression do
     with {:ok, ranges} <- reduce_ok(ranges, &range_in(&1, shape, calendar)) do
       {:ok, %{domain | ranges: Enum.reject(ranges, &empty_range?/1)}}
     end
+  end
+
+  defp offset_range({from, to}, offset) do
+    {offset_year(from, offset), offset_year(to, offset)}
+  end
+
+  defp offset_year(nil, _offset) do
+    nil
+  end
+
+  defp offset_year(year, offset) do
+    year + offset
+  end
+
+  defp offset_filter(filter, offset) when filter in [:even, :odd] and rem(offset, 2) != 0 do
+    other_parity(filter)
+  end
+
+  defp offset_filter(filter, _offset) do
+    filter
+  end
+
+  defp other_parity(:even) do
+    :odd
+  end
+
+  defp other_parity(:odd) do
+    :even
   end
 
   defp range_in({from, to}, shape, calendar) do

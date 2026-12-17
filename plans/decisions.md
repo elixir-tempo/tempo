@@ -1176,3 +1176,13 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-11-16, the user's).** Options 1, (a) and (i). With no options both functions are as they were.
 
 * **State.** Built 2026-11-16. `Tempo.Measure.between/3` counts the calendar's units by stepping `Tempo.Shift.shift/3` from the start (a guess from each unit's average length, adjusted until one more would pass the end), in the start's zone, and the clock's as the elapsed time left, a fraction of a second kept to its precision; weeks only where `:largest` or `:smallest` is a week, as Temporal counts them; a calendar unit between values with no year is `:needs_a_year`. `canonical/2` stops each chain at `:largest`, and refuses one finer than a month for a duration with months. `test/tempo/difference_units_test.exs`.
+
+## 112. A Gregorian year filter on a date of another calendar
+
+* **Question.** date-holidays 4.0.1 writes Ethiopia's and Eritrea's feasts as Julian dates kept in some Gregorian years (`julian 01-06 in odd years`, `julian 08-29 every 4 years since 1901`). A rule of another calendar is a recurrence in that calendar's years (one expression, one calendar), so which years does such a filter count?
+
+* **Context.** Asked 2026-12-17 for tempo_holidays' move to date-holidays 4.0.1, whose 3.38.0 rules for these feasts were Gregorian. `Tempo.DateRule.parse/2` brought a `since` and a `prior to` into the calendar's years and refused a year filter or a cadence on another calendar. The options were (A) count the calendar's years from the fixed offset at which the date falls in a Gregorian year, refusing a date whose Gregorian year moves, or (B) keep the Gregorian years as a second expression, the recurrence intersected with them, exact for any calendar but no longer a plain recurrence.
+
+* **Decision (2026-12-17, the user's).** Option A.
+
+* **State.** Built 2026-12-17 in `Tempo.Reader.DateRule.Expression`: for a Julian, Bangla or Islamic month and day with no step, the offset of the date's own year from the Gregorian year it falls in is checked in every year of the rule, years 1 to 9999 for an open end (1, as `Calendrical.Julian` has no year 0); where it is fixed, the ranges move by it and an even or odd filter flips for an odd offset. A date whose Gregorian year moves (`julian 12-25`, any Islamic date) is refused by name. A Persian date (each year found from its equinox, a hundred times slower to check), a Hebrew or lunisolar date, a stepped date and a leap-year filter keep the error that they are not read yet. All 45 Ethiopian and Eritrean fixture dates of date-holidays 4.0.1 match. `test/tempo/date_rule_test.exs`.
