@@ -6,6 +6,8 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 ## Open
 
+* [ ] **Review how a span of one period is shown** — `Tempo.to_interval(~o"2026Y12M25D")` inspects and writes as `2026Y12M25D/2026Y12M25D` (asked 2026-12-18, from tempo_holidays' materialised days). The laws make it a span, a different expression from the day, written as read ("June through June"), but `plans/architecture-redesign.md` (section 5, line 260) also says `inspect/1` shows such a span as the period with a note that it is an interval, which was never built; decide between that, writing the end shortened (`2026Y12M25D/25D`, which reads back to the same span), or keeping the full form.
+
 * [ ] **Review a `:matching` option for `drop_when/2`** — asked 2026-12-18 by tempo_holidays: `Tempo.RecurrenceSet.drop_when(member, falls_on: what, matching: [:substitute])` would drop an occurrence only where one of `what` starts at its start and holds the same values under the listed metadata keys, so a substitute day never repeats a holiday's own day, as in date-holidays. It would fix 28 conformance checks (Malaysia's Chinese New Year 2023, Kazakhstan's Nauryz 2026, Spain's substitutes); the cases and the data are in tempo_holidays' `plans/repeated-holidays.md`.
   tempo_holidays proposes the contract `matching: [keys]`: the same start and the same value under each key, an absent key equal to an absent key, `[]` or omitted as in 2.9; cases Kazakhstan 2026 (23 March twice), Malaysia 2023 (23 January twice), NSW 2028 (25 April once).
 
