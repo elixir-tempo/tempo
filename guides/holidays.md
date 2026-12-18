@@ -119,7 +119,7 @@ Holidays derived from a computed one are rules too. Good Friday is the last Frid
 
 ```elixir
 iex> Tempo.to_interval(~o"R/../P1Y/FLLL(easter)eN/-P7DN5K-1IN", within: ~o"2026/2027")
-{:ok, ~o"{2026Y4M3D/2026Y4M3D,2027Y3M26D/2027Y3M26D}"}
+{:ok, ~o"{2026Y4M3D,2027Y3M26D}"}
 ```
 
 The [holiday cookbook](./holiday-cookbook.md) has many more, by territory.

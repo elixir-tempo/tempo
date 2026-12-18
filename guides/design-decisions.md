@@ -150,6 +150,24 @@ iex> Tempo.to_interval(~o"12M/2M", within: ~o"2026")
 
 **Why.** A window is documented to place an expression with no year, and an interval is one. Its end is the next reading after its start, so a night shift ends the morning after and December to February the February after.
 
+### A span of one period (decision 115)
+
+**The question.** A day made an interval is the span of the day. How is it shown and written?
+
+**The alternatives.** Its two ends, `2026Y12M25D/2026Y12M25D`; the end shortened, `2026Y12M25D/25D`; a start and a duration, `2026Y12M25D/P1D`; the period, `2026Y12M25D`; or a value returned in place of the span.
+
+**The choice.** `inspect/1` shows the period, for the whole expression and for each member of a set. `Tempo.to_iso8601/1` writes the span in full, and `Tempo.to_interval/2` still returns it.
+
+```elixir
+iex> Tempo.to_interval(~o"2026-12-25")
+{:ok, ~o"2026Y12M25D"}
+iex> {:ok, christmas} = Tempo.to_interval(~o"R/2026-12-25/P1Y/FL12M25DN", within: ~o"2026/2027")
+iex> christmas
+~o"{2026Y12M25D,2027Y12M25D}"
+```
+
+**Why.** The shortest form is what a reader expects to see, and the span is the one its start makes as an interval, so what is shown, read and made an interval, is the span again. Text that is stored or exchanged must read back as the span itself, so `to_iso8601/1` keeps both ends. A recurrence's interval is shown in full, since a recurrence of a value is not one, and so is a span the reader would not take as a value, such as one over an hour the clock skips.
+
 ### A member dropped where another starts (decision 114)
 
 **The question.** A holiday given by two rules, as New South Wales gives Anzac Day, falls twice on one day. How is it kept once, and what counts as the same day?
@@ -492,7 +510,7 @@ iex> eid = Tempo.every!(~o"P1Y", select: [month: 10, day: 1], calendar: Calendri
 iex> national_day = Tempo.every!(~o"P1Y", select: [month: 9, day: 23])
 iex> {:ok, holidays} = Tempo.RecurrenceSet.new([national_day, eid])
 iex> Tempo.to_interval(holidays, within: ~o"2026")
-{:ok, ~o"{2026Y3M20D/2026Y3M20D,2026Y9M23D/2026Y9M23D}"}
+{:ok, ~o"{2026Y3M20D,2026Y9M23D}"}
 ```
 
 **Why.** The rule stays whole: every span the set gives is in the set's calendar, so one calendar to an expression holds where it matters, in the spans a caller sees. Converting an endless rule had been refused, since its occurrences cannot all be listed; read this way it needs none listed, and every rule converts. What such a set cannot have is ISO 8601 text, since a member's own calendar would be written inside the expression, and the writer says so.
@@ -540,7 +558,7 @@ iex> Tempo.to_iso8601(passover)
 iex> {:ok, victory_day} = Tempo.DateRule.parse("bengali-revised 9-2")
 iex> {:ok, in_2026} = Tempo.to_interval(victory_day, within: ~o"2026")
 iex> Tempo.IntervalSet.map(in_2026, &Tempo.to_calendar!(&1, Calendar.ISO))
-[~o"2026Y12M16D/2026Y12M16D"]
+[~o"2026Y12M16D"]
 ```
 
 **Why.** date-holidays writes Bangladesh's national days in the 1987 rules, in which each falls on the Gregorian day it is kept on: Victory Day, the 16th of December, is 2 Poush. The 2019 revision made it 1 Poush, so in either of the others the rule would fall a day late from 2019. A rule is a date of the calendar its dataset writes it in.
@@ -559,7 +577,7 @@ iex> timkat
 ~o"R/..o/P1Y/FL1M6DN[u-ca=julian]"
 iex> {:ok, in_years} = Tempo.to_interval(timkat, within: ~o"2026/2027")
 iex> Tempo.IntervalSet.map(in_years, &Tempo.to_calendar!(&1, Calendar.ISO))
-[~o"2027Y1M19D/2027Y1M19D"]
+[~o"2027Y1M19D"]
 ```
 
 **Why.** It keeps one expression in one calendar, a plain recurrence its readers and writers already handle. The Julian 6th of January falls in the Gregorian year of its own number in every year from 1 to 9999, so an odd Gregorian year is an odd Julian one. Where a date's Gregorian year moves, as the Julian 25th of December's does and every Islamic date's, no filter of the calendar's years is the same, and the rule is refused rather than read as another.

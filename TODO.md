@@ -6,9 +6,6 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 ## Open
 
-* [ ] **Write a span of one period as that period** — `Tempo.to_interval(~o"2026Y12M25D")` inspects and writes as `2026Y12M25D/2026Y12M25D`; a user expects the shortest form, `~o"2026Y12M25D"`. Decided 2026-12-18 (the user): print only — `inspect/1` and `Tempo.to_iso8601/1` write a span of exactly one period of its ends' resolution as that period, as `plans/architecture-redesign.md` (line 260) planned, and `to_interval/2` keeps returning the span.
-  The printed text then reads back as the value: the same extent (`Tempo.relation/2` gives `:equals`) but not `==`; record it as a decision, and check the guides' expected output and `guides.json` for one-period spans. Rejected: returning the value from `to_interval/2` (revises the law that a value and its span are different expressions), the shortened end `2026Y12M25D/25D`, and `2026Y12M25D/P1D`.
-
 * [ ] **Review a `:matching` option for `drop_when/2`** — asked 2026-12-18 by tempo_holidays: `Tempo.RecurrenceSet.drop_when(member, falls_on: what, matching: [:substitute])` would drop an occurrence only where one of `what` starts at its start and holds the same values under the listed metadata keys, so a substitute day never repeats a holiday's own day, as in date-holidays. It would fix 28 conformance checks (Malaysia's Chinese New Year 2023, Kazakhstan's Nauryz 2026, Spain's substitutes); the cases and the data are in tempo_holidays' `plans/repeated-holidays.md`.
   tempo_holidays proposes the contract `matching: [keys]`: the same start and the same value under each key, an absent key equal to an absent key, `[]` or omitted as in 2.9; cases Kazakhstan 2026 (23 March twice), Malaysia 2023 (23 January twice), NSW 2028 (25 April once).
 
@@ -67,6 +64,8 @@ The engine's cost is in the placing of values. A `%Tempo{}` holds its units as w
 * [ ] **Revisit the calendar adapter.** Every calendar question goes through `Tempo.Calendar`, and `test/tempo/calendar_surface_test.exs` holds the library to it; what the adapter itself still knows (the `Calendar.ISO` table, the Gregorian for a solar term, Easter and the registry lookup by name) is left as it is for now (2026-10-14).
 
 ## Done
+
+* [x] **Write a span of one period as that period** — `inspect/1` shows it as the period; `Tempo.to_iso8601/1` writes it in full (decision 115). 2026-12-18.
 
 * [x] **Calendars are modules, never CLDR types** — global rule 10: `Tempo.Event.date/3`, `Tempo.Duration.compare/3` and `Tempo.from_iso8601/2` refuse a calendar that is no module, guarded by `Tempo.Credo.CldrCalendarType` and `test/tempo/calendar_conformance_test.exs`. 2026-12-02, v2.7.0.
 

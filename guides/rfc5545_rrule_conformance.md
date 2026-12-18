@@ -102,7 +102,7 @@ A rule takes from its start what it does not say: a weekly rule with no `BYDAY` 
 ```elixir
 iex> Tempo.RRule.parse!("FREQ=YEARLY;BYWEEKNO=20", from: ~o"2026-05-11")
 ...> |> Enum.take(2)
-[~o"2026Y20W1K/20W1K", ~o"2027Y20W1K/20W1K"]
+[~o"2026Y20W1K", ~o"2027Y20W1K"]
 ```
 
 > *"The **Monday of week 20**, the start being a Monday."*
@@ -116,11 +116,11 @@ An occurrence is as long as its start is precise: a day for a date, which is the
 ```elixir
 iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01")
 ...> |> Enum.take(1)
-[~o"2026Y6M1D/2026Y6M1D"]
+[~o"2026Y6M1D"]
 
 iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01T10")
 ...> |> Enum.take(1)
-[~o"2026Y6M1DT10H/T11H"]
+[~o"2026Y6M1DT10H"]
 
 iex> Tempo.RRule.parse!("FREQ=DAILY", from: ~o"2026-06-01T10:00", duration: ~o"PT45M")
 ...> |> Enum.take(1)

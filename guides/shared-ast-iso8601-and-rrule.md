@@ -39,7 +39,7 @@ iex> Tempo.RRule.to_string(from_iso)
 {:ok, "FREQ=MONTHLY;BYDAY=2MO"}
 
 iex> Enum.take(from_iso, 3)
-[~o"2026Y1M12D/2026Y1M12D", ~o"2026Y2M9D/2026Y2M9D", ~o"2026Y3M9D/2026Y3M9D"]
+[~o"2026Y1M12D", ~o"2026Y2M9D", ~o"2026Y3M9D"]
 ```
 
 > *"The **second Monday** of **every month** from the start of 2026 — read from either notation, written to either, and walked as one."*

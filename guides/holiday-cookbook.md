@@ -31,7 +31,7 @@ Other markers: `nD` a day of the month, `nO` a day of the year, `nW` a week; `(n
 
 ```elixir
 iex> Tempo.to_interval(~o"R/../P1Y/FL11M4K4IN", within: ~o"2026")
-{:ok, ~o"{2026Y11M26D/2026Y11M26D}"}
+{:ok, ~o"{2026Y11M26D}"}
 
 iex> Tempo.RRule.to_string(~o"R/../P1Y/FL11M4K4IN")
 {:ok, "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH"}
@@ -107,7 +107,7 @@ The equinoxes and solstices come from `Astro`; the 24 East Asian solar terms and
 
 ```elixir
 iex> Tempo.to_interval(~o"R/../P1Y/FL(qingming)eN", within: ~o"2026")
-{:ok, ~o"{2026Y4M5D/2026Y4M5D}"}
+{:ok, ~o"{2026Y4M5D}"}
 ```
 
 | Rule type | Holiday (rule in English) | Tempo | RRULE |
@@ -127,7 +127,7 @@ A holiday defined in another calendar is the same selection, made **in that cale
 ```elixir
 iex> {:ok, rosh_hashanah} = Tempo.to_interval(~o"R/../P1Y/FL1M1DN[u-ca=hebrew]", within: ~o"2026")
 iex> Tempo.IntervalSet.map(rosh_hashanah, &Tempo.to_calendar!(&1, Calendrical.Gregorian))
-[~o"2026Y9M12D/2026Y9M12D[u-ca=gregorian]"]
+[~o"2026Y9M12D[u-ca=gregorian]"]
 ```
 
 > *"The **first day of the Hebrew year**, within the Gregorian year 2026: the 12th of September."*
@@ -172,7 +172,7 @@ Many holidays are *observed* on a nearby workday when they land on a weekend —
 ```elixir
 iex> {:ok, new_years} = Tempo.to_interval(~o"R/../P1Y/FL1M1DN", within: ~o"2028/2030")
 iex> Tempo.IntervalSet.map(new_years, &Tempo.nearest_workday(&1, :US))
-[ok: ~o"2027Y12M31D/2027Y12M31D", ok: ~o"2029Y1M1D/2029Y1M1D", ok: ~o"2030Y1M1D/2030Y1M1D"]
+[ok: ~o"2027Y12M31D", ok: ~o"2029Y1M1D", ok: ~o"2030Y1M1D"]
 ```
 
 > *"New Year's Day is the 1st of January, **observed on the nearest workday**: 2028's is a Saturday, and is observed on Friday the 31st of December 2027."*
@@ -183,7 +183,7 @@ An observed day that is always on one side can be the rule itself, with a window
 
 ```elixir
 iex> Tempo.to_interval(~o"R/../P1Y/FLLL1M1D6KN/-P7DN5K1IN", within: ~o"2027")
-{:ok, ~o"{2027Y12M31D/2027Y12M31D}"}
+{:ok, ~o"{2027Y12M31D}"}
 ```
 
 ## Year gates — the recurrence domain (`{…}` and `^`)

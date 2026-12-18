@@ -34,7 +34,7 @@ What is *written* is read as it is said aloud (law 9):
 
 * Docs say an interval as it is written: dates by their first and last day, inclusively ("the 15th through the 20th", `2026-06-15/2026-06-20`), and times of day as a range that stops where its end begins ("nine to five", `T09/T17`).
 
-The reader makes the half-open bound and the writer writes a span back as it was read, an end with a time of day from its hour (`2026Y1M5DT9H15M/T9H30M`). `Tempo.to_interval(~o"2026-06")` is therefore `~o"2026-06/2026-06"`, June through June.
+The reader makes the half-open bound and the writer writes a span back as it was read, an end with a time of day from its hour (`2026Y1M5DT9H15M/T9H30M`). `Tempo.to_interval(~o"2026-06")` is therefore the span June through June; `inspect/1` shows a span of exactly one period, the one its start makes as an interval, as that period (`~o"2026Y6M"`) as a whole expression or a set member (decision 115), while `Tempo.to_iso8601/1` writes every span in full.
 
 ISO 8601 leaves the reading of a reduced-precision end open; law 9 follows the weight of its examples (decision 85).
 

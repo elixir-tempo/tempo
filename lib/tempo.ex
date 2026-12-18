@@ -436,6 +436,9 @@ defmodule Tempo do
 
   A span is written as it was read (law 9): an end that was abbreviated is
   abbreviated again, and a date end is the date the interval runs through.
+  Every span is written in full, so the text reads back as the span:
+  `inspect/1` alone shows a span of one period as that period (decision
+  115).
 
   ### Arguments
 
@@ -1089,6 +1092,10 @@ defmodule Tempo do
   by the `:within` window if one is given. A recurrence, a set and a value
   with a set, a mask or a group in a unit are a set of the spans of their
   members, in order.
+
+  A span of one period is shown by `inspect/1` as that period: the month as
+  an interval is the span June through June, shown `~o"2026Y6M"` and written
+  `2026Y6M/2026Y6M` by `to_iso8601/1` (decision 115).
 
   ### Arguments
 

@@ -1207,3 +1207,13 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built 2026-12-18: `drop: [falls_on: what]` in `Tempo.Conditions`, `drop_when/2` in `Tempo.RecurrenceSet`. The three constructors raise `ArgumentError` for a member whose condition reads metadata. `test/tempo/recurrence_set_test.exs` holds the New South Wales case over 2028 and 2020, a set with conditional members as `:falls_on`, a condition wrapped, and the refusals; the holiday cookbook shows Anzac Day.
 
+## 115. A span of one period is written as that period
+
+* **Question.** `Tempo.to_interval(~o"2026Y12M25D")` is the span of the day and was written `2026Y12M25D/2026Y12M25D`, and an hour `2026Y6M15DT10H/T11H`; a user expects the shortest form, `2026Y12M25D`. How is a span of one period written?
+
+* **Context.** Asked 2026-12-18 from tempo_holidays' materialised days. The options were writing it as the period (`plans/architecture-redesign.md` section 5 planned `inspect/1` so, never built); returning the value from `to_interval/2`, which revises the law that a value and its span are different expressions; the shortened end `2026Y12M25D/25D`; and a start and a duration, `2026Y12M25D/P1D`, which reads back as another form.
+
+* **Decision (2026-12-18, the user's).** Print only, and in `inspect/1` only: it shows the period; `Tempo.to_iso8601/1` writes the span in full and `to_interval/2` returns it as before. What is shown reads back as the value, with the same extent but not `==` to the span. Narrowed from `to_iso8601/1` as well when tempo_sql was found to store `to_iso8601/1` text (`Tempo.SQL.Meta.encode_interval/1`), which would have read back a stored one-period span as a value.
+
+* **State.** Built 2026-12-18: `Tempo.Writer.inspected/1`, which the `Inspect` implementation calls, shows a span as its start when its start is one the reader takes (`Tempo.Validate`) and its spans are that one span, as the whole expression and as a member of a set or an exclusion. A recurrence's interval is shown in full (`R/2023Y9M3D` is not a recurrence), as is a span over an hour the zone's clock skips (`T02/T04` on a spring change), a span whose ends are qualified differently, and any span longer than its start. `test/tempo/inspect_test.exs` holds each case.
+

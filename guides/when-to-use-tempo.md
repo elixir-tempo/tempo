@@ -28,7 +28,7 @@ Scheduling ("this meeting from 2pm to 3pm"), availability ("free during work hou
 iex> work = ~o"2026-06-15T09/2026-06-15T17"
 iex> busy = Tempo.IntervalSet.new!([~o"2026-06-15T10/2026-06-15T11", ~o"2026-06-15T14/2026-06-15T15"])
 iex> Tempo.difference(work, busy)
-{:ok, ~o"{2026Y6M15DT9H/T10H,2026Y6M15DT11H/T14H,2026Y6M15DT15H/T17H}"}
+{:ok, ~o"{2026Y6M15DT9H,2026Y6M15DT11H/T14H,2026Y6M15DT15H/T17H}"}
 ```
 
 > *"The **workday minus** the busy periods is the time that is **free**."*

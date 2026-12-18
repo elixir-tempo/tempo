@@ -138,16 +138,16 @@ iex> Tempo.explain(~o"2026-06")
 
 ```elixir
 iex> Tempo.to_interval(~o"2026-06")
-{:ok, ~o"2026Y6M/2026Y6M"}
+{:ok, ~o"2026Y6M"}
 
 iex> Tempo.to_interval(~o"2026-06-15T10")
-{:ok, ~o"2026Y6M15DT10H/T11H"}
+{:ok, ~o"2026Y6M15DT10H"}
 
 iex> Tempo.at_resolution(~o"2026-06", :day)
 {:ok, ~o"2026Y6M1D"}
 ```
 
-Every Tempo value *is* an interval, and `to_interval/2` writes it as one at the value's own resolution: June is from June through June, and ten o'clock is from ten to eleven. `at_resolution/2` gives the first day, hour or minute of a value when that is what you are after.
+Every Tempo value *is* an interval, and `to_interval/2` makes it one at the value's own resolution: June is from June through June, and ten o'clock is from ten to eleven. `inspect/1` shows a span of one period as that period, so each prints as the value it came from; `Tempo.to_iso8601/1` writes both ends. `at_resolution/2` gives the first day, hour or minute of a value when that is what you are after.
 
 ### How do I check a value's resolution?
 
@@ -575,7 +575,7 @@ iex> Enum.count(mondays)
 10
 
 iex> Enum.take(mondays, 2)
-[~o"2026Y6M1D/2026Y6M1D", ~o"2026Y6M8D/2026Y6M8D"]
+[~o"2026Y6M1D", ~o"2026Y6M8D"]
 ```
 
 > *"**Every Monday** from the 1st of June, **ten** times."*
@@ -648,7 +648,7 @@ iex> Tempo.IntervalSet.count(june)
 30
 
 iex> Enum.take(daily, 2)
-[~o"2026Y6M1D/2026Y6M1D", ~o"2026Y6M2D/2026Y6M2D"]
+[~o"2026Y6M1D", ~o"2026Y6M2D"]
 ```
 
 > *"**Every day** from the 1st of June, with no end: thirty of them **within June**, or as many as are taken."*
@@ -950,7 +950,7 @@ iex> {:ok, mutual} = Tempo.intersection(ada_free, grace_free)
 iex> mutual
 ...> |> Tempo.IntervalSet.members()
 ...> |> Enum.filter(&Tempo.at_least?(&1, ~o"PT1H"))
-[~o"2026Y6M15DT11H/T14H", ~o"2026Y6M15DT15H/T16H"]
+[~o"2026Y6M15DT11H/T14H", ~o"2026Y6M15DT15H"]
 ```
 
 > *"Ada's free time is the workday **minus** her busy periods. Grace's is the same. **Mutual** free time is the **intersection** of theirs. The windows worth offering are those **at least an hour** long."*
@@ -962,7 +962,7 @@ With real calendars, `ada` and `grace` come from `Tempo.ICal.parse_file/2` inste
 ```elixir
 iex> {:ok, slots} = Tempo.IntervalSet.slots(mutual, ~o"PT1H")
 iex> Tempo.IntervalSet.members(slots)
-[~o"2026Y6M15DT11H/T12H", ~o"2026Y6M15DT12H/T13H", ~o"2026Y6M15DT13H/T14H", ~o"2026Y6M15DT15H/T16H"]
+[~o"2026Y6M15DT11H", ~o"2026Y6M15DT12H", ~o"2026Y6M15DT13H", ~o"2026Y6M15DT15H"]
 ```
 
 > *"The mutual free time, **cut into hour-long slots**."*
@@ -974,7 +974,7 @@ Where the recipe above gives the free *windows*, `slots/3` cuts each into the sl
 ```elixir
 iex> candidates = [~o"2026-06-15T09/2026-06-15T10", ~o"2026-06-15T11/2026-06-15T12", ~o"2026-06-15T15/2026-06-15T16"]
 iex> Enum.filter(candidates, &Tempo.within?(&1, mutual))
-[~o"2026Y6M15DT11H/T12H", ~o"2026Y6M15DT15H/T16H"]
+[~o"2026Y6M15DT11H", ~o"2026Y6M15DT15H"]
 ```
 
 > *"A candidate is **bookable** when it is **within** the mutual free time."*

@@ -44,7 +44,7 @@ iex> Tempo.IntervalSet.count(set)
 12
 
 iex> Tempo.IntervalSet.first(set)
-~o"2025Y1M13D/2025Y1M13D"
+~o"2025Y1M13D"
 ```
 
 > *"The **recurrence** is the second Monday of every month from the start of 2025. Its **occurrences within 2025** are twelve days, the first the 13th of January."*
@@ -55,7 +55,7 @@ For ad-hoc use, `Enum.take/2` and `Stream.take/2` work directly on the recurrenc
 
 ```elixir
 iex> Enum.take(recurrence, 3)
-[~o"2025Y1M13D/2025Y1M13D", ~o"2025Y2M10D/2025Y2M10D", ~o"2025Y3M10D/2025Y3M10D"]
+[~o"2025Y1M13D", ~o"2025Y2M10D", ~o"2025Y3M10D"]
 ```
 
 ### Pitfall

@@ -22,7 +22,7 @@ iex> Tempo.to_iso8601(thanksgiving)
 {:ok, "R/../P1Y/FL11M4K4IN"}
 
 iex> Tempo.to_interval(thanksgiving, within: ~o"2026")
-{:ok, ~o"{2026Y11M26D/2026Y11M26D}"}
+{:ok, ~o"{2026Y11M26D}"}
 ```
 
 > *"Thanksgiving is the **fourth Thursday in November**: in 2026, the 26th."*
@@ -55,7 +55,7 @@ A weekday is counted in a month (`2nd Monday in June`) or stepped to from a date
 ```elixir
 iex> {:ok, memorial_day} = Tempo.DateRule.parse("Monday before 06-01")
 iex> Tempo.to_interval(memorial_day, within: ~o"2026")
-{:ok, ~o"{2026Y5M25D/2026Y5M25D}"}
+{:ok, ~o"{2026Y5M25D}"}
 ```
 
 > *"Memorial Day is the **Monday before the 1st of June**, the last Monday of May: in 2026, the 25th."*
@@ -79,7 +79,7 @@ A step is an ISO 8601-2 window off the date it steps from, with the weekday sele
 ```elixir
 iex> {:ok, good_friday} = Tempo.DateRule.parse("easter -2")
 iex> Tempo.to_interval(good_friday, within: ~o"2026")
-{:ok, ~o"{2026Y4M3D/2026Y4M3D}"}
+{:ok, ~o"{2026Y4M3D}"}
 ```
 
 > *"Good Friday is **two days before Easter**: in 2026, the 3rd of April."*
@@ -102,7 +102,7 @@ An equinox or a solstice is the day it falls on where the rule says, `in` a time
 ```elixir
 iex> {:ok, autumnal_equinox_day} = Tempo.DateRule.parse("september equinox in Asia/Tokyo")
 iex> Tempo.to_interval(autumnal_equinox_day, within: ~o"2026")
-{:ok, ~o"{2026Y9M23D/2026Y9M23D}"}
+{:ok, ~o"{2026Y9M23D}"}
 ```
 
 > *"Autumnal Equinox Day is the day of the **September equinox in Tokyo**: in 2026, the 23rd."*
@@ -127,7 +127,7 @@ A date in the Islamic, Hebrew, Persian, Julian, Chinese, Korean, Vietnamese or B
 iex> {:ok, passover} = Tempo.DateRule.parse("15 Nisan")
 iex> {:ok, in_2026} = Tempo.to_interval(passover, within: ~o"2026")
 iex> Tempo.IntervalSet.map(in_2026, &Tempo.to_calendar!(&1, Calendar.ISO))
-[~o"2026Y4M2D/2026Y4M2D"]
+[~o"2026Y4M2D"]
 ```
 
 > *"Passover begins on the **15th of Nisan**: in 2026, the 2nd of April."*
@@ -277,7 +277,7 @@ date-holidays keeps beside each rule the holiday around it: the years it was hel
 ```elixir
 iex> {:ok, new_years_day} = Tempo.DateRule.parse("01-01 and if sunday then next monday", observed: :moved)
 iex> Tempo.to_interval(new_years_day, within: ~o"2023")
-{:ok, ~o"{2023Y1M2D/2023Y1M2D}"}
+{:ok, ~o"{2023Y1M2D}"}
 ```
 
 > *"New Year's Day, **moved** to the Monday when it is a Sunday: in 2023, the 2nd of January in its place."*

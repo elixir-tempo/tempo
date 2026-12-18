@@ -14,7 +14,9 @@ defmodule Tempo.Writer do
 
   alias Tempo.Duration
   alias Tempo.Iso8601EncodeError
+  alias Tempo.Spans
   alias Tempo.Unit
+  alias Tempo.Validate
   alias Tempo.Zone
 
   @designators %{
@@ -48,10 +50,33 @@ defmodule Tempo.Writer do
   end
 
   def to_iso8601(%Tempo{} = expression) do
+    written(expression, :full)
+  end
+
+  @doc """
+  An expression or a duration as `inspect/1` shows it: as ISO 8601 text,
+  with a span of one period written as that period (decision 115).
+  """
+  @spec inspected(Tempo.t() | Duration.t()) ::
+          {:ok, String.t()} | {:error, Iso8601EncodeError.t()}
+  def inspected(%Duration{} = duration) do
+    to_iso8601(duration)
+  end
+
+  def inspected(%Tempo{form: {kind, members}} = expression)
+      when kind in [:all, :one] and not is_list(members) do
+    to_iso8601(expression)
+  end
+
+  def inspected(%Tempo{} = expression) do
+    written(expression, :shortest)
+  end
+
+  defp written(expression, mode) do
     with :ok <- written_conditions(expression),
          :ok <- one_frame(expression),
          {:ok, identifier} <- calendar_identifier(expression) do
-      {:ok, IO.iodata_to_binary([body(expression), suffix(expression, identifier)])}
+      {:ok, IO.iodata_to_binary([whole(expression, mode), suffix(expression, identifier)])}
     end
   end
 
@@ -120,11 +145,11 @@ defmodule Tempo.Writer do
   end
 
   def body(%Tempo{form: {:all, members}}) do
-    ["{", members(members), "}"]
+    ["{", members(members, :full), "}"]
   end
 
   def body(%Tempo{form: {:one, members}}) do
-    ["[", members(members), "]"]
+    ["[", members(members, :full), "]"]
   end
 
   def body(%Tempo{form: {:when, %Tempo{form: {:span, :open, :open}}, years: filter}}) do
@@ -133,6 +158,68 @@ defmodule Tempo.Writer do
 
   def body(%Tempo{form: {:when, member, years: filter}}) do
     [body(member), filter(filter)]
+  end
+
+  # The whole expression, or a member of a set. Shown by `inspect/1`, a span
+  # of exactly one period of its start's resolution is written as that
+  # period, where a value reads in its place (decision 115); a recurrence's
+  # interval stays an interval. `to_iso8601/1` writes every span in full.
+  defp whole(expression, :full) do
+    body(expression)
+  end
+
+  defp whole(%Tempo{form: {:span, from, to}} = span, :shortest) do
+    if one_period?(span, from, to) do
+      body(from)
+    else
+      body(span)
+    end
+  end
+
+  defp whole(%Tempo{form: {:all, members}}, :shortest) do
+    ["{", members(members, :shortest), "}"]
+  end
+
+  defp whole(%Tempo{form: {:one, members}}, :shortest) do
+    ["[", members(members, :shortest), "]"]
+  end
+
+  defp whole(expression, :shortest) do
+    body(expression)
+  end
+
+  # A span that is the one its start makes as an interval: `2026Y12M25D/
+  # 2026Y12M25D` is the day, `2026Y6M15DT10H/T11H` the hour. The start, read
+  # and made an interval, is the span again. A start the reader refuses (an
+  # hour the zone's clock skips, which `T02/T04` over the change covers) and
+  # ends qualified differently are written as they are.
+  defp one_period?(
+         span,
+         %Tempo{form: {:value, _}, qualifications: qualifications} = from,
+         %Tempo{form: {:value, _}, qualifications: qualifications}
+       ) do
+    start = %{from | calendar: span.calendar, zone: span.zone}
+    match?({:ok, _}, Validate.run(start)) and made_from?(Spans.spans(start), span)
+  end
+
+  defp one_period?(_span, _from, _to) do
+    false
+  end
+
+  defp made_from?({:ok, spans}, span) do
+    same_span?(Enum.take(spans, 2), span)
+  end
+
+  defp made_from?({:error, _}, _span) do
+    false
+  end
+
+  defp same_span?([%Tempo{form: form}], %Tempo{form: form}) do
+    true
+  end
+
+  defp same_span?(_spans, _span) do
+    false
   end
 
   # ── Units ─────────────────────────────────────────────────────────────
@@ -586,18 +673,18 @@ defmodule Tempo.Writer do
     ["/F", "L", selection(parts), "N"]
   end
 
-  defp members(members) do
+  defp members(members, mode) do
     members
-    |> Enum.map(&member/1)
+    |> Enum.map(&member(&1, mode))
     |> Enum.intersperse(",")
   end
 
-  defp member({:except, member}) do
-    ["^", body(member)]
+  defp member({:except, member}, mode) do
+    ["^", whole(member, mode)]
   end
 
   # A member whose last unit holds one range is written as a range of values (`2020Y..2022Y`).
-  defp member(%Tempo{form: {:value, units}} = member) do
+  defp member(%Tempo{form: {:value, units}} = member, _mode) do
     case List.last(units) do
       {unit, [%Range{first: first, last: last, step: 1}]} ->
         shape = Enum.drop(units, -1)
@@ -613,8 +700,8 @@ defmodule Tempo.Writer do
     end
   end
 
-  defp member(member) do
-    body(member)
+  defp member(member, mode) do
+    whole(member, mode)
   end
 
   defp filter(:even) do

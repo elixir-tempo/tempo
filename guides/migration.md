@@ -69,7 +69,7 @@ iex> Tempo.from_elixir(Date.range(~D[2026-06-15], ~D[2026-06-20]))
 {:ok, ~o"2026Y6M15D/20D"}
 ```
 
-`Tempo.to_interval/2` follows the same rule, so a month as an interval is June through June where 1.6 wrote June to July.
+`Tempo.to_interval/2` follows the same rule, so a month as an interval is June through June where 1.6 wrote June to July. `inspect/1` shows a span of one period as that period, so it prints as the month it was made from; `Tempo.to_iso8601/1` writes it `2026Y6M/2026Y6M`.
 
 <!-- guides:skip -->
 
@@ -81,7 +81,7 @@ Tempo.to_interval(~o"2026-06")
 
 ```elixir
 iex> Tempo.to_interval(~o"2026-06")
-{:ok, ~o"2026Y6M/2026Y6M"}
+{:ok, ~o"2026Y6M"}
 iex> {:ok, june} = Tempo.to_interval(~o"2026-06")
 iex> Tempo.Interval.to(june)
 ~o"2026Y6M"
@@ -483,7 +483,7 @@ A window also places a value with no year, which 1.6 returned unplaced:
 
 ```elixir
 iex> Tempo.to_interval(~o"6M15D", within: ~o"2026")
-{:ok, ~o"2026Y6M15D/2026Y6M15D"}
+{:ok, ~o"2026Y6M15D"}
 ```
 
 ## Selection

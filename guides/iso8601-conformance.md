@@ -208,10 +208,10 @@ A selection (`L…N`) names the parts of a period to take: a month, a week, a da
 
 ```elixir
 iex> Tempo.to_interval(~o"2018Y3ML1K1IN")
-{:ok, ~o"{2018Y3M5D/2018Y3M5D}"}
+{:ok, ~o"{2018Y3M5D}"}
 
 iex> Enum.take(~o"R/2026-01-01/P1M/FL5K-1IN", 2)
-[~o"2026Y1M30D/2026Y1M30D", ~o"2026Y2M27D/2026Y2M27D"]
+[~o"2026Y1M30D", ~o"2026Y2M27D"]
 ```
 
 > *"The **first Monday** of March 2018. The **last Friday** of each month from January 2026."*
@@ -220,10 +220,10 @@ Rules apply higher order first (§12.1). A selection followed by a duration (§1
 
 ```elixir
 iex> Tempo.to_interval(~o"R/../P1Y/FLLL(easter)eN/-P7DN5K-1IN", within: ~o"2026")
-{:ok, ~o"{2026Y4M3D/2026Y4M3D}"}
+{:ok, ~o"{2026Y4M3D}"}
 
 iex> Tempo.to_interval(~o"R/../P1Y/FL11MLL1K1IN/P9DN2K1IN", within: ~o"2026")
-{:ok, ~o"{2026Y11M3D/2026Y11M3D}"}
+{:ok, ~o"{2026Y11M3D}"}
 ```
 
 > *"**Good Friday**: the last Friday in the seven days before Easter. **US election day**: the first Tuesday in the nine days from November's first Monday."*
@@ -339,10 +339,10 @@ ISO 8601-2 cannot write a date fixed by an algorithm: Easter, an equinox, one of
 
 ```elixir
 iex> Tempo.to_interval(~o"R/../P1Y/FL(easter)eN", within: ~o"2026/2028")
-{:ok, ~o"{2026Y4M5D/2026Y4M5D,2027Y3M28D/2027Y3M28D,2028Y4M16D/2028Y4M16D}"}
+{:ok, ~o"{2026Y4M5D,2027Y3M28D,2028Y4M16D}"}
 
 iex> Tempo.to_interval(~o"R/../P1Y/FL(march-equinox@+09:00)eN", within: ~o"2002")
-{:ok, ~o"{2002Y3M21D/2002Y3M21D}"}
+{:ok, ~o"{2002Y3M21D}"}
 
 iex> {:error, %Tempo.InvalidDateError{unit: :event}} = Tempo.from_iso8601("R/../P1Y/FL(nonsense)eN")
 ```
@@ -371,7 +371,7 @@ A member of a set written with `^` is an exclusion: the set is its other members
 
 ```elixir
 iex> Tempo.to_interval(~o"{2024Y,2026Y,2028Y,^2026Y}")
-{:ok, ~o"{2024Y/2024Y,2028Y/2028Y}"}
+{:ok, ~o"{2024Y,2028Y}"}
 
 iex> years = fn text, options ->
 ...>   {:ok, set} = Tempo.to_interval(Tempo.from_iso8601!(text), options)

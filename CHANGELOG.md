@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.10.0] — Unreleased
+
+### Changed
+
+* `inspect/1` shows a span of one period, the one its start makes as an interval, as that period: `Tempo.to_interval(~o"2026-12-25")` shows as `~o"2026Y12M25D"`. `Tempo.to_iso8601/1` still writes it in full (decision 115).
+
 ## [v2.9.0] — 2026-12-18
 
 ### Added

@@ -160,14 +160,14 @@ The cross-axis case *is* mathematically defined — a bare time-of-day is an inf
 ```elixir
 # An intersection lies within the day, so half past ten is placed on it
 iex> Tempo.intersection(~o"2026-01-04", ~o"T10:30")
-{:ok, ~o"{2026Y1M4DT10H30M/T10H31M}"}
+{:ok, ~o"{2026Y1M4DT10H30M}"}
 
 # A union has no first or last member to bound: an error that says what to give
 iex> {:error, %Tempo.FrameError{reason: :needs_a_year}} = Tempo.union(~o"2026-01-04", ~o"T10:30")
 
 # With a window, half past ten is placed on the day
 iex> Tempo.union(~o"2026-01-04", ~o"T10:30", within: ~o"2026-01-04")
-{:ok, ~o"{2026Y1M4D/2026Y1M4D,2026Y1M4DT10H30M/T10H31M}"}
+{:ok, ~o"{2026Y1M4D,2026Y1M4DT10H30M}"}
 ```
 
 A window places a value with no year on each of its periods, and what is placed is inside the window: June placed by a window from the 10th of June to the 5th of July is the 10th to the 30th. A span with no year is placed whole from each start the window holds (decision 72): on a window from noon on Monday to noon on Wednesday, nine to five is nine to five on Tuesday and on Wednesday, the second running past the window's end, and none on Monday, whose nine o'clock comes before the window. The same holds for every operation, and the other operand is not cut by the window.
@@ -349,7 +349,7 @@ Once you hold a result set, three different "how much" questions each have their
 ```elixir
 iex> {:ok, free} = Tempo.union(~o"2026Y1M", ~o"2026Y3M")
 iex> free
-~o"{2026Y1M/2026Y1M,2026Y3M/2026Y3M}"
+~o"{2026Y1M,2026Y3M}"
 
 iex> Tempo.IntervalSet.count(free)
 2                                    # two windows: January and March
@@ -360,7 +360,7 @@ iex> Tempo.duration(free)
 iex> free
 ...> |> Tempo.IntervalSet.members()
 ...> |> Enum.filter(&Tempo.at_least?(&1, ~o"P1M"))
-[~o"2026Y1M/2026Y1M", ~o"2026Y3M/2026Y3M"]
+[~o"2026Y1M", ~o"2026Y3M"]
 ```
 
 `Tempo.IntervalSet.members/1` gives the windows as a list for `Enum`; `Tempo.at_least?/2` (and its companions) then select by length.
