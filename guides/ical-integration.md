@@ -151,7 +151,7 @@ The event's other properties are the interval's metadata, read with `Tempo.metad
 | `ATTENDEE`s | `:attendees`, a list of names |
 | `X-…` | `:custom`, a map |
 
-A property the event does not have is not in the map. The calendar's own properties are the set's metadata: `:prodid`, `:version`, `:scale` (`CALSCALE`), `:method` and `:name` (`X-WR-CALNAME`).
+A property the event does not have is not in the map. The calendar's own properties are the set's metadata: `:prodid`, `:version`, `:scale` (`CALSCALE`), `:method` and `:name` (`X-WR-CALNAME`). The events as the set holds them (`Tempo.IntervalSet.members/1`) carry their own properties alone; an event given by an operation on the set — `Tempo.to_interval/2`, `Tempo.members_overlapping/2`, `Tempo.union/2` — carries the calendar's beneath its own, as every occurrence of a set carries the set's metadata.
 
 ```elixir
 iex> design_review = Enum.find(Tempo.IntervalSet.members(schedule), &(Tempo.metadata(&1).summary == "Design review"))
