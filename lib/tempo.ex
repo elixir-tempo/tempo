@@ -196,7 +196,8 @@ defmodule Tempo do
     spans.
 
   * `{:when, member, conditions}` — a member with the conditions
-    `Tempo.RecurrenceSet.keep_when/2` and `move_when/2` express.
+    `Tempo.RecurrenceSet.keep_when/2`, `move_when/2` and `drop_when/2`
+    express.
 
   """
   @type form ::

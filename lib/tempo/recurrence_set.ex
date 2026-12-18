@@ -11,8 +11,10 @@ defmodule Tempo.RecurrenceSet do
 
   A member may depend on the others. `keep_when/2` keeps a member's
   occurrences only where the days around them fall on other members'
-  occurrences (a bridge day), and `move_when/2` moves an occurrence that
-  falls on one (to the next Monday, say).
+  occurrences (a bridge day), `move_when/2` moves an occurrence that
+  falls on one (to the next Monday, say), and `drop_when/2` drops an
+  occurrence where another member's starts when it does (a holiday two
+  rules give on the same day).
 
   """
 
@@ -26,7 +28,8 @@ defmodule Tempo.RecurrenceSet do
   ### Arguments
 
   * `members` is a list of `t:Tempo.t/0`: recurrences, intervals, values,
-    sets, and the conditional members `keep_when/2` and `move_when/2` build.
+    sets, and the conditional members `keep_when/2`, `move_when/2` and
+    `drop_when/2` build.
 
   * `options` is a keyword list of options.
 
@@ -240,6 +243,50 @@ defmodule Tempo.RecurrenceSet do
     refused!(member, options)
   end
 
+  @doc """
+  A member whose occurrence is dropped where another member's occurrence
+  starts when it does: a holiday given by two rules, kept once.
+
+  ### Arguments
+
+  * `member` is a `t:Tempo.t/0`: a recurrence, an interval, a value or a set.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:falls_on` is as for `keep_when/2`, a map another member's occurrence
+    must hold in its metadata or a `t:Tempo.t/0` whose spans are read
+    instead. An occurrence of the member is dropped where one of these starts
+    at its start, and every other occurrence is given as the member gives
+    it. Required.
+
+  * `:metadata` is a map every occurrence of the member carries.
+
+  ### Returns
+
+  * A `t:Tempo.t/0` of the `:when` form, for a set to hold.
+
+  ### Example
+
+      iex> anzac_day = Tempo.put_metadata(~o"2026-04-25", %{name: "Anzac Day"})
+      iex> observed = Tempo.RecurrenceSet.drop_when(~o"{2026-04-25,2026-04-27}", falls_on: anzac_day)
+      iex> {:ok, holidays} = Tempo.RecurrenceSet.new([anzac_day, observed])
+      iex> {:ok, days} = Tempo.to_interval(holidays)
+      iex> Tempo.IntervalSet.map(days, &Tempo.day/1)
+      [25, 27]
+
+  """
+  @spec drop_when(Tempo.t(), keyword()) :: Tempo.t()
+  def drop_when(%Tempo{} = member, options) when is_list(options) do
+    Options.check!(options, [:falls_on, :metadata], "Tempo.RecurrenceSet.drop_when/2")
+    conditional(member, [drop: Keyword.take(options, [:falls_on])], options)
+  end
+
+  def drop_when(member, options) do
+    refused!(member, options)
+  end
+
   # A member and its options, wrongly given, raise what is wrong, as the
   # functions that answer a bare value do (decision 39).
   @spec refused!(term(), term()) :: no_return()
@@ -251,12 +298,44 @@ defmodule Tempo.RecurrenceSet do
     raise(ConversionError.exception(value: member, reason: :not_an_expression))
   end
 
+  # A condition on a member that is itself conditional reads the other
+  # members of a set only through an expression: a metadata map in the inner
+  # condition would see none of them (decision 114).
   defp conditional(member, conditions, options) do
+    if reads_by_metadata?(member) do
+      raise(
+        ArgumentError,
+        "a condition on a conditional member needs the inner condition's :falls_on " <>
+          "to be an expression, not a metadata map"
+      )
+    end
+
     %Tempo{
       form: {:when, member, conditions},
       calendar: member.calendar,
       zone: member.zone,
       metadata: Keyword.get(options, :metadata, %{})
     }
+  end
+
+  defp reads_by_metadata?(%Tempo{form: {:when, member, [{kind, conditions}]}})
+       when kind in [:keep, :move, :drop] do
+    by_metadata?(conditions[:falls_on]) or reads_by_metadata?(member)
+  end
+
+  defp reads_by_metadata?(%Tempo{form: {:when, member, _conditions}}) do
+    reads_by_metadata?(member)
+  end
+
+  defp reads_by_metadata?(_member) do
+    false
+  end
+
+  defp by_metadata?(%Tempo{}) do
+    false
+  end
+
+  defp by_metadata?(falls_on) do
+    is_map(falls_on)
   end
 end

@@ -9,7 +9,7 @@ defmodule Tempo.RecurrenceSetTest do
 
   import Tempo.Sigils
 
-  alias Tempo.{Interval, IntervalSet, RecurrenceSet}
+  alias Tempo.{DateRule, Interval, IntervalSet, RecurrenceSet}
 
   defp named(text, name) do
     Tempo.put_metadata(Tempo.from_iso8601!(text), %{name: name})
@@ -327,6 +327,132 @@ defmodule Tempo.RecurrenceSetTest do
       observances = RecurrenceSet.new!([typed("2026-04-09", :observance)])
       given = RecurrenceSet.move_when(~o"2026-04-09", falls_on: observances, to_next: ~o"4K")
       assert days(Tempo.to_interval(RecurrenceSet.new!([given]))) == ["2026Y4M16D"]
+    end
+  end
+
+  describe "a member dropped where another starts" do
+    # A holiday two rules give, as New South Wales gives Anzac Day: the 25th
+    # of April each year, and the same rule with Monday as its observed day.
+    # 25 April 2028 is a Tuesday and 25 April 2020 a Saturday.
+    test "is dropped where an occurrence it falls on starts, and kept elsewhere" do
+      {:ok, observed} = DateRule.parse("04-25 and if saturday then next monday")
+      anzac_day = Tempo.put_metadata(~o"R/../P1Y/FL4M25DN", %{name: "Anzac Day"})
+
+      once =
+        RecurrenceSet.drop_when(Tempo.put_metadata(observed, %{name: "Anzac Day"}),
+          falls_on: RecurrenceSet.new!([anzac_day])
+        )
+
+      holidays = RecurrenceSet.new!([anzac_day, once])
+
+      assert days(Tempo.to_interval(holidays, within: ~o"2028")) == ["2028Y4M25D"]
+
+      {:ok, in_2020} = Tempo.to_interval(holidays, within: ~o"2020")
+
+      assert IntervalSet.map(in_2020, &{Tempo.to_iso8601!(Interval.from(&1)), Tempo.metadata(&1)}) ==
+               [
+                 {"2020Y4M25D", %{name: "Anzac Day"}},
+                 {"2020Y4M27D", %{name: "Anzac Day", substitute: true}}
+               ]
+    end
+
+    test "drops only the occurrence that coincides, and keeps the member's others" do
+      winner = Tempo.put_metadata(~o"2026-04-27", %{name: "Winner"})
+      loser = RecurrenceSet.drop_when(named("{2026-04-25,2026-04-27}", "Loser"), falls_on: winner)
+      {:ok, set} = Tempo.to_interval(RecurrenceSet.new!([winner, loser]))
+
+      assert IntervalSet.map(set, &{Tempo.to_iso8601!(Interval.from(&1)), Tempo.metadata(&1)}) ==
+               [{"2026Y4M25D", %{name: "Loser"}}, {"2026Y4M27D", %{name: "Winner"}}]
+    end
+
+    test "is dropped where one starts when it does, and kept where one only overlaps it" do
+      starts_with = RecurrenceSet.drop_when(~o"2026-04-25/2026-04-26", falls_on: ~o"2026-04-25")
+      assert days(Tempo.to_interval(RecurrenceSet.new!([starts_with]))) == []
+
+      overlaps = RecurrenceSet.drop_when(~o"2026-04-24/2026-04-26", falls_on: ~o"2026-04-25")
+      assert days(Tempo.to_interval(RecurrenceSet.new!([overlaps]))) == ["2026Y4M24D"]
+    end
+
+    test "reads the other members by their metadata" do
+      dropped = RecurrenceSet.drop_when(~o"2026-04-25", falls_on: %{type: :public})
+      kept = RecurrenceSet.drop_when(~o"2026-04-25", falls_on: %{type: :observance})
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([typed("2026-04-25", :public), dropped]))) ==
+               ["2026Y4M25D"]
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([typed("2026-04-25", :public), kept]))) ==
+               ["2026Y4M25D", "2026Y4M25D"]
+    end
+
+    test "reads a set whose members are conditional where they are judged" do
+      moved =
+        RecurrenceSet.move_when(~o"2026-04-09", falls_on: %{type: :observance}, to_next: ~o"4K")
+
+      winners = RecurrenceSet.new!([typed("2026-04-09", :observance), moved])
+      loser = RecurrenceSet.drop_when(~o"{2026-04-16,2026-04-23}", falls_on: winners)
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([loser]))) == ["2026Y4M23D"]
+    end
+
+    test "is read where it is judged by another member's :falls_on" do
+      gone = RecurrenceSet.drop_when(~o"2026-04-25", falls_on: ~o"2026-04-25")
+      stays = RecurrenceSet.drop_when(~o"2026-04-25", falls_on: RecurrenceSet.new!([gone]))
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([stays]))) == ["2026Y4M25D"]
+    end
+
+    test "wraps a conditional member whose condition reads an expression" do
+      observances = RecurrenceSet.new!([typed("2026-04-09", :observance)])
+      moved = RecurrenceSet.move_when(~o"2026-04-09", falls_on: observances, to_next: ~o"4K")
+
+      dropped = RecurrenceSet.drop_when(moved, falls_on: ~o"2026-04-16")
+      assert days(Tempo.to_interval(RecurrenceSet.new!([dropped]))) == []
+
+      kept = RecurrenceSet.drop_when(moved, falls_on: ~o"2026-04-17")
+      assert days(Tempo.to_interval(RecurrenceSet.new!([kept]))) == ["2026Y4M16D"]
+    end
+
+    test "refuses to wrap a conditional member whose condition reads metadata" do
+      moved =
+        RecurrenceSet.move_when(~o"2026-04-09", falls_on: %{type: :observance}, to_next: ~o"4K")
+
+      assert_raise ArgumentError, ~r/:falls_on/, fn ->
+        RecurrenceSet.drop_when(moved, falls_on: ~o"2026-04-16")
+      end
+
+      assert_raise ArgumentError, ~r/:falls_on/, fn ->
+        RecurrenceSet.keep_when(moved, at: [~o"-P1D"], falls_on: ~o"2026-04-15")
+      end
+    end
+
+    test "carries its metadata and its member's" do
+      dropped =
+        RecurrenceSet.drop_when(Tempo.put_metadata(~o"2026-04-25", %{type: :public}),
+          falls_on: ~o"2026-04-26",
+          metadata: %{name: "Anzac Day"}
+        )
+
+      {:ok, set} = Tempo.to_interval(RecurrenceSet.new!([dropped]))
+      assert IntervalSet.map(set, &Tempo.metadata/1) == [%{name: "Anzac Day", type: :public}]
+    end
+
+    test "refuses an option it does not take, and a member that is not an expression" do
+      assert_raise ArgumentError, fn ->
+        RecurrenceSet.drop_when(~o"2026-04-25", falls_on: ~o"2026-04-25", to_next: ~o"1K")
+      end
+
+      assert_raise ArgumentError, fn -> RecurrenceSet.drop_when(~o"2026-04-25", :public) end
+
+      assert_raise Tempo.ConversionError, fn ->
+        RecurrenceSet.drop_when(~D[2026-04-25], falls_on: ~o"2026-04-25")
+      end
+    end
+
+    test "has no ISO 8601 text" do
+      dropped = RecurrenceSet.drop_when(~o"2026-04-25", falls_on: ~o"2026-04-25")
+
+      assert {:error, %Tempo.Iso8601EncodeError{reason: :conditions}} =
+               Tempo.to_iso8601(RecurrenceSet.new!([dropped]))
     end
   end
 

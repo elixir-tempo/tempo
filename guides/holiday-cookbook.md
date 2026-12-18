@@ -247,7 +247,7 @@ iex> Enum.map(Enum.take(~o"R/2024/P4Y/FL7M4DN", 3), &Tempo.year/1)
 
 This is the point of holding holidays as sets of intervals: they combine with each other, and with anyone's free time, through the same algebra.
 
-## Bridge days and moved holidays (conditional members)
+## Bridge days, moved holidays and holidays given twice (conditional members)
 
 A bridge day and a holiday moved off another depend on the *other* holidays of the set, so neither is a property of one recurrence. A `Tempo.RecurrenceSet` holds them as conditional members, resolved after its other members: `Tempo.RecurrenceSet.keep_when/2` keeps an occurrence only when the days `:at` offsets from it fall on the others' occurrences, and `Tempo.RecurrenceSet.move_when/2` moves one that falls on them to the next day its `:to_next` selector gives. `:falls_on` names the others by their metadata, or is a recurrence set of them the condition reads directly — how a set selected by holiday type keeps a holiday's date when what it depends on is left out.
 
@@ -285,6 +285,25 @@ iex> Tempo.IntervalSet.map(spring, &{Tempo.month(&1), Tempo.day(&1)})
 ```
 
 > *"Näfelser Fahrt is the first Thursday from the 2nd of April, **moved to the next** Thursday when it falls on an observance — as it does in 2026, when the 2nd of April is Maundy Thursday."*
+
+A holiday two rules give is kept once with `Tempo.RecurrenceSet.drop_when/2`: an occurrence of the member is dropped where an occurrence it falls on starts when it does, and its other occurrences stay.
+
+```elixir
+iex> anzac_day = Tempo.put_metadata(~o"R/../P1Y/FL4M25DN", %{name: "Anzac Day"})
+iex> {:ok, observed} = Tempo.DateRule.parse("04-25 and if saturday then next monday")
+iex> once = Tempo.RecurrenceSet.drop_when(observed, falls_on: anzac_day)
+iex> {:ok, new_south_wales} = Tempo.RecurrenceSet.new([anzac_day, once])
+iex> {:ok, in_2028} = Tempo.to_interval(new_south_wales, within: ~o"2028")
+iex> Tempo.IntervalSet.map(in_2028, &{Tempo.month(&1), Tempo.day(&1)})
+[{4, 25}]
+iex> {:ok, in_2020} = Tempo.to_interval(new_south_wales, within: ~o"2020")
+iex> Tempo.IntervalSet.map(in_2020, &{Tempo.month(&1), Tempo.day(&1)})
+[{4, 25}, {4, 27}]
+```
+
+> *"New South Wales keeps Anzac Day on the 25th of April, and by a second rule on the Monday after when the 25th is a Saturday. The second rule's 25th is **dropped where** the first's **starts**, so 2028 has one Anzac Day and 2020 has the day and its Monday."*
+
+A condition may wrap a member that is itself conditional when the inner condition's `:falls_on` is an expression; one that names the others by metadata would see none of them there, and is refused.
 
 A conditional member has no ISO 8601 text, since it reads the other members of its set: `Tempo.to_iso8601/1` returns an error for one, and for a set that holds one.
 

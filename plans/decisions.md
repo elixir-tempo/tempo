@@ -1197,3 +1197,13 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built 2026-12-18 in `Tempo.Spans.placed/2` for a set, listed or read from a stream, with exclusions or without; the merge it made for a member set alone is gone. A set built with `Tempo.IntervalSet.new/2` and `:metadata` gives its members that metadata when converted, `Tempo.to_calendar/2` among them, and the iCal guide's imported events carry the calendar's properties (`name`, `prodid`, `scale`, `version`) beneath their own. `test/tempo/recurrence_set_test.exs` holds a set converted on its own and one held as a member.
 
+## 114. A member dropped where another starts
+
+* **Question.** date-holidays keeps one holiday per name and start, and tempo_holidays gives 98 same-name, same-day pairs across its fixtures where date-holidays gives one (New South Wales' Anzac Day as `04-25` and `04-25 and if saturday then next monday`, Malaysia's Chinese New Year, Spain's 2 January 2023). Should Tempo have a condition that drops an occurrence another member's gives, when it drops one, and may it wrap a member that is already conditional?
+
+* **Context.** Asked 2026-12-18 by the tempo_holidays session for the user. `keep_when/2` and `move_when/2` already read the other members, by metadata or through an expression; in both, "falls on" is an overlap. The options for the match were (A) the same start, as date-holidays compares, or (B) an overlap, as the other two conditions read. A condition on a conditional member resolves the inner one against no other members, so an inner `:falls_on` map sees nothing; the options were (A) to document and refuse that, or (B) to resolve a nested condition against the outer set.
+
+* **Decision (2026-12-18, the user's).** `Tempo.RecurrenceSet.drop_when/2`, the same start (A), and nesting documented and refused for a metadata map (A).
+
+* **State.** Built 2026-12-18: `drop: [falls_on: what]` in `Tempo.Conditions`, `drop_when/2` in `Tempo.RecurrenceSet`. The three constructors raise `ArgumentError` for a member whose condition reads metadata. `test/tempo/recurrence_set_test.exs` holds the New South Wales case over 2028 and 2020, a set with conditional members as `:falls_on`, a condition wrapped, and the refusals; the holiday cookbook shows Anzac Day.
+

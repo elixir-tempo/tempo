@@ -150,6 +150,25 @@ iex> Tempo.to_interval(~o"12M/2M", within: ~o"2026")
 
 **Why.** A window is documented to place an expression with no year, and an interval is one. Its end is the next reading after its start, so a night shift ends the morning after and December to February the February after.
 
+### A member dropped where another starts (decision 114)
+
+**The question.** A holiday given by two rules, as New South Wales gives Anzac Day, falls twice on one day. How is it kept once, and what counts as the same day?
+
+**The alternatives.** A condition that drops an occurrence where another member's starts when it does, as date-holidays keeps one holiday per name and start; the same condition by overlap, as `keep_when/2` and `move_when/2` read "falls on"; or rewriting the rules.
+
+**The choice.** `Tempo.RecurrenceSet.drop_when/2`, by the same start. A condition may wrap a conditional member whose own `:falls_on` is an expression; one whose `:falls_on` is a metadata map is refused, since inside another condition it would see none of the set's members.
+
+```elixir
+iex> first = Tempo.put_metadata(~o"2026-04-25", %{name: "Anzac Day"})
+iex> again = Tempo.RecurrenceSet.drop_when(~o"{2026-04-25,2026-04-27}", falls_on: first)
+iex> {:ok, holidays} = Tempo.RecurrenceSet.new([first, again])
+iex> {:ok, days} = Tempo.to_interval(holidays)
+iex> Tempo.IntervalSet.map(days, &Tempo.day/1)
+[25, 27]
+```
+
+**Why.** Two rules giving one holiday give the same occurrence twice, and the same start is what makes it the same: a holiday of several days that only overlaps another is a different holiday. Rewriting rules could not cover every case the data has.
+
 ### A set's metadata on its occurrences (decision 113)
 
 **The question.** A set carries metadata of its own: a holiday's name on the set of its day and the day it is observed, a territory on a year of holidays. When the set is converted to its intervals, which of them carry it?

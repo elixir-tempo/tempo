@@ -2,11 +2,12 @@ defmodule Tempo.Conditions do
   @moduledoc false
   # Members of a set whose occurrences depend on the other members': a
   # bridge day kept only when the days around it are holidays, a holiday
-  # moved to the next Monday when it falls on another.
+  # moved to the next Monday when it falls on another, a holiday dropped
+  # where another of its name starts the same day.
   #
   # A conditional member is a `%Tempo{}` of the `:when` form: its member,
-  # and `keep: [at: offsets, falls_on: what]` or `move: [falls_on: what,
-  # to_next: selector]`. `what` is a map an other occurrence's metadata must
+  # and `keep: [at: offsets, falls_on: what]`, `move: [falls_on: what,
+  # to_next: selector]` or `drop: [falls_on: what]`. `what` is a map an other occurrence's metadata must
   # hold, or an expression whose spans are read instead. The set gives its
   # plain members' spans first, and the conditional members are judged
   # against those.
@@ -15,7 +16,8 @@ defmodule Tempo.Conditions do
 
   @doc "Whether a set member is conditional on the others."
   @spec conditional?(term()) :: boolean()
-  def conditional?(%Tempo{form: {:when, _member, [{kind, _}]}}) when kind in [:keep, :move] do
+  def conditional?(%Tempo{form: {:when, _member, [{kind, _}]}})
+      when kind in [:keep, :move, :drop] do
     true
   end
 
@@ -134,6 +136,21 @@ defmodule Tempo.Conditions do
   end
 
   defp judged(:move, placed, _conditions, _falls_on) do
+    [placed]
+  end
+
+  # Dropped where an occurrence it falls on starts when it starts: the same
+  # occurrence given twice (decision 114).
+  defp judged(:drop, %Placed{start: start} = placed, _conditions, falls_on)
+       when is_integer(start) do
+    if Enum.any?(falls_on, &match?({^start, _stop}, &1)) do
+      []
+    else
+      [placed]
+    end
+  end
+
+  defp judged(:drop, placed, _conditions, _falls_on) do
     [placed]
   end
 

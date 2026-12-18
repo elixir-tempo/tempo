@@ -56,7 +56,7 @@ defmodule Tempo.Writer do
   end
 
   # A condition that reads the other members of a set (`keep_when`,
-  # `move_when`) has no text; a filter of years has.
+  # `move_when`, `drop_when`) has no text; a filter of years has.
   # A rule read in another calendar than its own has none either: its
   # calendar would be written inside the expression (decision 40).
   defp written_conditions(expression) do

@@ -2,6 +2,10 @@
 
 ## [v2.9.0] — Unreleased
 
+### Added
+
+* `Tempo.RecurrenceSet.drop_when/2` — a set member whose occurrence is dropped where one it falls on starts when it does, so a holiday two rules give is kept once (decision 114).
+
 ### Changed
 
 * A set converted to its intervals gives each occurrence the set's metadata beneath the occurrence's own, as a recurrence does, whether converted itself or held in another set (decision 113).
