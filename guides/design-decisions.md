@@ -168,6 +168,26 @@ iex> christmas
 
 **Why.** The shortest form is what a reader expects to see, and the span is the one its start makes as an interval, so what is shown, read and made an interval, is the span again. Text that is stored or exchanged must read back as the span itself, so `to_iso8601/1` keeps both ends. A recurrence's interval is shown in full, since a recurrence of a value is not one, and so is a span the reader would not take as a value, such as one over an hour the clock skips.
 
+### A substitute day kept beside a holiday's own day (decision 116)
+
+**The question.** A substitute day can fall on another holiday's own day of the same name, as Kazakhstan's first day of Nauryz, observed on Monday 23 March 2026, falls on the third day. date-holidays names the substitute apart and keeps both. How does `drop_when/2` tell them apart?
+
+**The alternatives.** Leave it to the caller, who would have to split the member; an option naming the metadata keys whose values must also be the same; or comparing all the metadata.
+
+**The choice.** `matching: [keys]`: an occurrence is dropped only where the one that starts with it holds the same value under each key, a key neither holds being the same in both. The default, `[]`, drops wherever one starts, as before.
+
+```elixir
+iex> own_day = Tempo.put_metadata(~o"2026-03-23", %{name: "Nauryz"})
+iex> substitute = Tempo.put_metadata(~o"2026-03-23", %{name: "Nauryz", substitute: true})
+iex> kept = Tempo.RecurrenceSet.drop_when(substitute, falls_on: own_day, matching: [:substitute])
+iex> {:ok, holidays} = Tempo.RecurrenceSet.new([own_day, kept])
+iex> {:ok, days} = Tempo.to_interval(holidays)
+iex> Tempo.IntervalSet.map(days, &Tempo.metadata/1)
+[%{name: "Nauryz"}, %{name: "Nauryz", substitute: true}]
+```
+
+**Why.** What makes two occurrences the same is the caller's to say, and a list of keys says it without comparing what differs by design, such as a source or a rank. Comparing all the metadata would keep every repeat whose rules carry different notes.
+
 ### A member dropped where another starts (decision 114)
 
 **The question.** A holiday given by two rules, as New South Wales gives Anzac Day, falls twice on one day. How is it kept once, and what counts as the same day?

@@ -481,6 +481,124 @@ defmodule Tempo.RecurrenceSetTest do
       end
     end
 
+    # Kazakhstan's three days of Nauryz, each observed off a weekend: 21 March
+    # 2026 is a Saturday, observed on Monday the 23rd, the third day's own date.
+    test "with :matching, is kept where the one that starts with it holds other values" do
+      nauryz =
+        for day <- ["03-21", "03-22", "03-23"] do
+          {:ok, rule} =
+            DateRule.parse("#{day} and if saturday then next monday if sunday then next tuesday")
+
+          Tempo.put_metadata(rule, %{name: "Nauryz"})
+        end
+
+      holidays = fn options ->
+        nauryz
+        |> Enum.with_index()
+        |> Enum.map(fn {rule, index} ->
+          RecurrenceSet.drop_when(
+            rule,
+            [falls_on: RecurrenceSet.new!(Enum.take(nauryz, index))] ++ options
+          )
+        end)
+        |> RecurrenceSet.new!()
+      end
+
+      {:ok, matched} = Tempo.to_interval(holidays.(matching: [:substitute]), within: ~o"2026")
+
+      assert IntervalSet.map(matched, &{Tempo.to_iso8601!(Interval.from(&1)), Tempo.metadata(&1)}) ==
+               [
+                 {"2026Y3M21D", %{name: "Nauryz"}},
+                 {"2026Y3M22D", %{name: "Nauryz"}},
+                 {"2026Y3M23D", %{name: "Nauryz", substitute: true}},
+                 {"2026Y3M23D", %{name: "Nauryz"}},
+                 {"2026Y3M24D", %{name: "Nauryz", substitute: true}}
+               ]
+
+      assert days(Tempo.to_interval(holidays.([]), within: ~o"2026")) ==
+               ["2026Y3M21D", "2026Y3M22D", "2026Y3M23D", "2026Y3M24D"]
+    end
+
+    test "with :matching, is dropped where the one that starts with it holds the same values" do
+      {:ok, observed} = DateRule.parse("04-25 and if saturday then next monday")
+      anzac_day = Tempo.put_metadata(~o"R/../P1Y/FL4M25DN", %{name: "Anzac Day"})
+
+      once =
+        RecurrenceSet.drop_when(Tempo.put_metadata(observed, %{name: "Anzac Day"}),
+          falls_on: RecurrenceSet.new!([anzac_day]),
+          matching: [:substitute]
+        )
+
+      holidays = RecurrenceSet.new!([anzac_day, once])
+
+      assert days(Tempo.to_interval(holidays, within: ~o"2028")) == ["2028Y4M25D"]
+      assert days(Tempo.to_interval(holidays, within: ~o"2020")) == ["2020Y4M25D", "2020Y4M27D"]
+    end
+
+    test "with :matching, tells a substitute read in another calendar from a holiday's own day" do
+      second_day = gregorian("chinese 01-0-02", %{name: "Chinese New Year"})
+
+      substitute =
+        gregorian("substitutes chinese 01-0-01 if Sunday then next Monday", %{substitute: true})
+
+      kept =
+        RecurrenceSet.drop_when(substitute,
+          falls_on: RecurrenceSet.new!([second_day]),
+          matching: [:substitute]
+        )
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([second_day, kept]), within: ~o"2023")) ==
+               ["2023Y1M23D", "2023Y1M23D"]
+    end
+
+    test "with :matching, compares every key given, and a key neither holds is the same" do
+      winner = Tempo.put_metadata(~o"2026-04-25", %{name: "Anzac Day", type: :public})
+
+      dropped_by = fn metadata, keys ->
+        member =
+          RecurrenceSet.drop_when(Tempo.put_metadata(~o"2026-04-25", metadata),
+            falls_on: winner,
+            matching: keys
+          )
+
+        days(Tempo.to_interval(RecurrenceSet.new!([member]))) == []
+      end
+
+      assert dropped_by.(%{name: "Anzac Day", type: :public}, [:name, :type])
+      assert dropped_by.(%{name: "Anzac Day", type: :public}, [:name, :absent])
+      refute dropped_by.(%{name: "Anzac Day", type: :bank}, [:name, :type])
+      refute dropped_by.(%{name: "Anzac Day", type: nil}, [:type])
+      assert dropped_by.(%{name: "Anzac Day", type: :bank}, [])
+    end
+
+    test "with :matching, compares the metadata it is given and the metadata of a map it reads" do
+      winner = Tempo.put_metadata(~o"2026-04-25", %{type: :public, substitute: true})
+
+      dropped =
+        RecurrenceSet.drop_when(~o"2026-04-25",
+          falls_on: %{type: :public},
+          matching: [:substitute],
+          metadata: %{substitute: true}
+        )
+
+      kept =
+        RecurrenceSet.drop_when(~o"2026-04-25",
+          falls_on: %{type: :public},
+          matching: [:substitute]
+        )
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([winner, dropped]))) == ["2026Y4M25D"]
+
+      assert days(Tempo.to_interval(RecurrenceSet.new!([winner, kept]))) ==
+               ["2026Y4M25D", "2026Y4M25D"]
+    end
+
+    test "refuses a :matching that is not a list" do
+      assert_raise ArgumentError, ~r/:matching/, fn ->
+        RecurrenceSet.drop_when(~o"2026-04-25", falls_on: ~o"2026-04-25", matching: :substitute)
+      end
+    end
+
     test "has no ISO 8601 text" do
       dropped = RecurrenceSet.drop_when(~o"2026-04-25", falls_on: ~o"2026-04-25")
 

@@ -1217,3 +1217,11 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built 2026-12-18: `Tempo.Writer.inspected/1`, which the `Inspect` implementation calls, shows a span as its start when its start is one the reader takes (`Tempo.Validate`) and its spans are that one span, as the whole expression and as a member of a set or an exclusion. A recurrence's interval is shown in full (`R/2023Y9M3D` is not a recurrence), as is a span over an hour the zone's clock skips (`T02/T04` on a spring change), a span whose ends are qualified differently, and any span longer than its start. `test/tempo/inspect_test.exs` holds each case.
 
+## 116. A `:matching` option for `drop_when/2`
+
+* **Question.** tempo_holidays asked (2026-12-18) for `drop_when/2` to drop an occurrence only where the one starting with it holds the same values under given metadata keys, so a substitute day is not dropped for a holiday's own day of its name, as date-holidays names it apart (Malaysia's Chinese New Year 2023, Kazakhstan's Nauryz 2026, Spain's `substitutes` entries; 28 conformance checks).
+
+* **Decision (2026-12-18, the user's, on the contract tempo_holidays proposed).** `matching: [keys]`: the same start and the same value under each key, by `Map.take/2`, so a key neither holds is the same in both and a key held as `nil` is not the same as one absent. `[]` or no option drops wherever one starts, as in 2.9. The member's occurrences are compared with its own metadata and the `:metadata` given to `drop_when/2`; the occurrences of `:falls_on` with theirs. A `:matching` that is not a list raises an `ArgumentError`, as an option the function does not take does (decision 39).
+
+* **State.** Built 2026-12-18: `Tempo.Conditions` judges a drop against the starts and the matched values of the occurrences it falls on, and merges a conditional member's metadata beneath each occurrence's before judging it. Tests in `test/tempo/recurrence_set_test.exs` cover Kazakhstan 2026, Malaysia 2023 and New South Wales 2020 and 2028.
+

@@ -7,8 +7,9 @@ defmodule Tempo.Conditions do
   #
   # A conditional member is a `%Tempo{}` of the `:when` form: its member,
   # and `keep: [at: offsets, falls_on: what]`, `move: [falls_on: what,
-  # to_next: selector]` or `drop: [falls_on: what]`. `what` is a map an other occurrence's metadata must
-  # hold, or an expression whose spans are read instead. The set gives its
+  # to_next: selector]` or `drop: [falls_on: what, matching: keys]`. `what`
+  # is a map an other occurrence's metadata must hold, or an expression
+  # whose spans are read instead. The set gives its
   # plain members' spans first, and the conditional members are judged
   # against those.
 
@@ -79,26 +80,44 @@ defmodule Tempo.Conditions do
     with {:ok, spans} <- Spans.placed(member, options),
          {:ok, spans} <- Limit.take(spans, member),
          {:ok, falls_on} <- falls_on(conditions[:falls_on], others, options) do
+      against = against(kind, falls_on, conditions)
+
       spans
-      |> Enum.flat_map(&judged(kind, &1, conditions, falls_on))
       |> Enum.map(&beneath(&1, metadata))
+      |> Enum.flat_map(&judged(kind, &1, conditions, against))
       |> then(&{:ok, &1})
     end
   end
 
-  # The extents an occurrence may fall on: the other occurrences whose
+  # What an occurrence is judged against: the extents of the occurrences it
+  # may fall on, or for a drop their starts and the values they hold under
+  # the `:matching` keys (decision 116).
+  defp against(:drop, falls_on, conditions) do
+    keys = matching(conditions)
+
+    for %Placed{start: start, span: span} <- falls_on,
+        is_integer(start),
+        do: {start, Map.take(span.metadata, keys)}
+  end
+
+  defp against(_kind, falls_on, _conditions) do
+    extents(falls_on)
+  end
+
+  defp matching(conditions) do
+    Keyword.get(conditions, :matching, [])
+  end
+
+  # The occurrences an occurrence may fall on: the other occurrences whose
   # metadata holds the map, or the spans of the expression given.
   defp falls_on(%Tempo{} = expression, _others, options) do
-    with {:ok, spans} <- Spans.placed(expression, options),
-         {:ok, spans} <- Limit.take(spans, expression),
-         do: {:ok, extents(spans)}
+    with {:ok, spans} <- Spans.placed(expression, options) do
+      Limit.take(spans, expression)
+    end
   end
 
   defp falls_on(%{} = wanted, others, _options) do
-    {:ok,
-     others
-     |> Enum.filter(&holds?(&1.span.metadata, wanted))
-     |> extents()}
+    {:ok, Enum.filter(others, &holds?(&1.span.metadata, wanted))}
   end
 
   defp falls_on(_none, _others, _options) do
@@ -139,11 +158,14 @@ defmodule Tempo.Conditions do
     [placed]
   end
 
-  # Dropped where an occurrence it falls on starts when it starts: the same
-  # occurrence given twice (decision 114).
-  defp judged(:drop, %Placed{start: start} = placed, _conditions, falls_on)
+  # Dropped where an occurrence it falls on starts when it starts, holding
+  # the same values under the `:matching` keys: the same occurrence given
+  # twice (decisions 114 and 116). A key neither holds is the same in both.
+  defp judged(:drop, %Placed{start: start, span: span} = placed, conditions, starts)
        when is_integer(start) do
-    if Enum.any?(falls_on, &match?({^start, _stop}, &1)) do
+    values = Map.take(span.metadata, matching(conditions))
+
+    if Enum.any?(starts, &match?({^start, ^values}, &1)) do
       []
     else
       [placed]

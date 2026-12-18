@@ -6,9 +6,6 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 ## Open
 
-* [ ] **Review a `:matching` option for `drop_when/2`** — asked 2026-12-18 by tempo_holidays: `Tempo.RecurrenceSet.drop_when(member, falls_on: what, matching: [:substitute])` would drop an occurrence only where one of `what` starts at its start and holds the same values under the listed metadata keys, so a substitute day never repeats a holiday's own day, as in date-holidays. It would fix 28 conformance checks (Malaysia's Chinese New Year 2023, Kazakhstan's Nauryz 2026, Spain's substitutes); the cases and the data are in tempo_holidays' `plans/repeated-holidays.md`.
-  tempo_holidays proposes the contract `matching: [keys]`: the same start and the same value under each key, an absent key equal to an absent key, `[]` or omitted as in 2.9; cases Kazakhstan 2026 (23 March twice), Malaysia 2023 (23 January twice), NSW 2028 (25 April once).
-
 * [ ] **Struct literals outside patterns** — global rule 15: 133 `%Module{…}` constructions in `lib` (37 files) and 10 in `test`, and 272 `%{x | …}` updates in `lib`, found by the 2026-12-02 release review. Needs a decision on `struct!/2` in the engine's hot paths before the rewrite.
 
 * [ ] **Two-branch `case` written as `if`** — 41 two-branch `case`s in `lib` and 3 in `test` set a constant (`nil`, `:ok`) against a variable or another constant, which the code-style rule makes an `if`; found by the 2026-12-02 release review. Each needs a function clause or `with` where binding first would lose dialyzer's narrowing.
@@ -64,6 +61,8 @@ The engine's cost is in the placing of values. A `%Tempo{}` holds its units as w
 * [ ] **Revisit the calendar adapter.** Every calendar question goes through `Tempo.Calendar`, and `test/tempo/calendar_surface_test.exs` holds the library to it; what the adapter itself still knows (the `Calendar.ISO` table, the Gregorian for a solar term, Easter and the registry lookup by name) is left as it is for now (2026-10-14).
 
 ## Done
+
+* [x] **A `:matching` option for `drop_when/2`** — `matching: [keys]` drops an occurrence only where the one starting with it holds the same values under the keys (decision 116). 2026-12-18.
 
 * [x] **Write a span of one period as that period** — `inspect/1` shows it as the period; `Tempo.to_iso8601/1` writes it in full (decision 115). 2026-12-18.
 

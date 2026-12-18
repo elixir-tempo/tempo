@@ -247,6 +247,11 @@ defmodule Tempo.RecurrenceSet do
   A member whose occurrence is dropped where another member's occurrence
   starts when it does: a holiday given by two rules, kept once.
 
+  With `:matching`, only an occurrence that holds the same values under
+  the keys given is the same occurrence: a substitute day falls on a
+  holiday's own day of its name and is kept, where `matching:
+  [:substitute]` tells them apart.
+
   ### Arguments
 
   * `member` is a `t:Tempo.t/0`: a recurrence, an interval, a value or a set.
@@ -261,13 +266,19 @@ defmodule Tempo.RecurrenceSet do
     at its start, and every other occurrence is given as the member gives
     it. Required.
 
+  * `:matching` is a list of metadata keys. An occurrence is dropped only
+    where the one that starts at its start holds the same value under each
+    key, a key that neither holds being the same in both. The member's
+    occurrences hold its own metadata and the `:metadata` given here. The
+    default, `[]`, drops wherever one starts.
+
   * `:metadata` is a map every occurrence of the member carries.
 
   ### Returns
 
   * A `t:Tempo.t/0` of the `:when` form, for a set to hold.
 
-  ### Example
+  ### Examples
 
       iex> anzac_day = Tempo.put_metadata(~o"2026-04-25", %{name: "Anzac Day"})
       iex> observed = Tempo.RecurrenceSet.drop_when(~o"{2026-04-25,2026-04-27}", falls_on: anzac_day)
@@ -276,15 +287,33 @@ defmodule Tempo.RecurrenceSet do
       iex> Tempo.IntervalSet.map(days, &Tempo.day/1)
       [25, 27]
 
+      iex> second_day = Tempo.put_metadata(~o"2023-01-23", %{name: "Chinese New Year"})
+      iex> substitute = Tempo.put_metadata(~o"2023-01-23", %{name: "Chinese New Year", substitute: true})
+      iex> kept = Tempo.RecurrenceSet.drop_when(substitute, falls_on: second_day, matching: [:substitute])
+      iex> {:ok, holidays} = Tempo.RecurrenceSet.new([second_day, kept])
+      iex> {:ok, days} = Tempo.to_interval(holidays)
+      iex> Tempo.IntervalSet.map(days, &Tempo.metadata/1)
+      [%{name: "Chinese New Year"}, %{name: "Chinese New Year", substitute: true}]
+
   """
   @spec drop_when(Tempo.t(), keyword()) :: Tempo.t()
   def drop_when(%Tempo{} = member, options) when is_list(options) do
-    Options.check!(options, [:falls_on, :metadata], "Tempo.RecurrenceSet.drop_when/2")
-    conditional(member, [drop: Keyword.take(options, [:falls_on])], options)
+    Options.check!(options, [:falls_on, :matching, :metadata], "Tempo.RecurrenceSet.drop_when/2")
+    matching!(Keyword.get(options, :matching, []))
+    conditional(member, [drop: Keyword.take(options, [:falls_on, :matching])], options)
   end
 
   def drop_when(member, options) do
     refused!(member, options)
+  end
+
+  # The keys of `:matching` are a list, of any terms a metadata map is keyed by.
+  defp matching!(keys) when is_list(keys) do
+    :ok
+  end
+
+  defp matching!(keys) do
+    raise(ArgumentError, ":matching is a list of metadata keys, not #{inspect(keys)}")
   end
 
   # A member and its options, wrongly given, raise what is wrong, as the

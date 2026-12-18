@@ -303,6 +303,20 @@ iex> Tempo.IntervalSet.map(in_2020, &{Tempo.month(&1), Tempo.day(&1)})
 
 > *"New South Wales keeps Anzac Day on the 25th of April, and by a second rule on the Monday after when the 25th is a Saturday. The second rule's 25th is **dropped where** the first's **starts**, so 2028 has one Anzac Day and 2020 has the day and its Monday."*
 
+A substitute day is not the holiday it stands in for. Kazakhstan's three days of Nauryz are each observed on the Monday or Tuesday after when they fall on a weekend; in 2026 the 21st of March is a Saturday, observed on Monday the 23rd, which is also the third day's own date. `matching: [:substitute]` drops an occurrence only where the one that starts with it holds the same `:substitute`, so both days stay.
+
+```elixir
+iex> {:ok, first} = Tempo.DateRule.parse("03-21 and if saturday then next monday if sunday then next tuesday")
+iex> {:ok, third} = Tempo.DateRule.parse("03-23 and if saturday then next monday if sunday then next tuesday")
+iex> again = Tempo.RecurrenceSet.drop_when(third, falls_on: first, matching: [:substitute])
+iex> {:ok, nauryz} = Tempo.RecurrenceSet.new([first, again])
+iex> {:ok, in_2026} = Tempo.to_interval(nauryz, within: ~o"2026")
+iex> Tempo.IntervalSet.map(in_2026, &{Tempo.day(&1), Tempo.metadata(&1)})
+[{21, %{}}, {23, %{substitute: true}}, {23, %{}}]
+```
+
+> *"The first day of Nauryz falls on a Saturday and is observed on the Monday, the day the third day falls on. The third day is **dropped only where** a day of the **same kind** starts with it, so the Monday is both the first day's substitute and the third day."*
+
 A condition may wrap a member that is itself conditional when the inner condition's `:falls_on` is an expression; one that names the others by metadata would see none of them there, and is refused.
 
 A conditional member has no ISO 8601 text, since it reads the other members of its set: `Tempo.to_iso8601/1` returns an error for one, and for a set that holds one.
