@@ -1225,3 +1225,11 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built 2026-12-18: `Tempo.Conditions` judges a drop against the starts and the matched values of the occurrences it falls on, and merges a conditional member's metadata beneath each occurrence's before judging it. Tests in `test/tempo/recurrence_set_test.exs` cover Kazakhstan 2026, Malaysia 2023 and New South Wales 2020 and 2028.
 
+## 117. The metadata of an observed day
+
+* **Question.** tempo_holidays asked (2026-12-18) for `Tempo.DateRule.parse/2` to say what an observed day carries. Every observed day was `%{substitute: true}`; date-holidays marks one a substitute only where the day was moved and its entry is written `substitute: true`, naming the others as the holiday itself. With `drop_when/2`'s `matching: [:substitute]` (decision 116), Madrid's Community Day on 3 May 2021 and 2027 was still one day where date-holidays keeps two; 81 unflagged entries in 18 territories of date-holidays 4.0.1 have observed days.
+
+* **Decision (2026-12-18, the user's).** `observed_metadata: map`, the metadata each observed day carries, `%{substitute: true}` by default; anything but a map is `{:error, %ArgumentError{}}`, as the reader's other options are. It applies to the observed days of the rule read, a `substitutes` rule's and a conditional rule's base among them. A `:replaced_by` entry takes no form of it: such an entry only takes weekdays from the date it stands in for, and its own observed days are those of the entry read as a rule of its own.
+
+* **State.** Built 2026-12-18 in `Tempo.Reader.DateRule.Expression` (`role_metadata/3`), released in 2.10.0; tests in `test/tempo/date_rule_test.exs`.
+

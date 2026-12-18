@@ -1,8 +1,10 @@
 # Changelog
 
-## [v2.10.0] — Unreleased
+## [v2.10.0] — 2026-12-18
 
 ### Added
+
+* `Tempo.DateRule.parse/2` takes `observed_metadata: map`, the metadata an observed day carries in place of `%{substitute: true}`, for a dataset that names a moved day as the holiday itself (decision 117).
 
 * `Tempo.RecurrenceSet.drop_when/2` takes `matching: [keys]`, dropping an occurrence only where the one starting with it holds the same values under those metadata keys, so a substitute day stays beside a holiday's own day (decision 116).
 

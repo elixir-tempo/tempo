@@ -196,7 +196,7 @@ iex> Tempo.IntervalSet.map(boxing_days, &Tempo.year/1)
 
 ## Observed days
 
-A holiday that falls on a weekend is often observed on another day. `if sunday then next monday` moves it there; `and if sunday then next monday` keeps it and adds the observed day; a rule that begins `substitutes` gives the observed day alone. Clauses are read in order, each on the weekdays no earlier clause took, and an observed day is marked `%{substitute: true}` in its metadata.
+A holiday that falls on a weekend is often observed on another day. `if sunday then next monday` moves it there; `and if sunday then next monday` keeps it and adds the observed day; a rule that begins `substitutes` gives the observed day alone. Clauses are read in order, each on the weekdays no earlier clause took, and an observed day is marked `%{substitute: true}` in its metadata, or with the `:observed_metadata` option's map.
 
 | Rule | Reads as |
 |---|---|
@@ -270,6 +270,7 @@ date-holidays keeps beside each rule the holiday around it: the years it was hel
 |---|---|
 | `observed: :moved` | each observed-day clause moving the date, an `and` adding nothing |
 | `observed: :none` | the date alone, with no observed day |
+| `observed_metadata: map` | the metadata an observed day carries, `%{substitute: true}` by default |
 | `active: [{from, to}]` | the years whose date is in one of the windows, `to` not included |
 | `disable: dates`, `enable: dates` | a date moved from one day to another in its year |
 | `replaced_by: [entry]` | a `substitutes` entry taking its weekdays from the date it stands in for |
@@ -281,6 +282,15 @@ iex> Tempo.to_interval(new_years_day, within: ~o"2023")
 ```
 
 > *"New Year's Day, **moved** to the Monday when it is a Sunday: in 2023, the 2nd of January in its place."*
+
+```elixir
+iex> {:ok, community_day} = Tempo.DateRule.parse("05-02 if Sunday then next Monday", observed_metadata: %{})
+iex> {:ok, in_2021} = Tempo.to_interval(community_day, within: ~o"2021")
+iex> Tempo.IntervalSet.map(in_2021, &{Tempo.day(&1), Tempo.metadata(&1)})
+[{3, %{}}]
+```
+
+> *"Madrid's Community Day is the 2nd of May, moved to the Monday when it is a Sunday, and the dataset names that Monday as the **holiday itself**, not a substitute: in 2021, the 3rd of May, with **no substitute mark**."*
 
 ```elixir
 iex> {:ok, early_may} =

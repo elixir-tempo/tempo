@@ -168,6 +168,23 @@ iex> christmas
 
 **Why.** The shortest form is what a reader expects to see, and the span is the one its start makes as an interval, so what is shown, read and made an interval, is the span again. Text that is stored or exchanged must read back as the span itself, so `to_iso8601/1` keeps both ends. A recurrence's interval is shown in full, since a recurrence of a value is not one, and so is a span the reader would not take as a value, such as one over an hour the clock skips.
 
+### The metadata of an observed day (decision 117)
+
+**The question.** An observed day is marked `%{substitute: true}`. date-holidays marks one so only where its entry is written `substitute: true`, and names the others as the holiday itself, so Madrid's Community Day moved to Monday 3 May 2021 is not a substitute there. How does a reader of such a dataset say so?
+
+**The alternatives.** Rewriting the metadata of the parsed expression afterwards; a boolean naming whether an observed day is a substitute; or the map an observed day carries.
+
+**The choice.** `Tempo.DateRule.parse/2` takes `observed_metadata: map`, `%{substitute: true}` by default, so nothing changes for a caller who does not give it.
+
+```elixir
+iex> {:ok, community_day} = Tempo.DateRule.parse("05-02 if Sunday then next Monday", observed_metadata: %{})
+iex> {:ok, in_2021} = Tempo.to_interval(community_day, within: ~o"2021")
+iex> Tempo.IntervalSet.map(in_2021, &Tempo.metadata/1)
+[%{}]
+```
+
+**Why.** What an observed day is called belongs to the dataset, and a map says it in the terms the rest of a set's metadata uses, where a boolean would fix the key. Rewriting the expression afterwards would have to find its observed members by their shape.
+
 ### A substitute day kept beside a holiday's own day (decision 116)
 
 **The question.** A substitute day can fall on another holiday's own day of the same name, as Kazakhstan's first day of Nauryz, observed on Monday 23 March 2026, falls on the third day. date-holidays names the substitute apart and keeps both. How does `drop_when/2` tell them apart?

@@ -148,7 +148,7 @@ substitutes = "substitutes"                   ; the rule gives its observed days
 and         = "and"                           ; the date is kept beside its observed day
 ```
 
-`if sunday then next monday` moves the date to the Monday after it when it is a Sunday. Clauses are read in order, each on the weekdays no earlier clause took. A clause after `and` keeps the date and adds its observed day; a rule that begins `substitutes` gives its observed days alone. A clause with a time and no weekday (`if Sunday then 00:00`) changes when the date starts, and is read only where that leaves its days unchanged. An observed day carries `%{substitute: true}` in its metadata.
+`if sunday then next monday` moves the date to the Monday after it when it is a Sunday. Clauses are read in order, each on the weekdays no earlier clause took. A clause after `and` keeps the date and adds its observed day; a rule that begins `substitutes` gives its observed days alone. A clause with a time and no weekday (`if Sunday then 00:00`) changes when the date starts, and is read only where that leaves its days unchanged. An observed day carries `%{substitute: true}` in its metadata, or the map `Tempo.DateRule.parse/2` is given as `:observed_metadata`.
 
 ## 6. Filters, conditions and years
 

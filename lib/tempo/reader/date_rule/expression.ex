@@ -24,6 +24,10 @@ defmodule Tempo.Reader.DateRule.Expression do
   @weekday_names [:monday, :tuesday, :wednesday, :thursday, :friday, :saturday, :sunday]
   @all_weekdays 1..7
 
+  # The metadata an observed day carries unless `:observed_metadata` says
+  # otherwise (decision 117).
+  @observed_metadata %{substitute: true}
+
   # The parts of a plan that say which years and days a date is kept in or
   # moved from, rather than which date it is.
   @gate_keys [
@@ -76,19 +80,21 @@ defmodule Tempo.Reader.DateRule.Expression do
 
   def build(%{conditional: conditional} = plan, options) do
     falls_on = Keyword.get(options, :falls_on, %{type: conditional.type})
+    base_options = Keyword.take(options, [:observed_metadata])
 
-    with {:ok, base} <- build(Map.delete(plan, :conditional), []) do
+    with {:ok, base} <- build(Map.delete(plan, :conditional), base_options) do
       conditional(base, conditional, plan, falls_on)
     end
   end
 
-  def build(plan, _options) do
+  def build(plan, options) do
     plan = replacing(plan)
+    observed_metadata = Keyword.get(options, :observed_metadata, @observed_metadata)
 
     with {:ok, shapes} <- occurrence_shapes(plan),
          {:ok, domain} <- year_domain(plan),
          {:ok, members} <- moved(planned_members(shapes, domain, plan), plan),
-         {:ok, recurrences} <- reduce_ok(members, &member_recurrence/1) do
+         {:ok, recurrences} <- reduce_ok(members, &member_recurrence(&1, observed_metadata)) do
       assembled(Enum.reject(recurrences, &is_nil/1))
     end
   end
@@ -1271,9 +1277,9 @@ defmodule Tempo.Reader.DateRule.Expression do
     end
   end
 
-  defp member_recurrence(%{role: role, shape: shape, domain: domain}) do
+  defp member_recurrence(%{role: role, shape: shape, domain: domain}, observed_metadata) do
     case built_member(shape, domain) do
-      {:ok, recurrence} -> {:ok, role_metadata(recurrence, role)}
+      {:ok, recurrence} -> {:ok, role_metadata(recurrence, role, observed_metadata)}
       :never -> {:ok, nil}
       {:error, _reason} = error -> error
     end
@@ -1298,11 +1304,11 @@ defmodule Tempo.Reader.DateRule.Expression do
     shape
   end
 
-  defp role_metadata(recurrence, :observed) do
-    Tempo.put_metadata(recurrence, %{substitute: true})
+  defp role_metadata(recurrence, :observed, observed_metadata) do
+    Tempo.put_metadata(recurrence, observed_metadata)
   end
 
-  defp role_metadata(recurrence, _role) do
+  defp role_metadata(recurrence, _role, _observed_metadata) do
     recurrence
   end
 

@@ -366,6 +366,50 @@ defmodule Tempo.DateRuleTest do
     end
   end
 
+  describe "the :observed_metadata option" do
+    # Madrid's Community Day: 2 May 2021 is a Sunday, moved to Monday the 3rd.
+    test "is the metadata an observed day carries, in place of %{substitute: true}" do
+      assert observed_metadata("05-02 if Sunday then next Monday", []) == [
+               {3, %{substitute: true}}
+             ]
+
+      assert observed_metadata("05-02 if Sunday then next Monday", observed_metadata: %{}) ==
+               [{3, %{}}]
+
+      assert observed_metadata("05-02 and if Sunday then next Monday",
+               observed_metadata: %{note: "observed"}
+             ) == [{2, %{}}, {3, %{note: "observed"}}]
+    end
+
+    test "applies to a rule of observed days alone, and to a moved reading" do
+      assert observed_metadata("substitutes 05-02 if Sunday then next Monday",
+               observed_metadata: %{}
+             ) == [{3, %{}}]
+
+      assert observed_metadata("05-02 and if Sunday then next Monday",
+               observed: :moved,
+               observed_metadata: %{}
+             ) == [{3, %{}}]
+    end
+
+    test "applies to the observed days of a rule decided by other dates" do
+      {:ok, rule} =
+        DateRule.parse("05-02 if Sunday then next Monday if is holiday then next Tuesday",
+          observed_metadata: %{}
+        )
+
+      %Tempo{form: {:when, base, _conditions}} = rule
+      assert base |> RecurrenceSet.members() |> Enum.map(&Tempo.metadata/1) == [%{}, %{}]
+    end
+
+    test "is a map" do
+      assert {:error, %ArgumentError{message: message}} =
+               DateRule.parse("05-02", observed_metadata: :substitute)
+
+      assert message =~ ":observed_metadata"
+    end
+  end
+
   describe "the :active, :disable and :enable options" do
     test ":active keeps the years whose date is in any of its windows, within since and prior to" do
       {:ok, windows} =
@@ -588,5 +632,11 @@ defmodule Tempo.DateRuleTest do
 
   defp public(value) do
     Tempo.put_metadata(value, %{type: :public})
+  end
+
+  defp observed_metadata(rule, options) do
+    {:ok, expression} = DateRule.parse(rule, options)
+    {:ok, days} = Tempo.to_interval(expression, within: ~o"2021")
+    IntervalSet.map(days, &{Tempo.day(&1), Tempo.metadata(&1)})
   end
 end

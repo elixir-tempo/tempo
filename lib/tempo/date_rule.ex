@@ -31,7 +31,7 @@ defmodule Tempo.DateRule do
   alias Tempo.Reader.DateRule
   alias Tempo.Reader.DateRule.{Expression, Plan}
 
-  @options [:falls_on, :observed, :active, :disable, :enable, :replaced_by]
+  @options [:falls_on, :observed, :observed_metadata, :active, :disable, :enable, :replaced_by]
   @observed [:as_written, :moved, :none]
 
   @doc """
@@ -57,6 +57,11 @@ defmodule Tempo.DateRule do
     beside it; or `:none`, the date with no observed day, which leaves a rule
     that begins `substitutes`, only observed days, no date: an empty set.
 
+  * `:observed_metadata` is the metadata map each observed day carries.
+    The default is `%{substitute: true}`; `%{}` gives an observed day the
+    rule's own metadata alone, for a dataset that names a moved day as the
+    holiday itself.
+
   * `:active` is a list of `{from, to}` windows of `t:Date.t/0`, `from`
     included and `to` not, either `nil` for an open end: the rule falls in
     the years whose date is in one of them, and within its own `since` and
@@ -79,8 +84,8 @@ defmodule Tempo.DateRule do
 
   * `{:ok, expression}`, a `t:Tempo.t/0`: a yearly recurrence, a recurrence
     set of a date and its observed days, or a conditional member for a rule
-    that depends on other dates. An observed day carries
-    `%{substitute: true}` in its metadata.
+    that depends on other dates. An observed day carries the
+    `:observed_metadata` map, `%{substitute: true}` by default.
 
   * `{:error, %Tempo.ParseError{}}` for a rule that cannot be read, naming
     where reading stopped or which part is not read, or
@@ -111,6 +116,7 @@ defmodule Tempo.DateRule do
   def parse(rule, options) when is_binary(rule) do
     with :ok <- Options.check(options, @options, "Tempo.DateRule.parse/2"),
          {:ok, observed} <- observed(options),
+         :ok <- observed_metadata(Keyword.get(options, :observed_metadata, %{})),
          {:ok, dated} <- dated(options),
          {:ok, replaced_by} <- replaced_by(Keyword.get(options, :replaced_by, [])),
          {:ok, tokens} <- tokens(rule),
@@ -166,6 +172,14 @@ defmodule Tempo.DateRule do
       message = ":observed is :as_written, :moved or :none, not #{inspect(observed)}"
       {:error, ArgumentError.exception(message)}
     end
+  end
+
+  defp observed_metadata(metadata) when is_map(metadata) do
+    :ok
+  end
+
+  defp observed_metadata(other) do
+    {:error, ArgumentError.exception(":observed_metadata is a map, not #{inspect(other)}")}
   end
 
   # The windows a rule is active in and the dates it is moved from and to,
