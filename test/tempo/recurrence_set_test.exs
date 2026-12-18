@@ -19,6 +19,12 @@ defmodule Tempo.RecurrenceSetTest do
     Tempo.put_metadata(Tempo.from_iso8601!(text), %{type: type})
   end
 
+  defp gregorian(rule, metadata) do
+    {:ok, expression} = DateRule.parse(rule)
+    {:ok, gregorian} = Tempo.to_calendar(expression, Calendar.ISO)
+    Tempo.put_metadata(gregorian, metadata)
+  end
+
   defp days({:ok, set}) do
     days(set)
   end
@@ -392,6 +398,33 @@ defmodule Tempo.RecurrenceSetTest do
       loser = RecurrenceSet.drop_when(~o"{2026-04-16,2026-04-23}", falls_on: winners)
 
       assert days(Tempo.to_interval(RecurrenceSet.new!([loser]))) == ["2026Y4M23D"]
+    end
+
+    # Malaysia's second day of Chinese New Year, and the first day's
+    # substitute when it is a Sunday, each a Chinese rule read in the
+    # Gregorian calendar: 22 January 2023 was a Sunday, so both give the 23rd.
+    test "read in another calendar is dropped where one read there starts" do
+      second_day = gregorian("chinese 01-0-02", %{name: "Chinese New Year"})
+
+      substitute =
+        gregorian("substitutes chinese 01-0-01 if Sunday then next Monday", %{substitute: true})
+
+      once = RecurrenceSet.drop_when(substitute, falls_on: RecurrenceSet.new!([second_day]))
+      holidays = RecurrenceSet.new!([second_day, once])
+
+      assert match?(%Tempo{form: {:when, _, read_in: Calendar.ISO}}, second_day)
+
+      assert days(
+               Tempo.to_interval(RecurrenceSet.new!([second_day, substitute]), within: ~o"2023")
+             ) ==
+               ["2023Y1M23D", "2023Y1M23D"]
+
+      {:ok, in_2023} = Tempo.to_interval(holidays, within: ~o"2023")
+
+      assert IntervalSet.map(in_2023, &{Tempo.to_iso8601!(Interval.from(&1)), Tempo.metadata(&1)}) ==
+               [{"2023Y1M23D", %{name: "Chinese New Year"}}]
+
+      assert days(Tempo.to_interval(holidays, within: ~o"2026")) == ["2026Y2M18D"]
     end
 
     test "is read where it is judged by another member's :falls_on" do
