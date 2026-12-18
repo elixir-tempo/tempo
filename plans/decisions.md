@@ -1186,3 +1186,14 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-17, the user's).** Option A.
 
 * **State.** Built 2026-12-17 in `Tempo.Reader.DateRule.Expression`: for a Julian, Bangla or Islamic month and day with no step, the offset of the date's own year from the Gregorian year it falls in is checked in every year of the rule, years 1 to 9999 for an open end (1, as `Calendrical.Julian` has no year 0); where it is fixed, the ranges move by it and an even or odd filter flips for an odd offset. A date whose Gregorian year moves (`julian 12-25`, any Islamic date) is refused by name. A Persian date (each year found from its equinox, a hundred times slower to check), a Hebrew or lunisolar date, a stepped date and a leap-year filter keep the error that they are not read yet. All 45 Ethiopian and Eritrean fixture dates of date-holidays 4.0.1 match. `test/tempo/date_rule_test.exs`.
+
+## 113. A set's metadata on its occurrences
+
+* **Question.** A set's occurrences carried its metadata beneath their own when the set was held as a member of another set, and not when it was converted itself. `Tempo.Holidays.holiday(:US, "Christmas Day")` is the set of the day and its observed day, named in the set's metadata; converted on its own, 2027-12-24 carried only `%{substitute: true}`, where inside `holidays(:US)` it carried the name.
+
+* **Context.** Found 2026-12-18 by the tempo_holidays session after `holiday/3` was changed to return a single match itself. The options were (A) a set's metadata beneath each occurrence's, however the set is reached, as a recurrence's is; (B) as it was; (C) tagging each member in tempo_holidays.
+
+* **Decision (2026-12-18, the user's).** Option A, in Tempo.
+
+* **State.** Built 2026-12-18 in `Tempo.Spans.placed/2` for a set, listed or read from a stream, with exclusions or without; the merge it made for a member set alone is gone. A set built with `Tempo.IntervalSet.new/2` and `:metadata` gives its members that metadata when converted, `Tempo.to_calendar/2` among them, and the iCal guide's imported events carry the calendar's properties (`name`, `prodid`, `scale`, `version`) beneath their own. `test/tempo/recurrence_set_test.exs` holds a set converted on its own and one held as a member.
+

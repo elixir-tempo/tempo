@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.9.0] — Unreleased
+
+### Changed
+
+* A set converted to its intervals gives each occurrence the set's metadata beneath the occurrence's own, as a recurrence does, whether converted itself or held in another set (decision 113).
+
 ## [v2.8.0] — 2026-12-17
 
 ### Added

@@ -596,11 +596,13 @@ defmodule Tempo.Spans do
 
   # A set read from a stream gives its members' spans as they are asked for.
   # Its members are in order of start, so a window stops the reading.
-  def placed(%Tempo{form: {:all, members}}, options) when not is_list(members) do
-    {:ok,
-     members
-     |> Stream.flat_map(&member_stream(&1, options))
-     |> windowed(options)}
+  def placed(%Tempo{form: {:all, members}} = set, options) when not is_list(members) do
+    stream =
+      members
+      |> Stream.flat_map(&member_stream(&1, options))
+      |> windowed(options)
+
+    beneath({:ok, stream}, set)
   end
 
   def placed(%Tempo{form: {:all, members}} = set, options) do
@@ -609,11 +611,13 @@ defmodule Tempo.Spans do
         members
         |> member_spans(options)
         |> overlapping(set, options)
+        |> beneath(set)
 
       {excluded, members} ->
         set
         |> Exclusions.excluded_spans(members, Enum.map(excluded, &elem(&1, 1)), options)
         |> overlapping(set, options)
+        |> beneath(set)
     end
   end
 
@@ -1116,7 +1120,7 @@ defmodule Tempo.Spans do
     members
     |> Enum.reduce_while({:ok, []}, fn member, {:ok, acc} ->
       case placed(member, options) do
-        {:ok, stream} -> {:cont, {:ok, [beneath(stream, member) | acc]}}
+        {:ok, stream} -> {:cont, {:ok, [stream | acc]}}
         error -> {:halt, error}
       end
     end)
@@ -1131,21 +1135,22 @@ defmodule Tempo.Spans do
     error
   end
 
-  # A set held as a member carries its metadata to each of its occurrences,
-  # beneath the occurrence's own: a holiday's name, on the day it falls and
-  # on the day it is observed.
-  defp beneath(stream, %Tempo{form: {:all, _members}, metadata: metadata})
-       when map_size(metadata) > 0 do
-    Stream.map(
-      stream,
-      &Placed.update_span(&1, fn span ->
-        %{span | metadata: Map.merge(metadata, span.metadata)}
-      end)
-    )
+  # A set carries its metadata to each of its occurrences, beneath the
+  # occurrence's own, as a recurrence does, whether it is converted itself or
+  # held as a member: a holiday's name, on the day it falls and on the day it
+  # is observed (decision 113).
+  defp beneath({:ok, spans}, %Tempo{metadata: metadata}) when map_size(metadata) > 0 do
+    {:ok,
+     Stream.map(
+       spans,
+       &Placed.update_span(&1, fn span ->
+         %{span | metadata: Map.merge(metadata, span.metadata)}
+       end)
+     )}
   end
 
-  defp beneath(stream, _member) do
-    stream
+  defp beneath(result, _set) do
+    result
   end
 
   # A set's members' spans, each in the order of time, are its spans in that

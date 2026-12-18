@@ -44,7 +44,7 @@ defmodule Tempo.RecurrenceSetTest do
       assert days(Tempo.to_interval(holidays, within: ~o"2026")) == ["2026Y1M1D", "2026Y12M25D"]
     end
 
-    test "carry each member's metadata, and the set its own" do
+    test "carry each member's metadata beneath the set's, and the set its own" do
       holidays =
         RecurrenceSet.new!([named("R/../P1Y/FL12M25DN", "Christmas")],
           metadata: %{territory: :AU}
@@ -52,7 +52,7 @@ defmodule Tempo.RecurrenceSetTest do
 
       {:ok, set} = Tempo.to_interval(holidays, within: ~o"2026")
 
-      assert IntervalSet.map(set, &Tempo.metadata/1) == [%{name: "Christmas"}]
+      assert IntervalSet.map(set, &Tempo.metadata/1) == [%{name: "Christmas", territory: :AU}]
       assert Tempo.metadata(set) == %{territory: :AU}
     end
 
@@ -67,6 +67,27 @@ defmodule Tempo.RecurrenceSetTest do
 
       excluding = RecurrenceSet.new!([named("R/{2024Y..2027Y,^2026Y}/P1Y/FL12M25DN", "Xmas")])
       assert years(Tempo.to_interval(excluding)) == [2024, 2025, 2027]
+    end
+
+    test "of a set converted on its own carry its metadata beneath their own" do
+      christmas =
+        RecurrenceSet.new!(
+          [
+            Tempo.from_iso8601!("R/../P1Y/FL12M25DN"),
+            Tempo.put_metadata(Tempo.from_iso8601!("R/../P1Y/FL12M28DN"), %{substitute: true})
+          ],
+          metadata: %{name: "Christmas Day", type: :public}
+        )
+
+      {:ok, set} = Tempo.to_interval(christmas, within: ~o"2026")
+
+      assert IntervalSet.map(set, &{Tempo.to_iso8601!(Interval.from(&1)), Tempo.metadata(&1)}) ==
+               [
+                 {"2026Y12M25D", %{name: "Christmas Day", type: :public}},
+                 {"2026Y12M28D", %{name: "Christmas Day", type: :public, substitute: true}}
+               ]
+
+      assert Tempo.metadata(set) == %{name: "Christmas Day", type: :public}
     end
 
     test "of a value or an interval are its own span" do
@@ -98,8 +119,9 @@ defmodule Tempo.RecurrenceSetTest do
 
       assert IntervalSet.map(set, &{Tempo.to_iso8601!(Interval.from(&1)), Tempo.metadata(&1)}) ==
                [
-                 {"2026Y12M25D", %{name: "Christmas Day", type: :public}},
-                 {"2026Y12M28D", %{name: "Christmas Day", type: :public, substitute: true}}
+                 {"2026Y12M25D", %{name: "Christmas Day", type: :public, territory: :AU}},
+                 {"2026Y12M28D",
+                  %{name: "Christmas Day", type: :public, substitute: true, territory: :AU}}
                ]
 
       nested =

@@ -150,6 +150,24 @@ iex> Tempo.to_interval(~o"12M/2M", within: ~o"2026")
 
 **Why.** A window is documented to place an expression with no year, and an interval is one. Its end is the next reading after its start, so a night shift ends the morning after and December to February the February after.
 
+### A set's metadata on its occurrences (decision 113)
+
+**The question.** A set carries metadata of its own: a holiday's name on the set of its day and the day it is observed, a territory on a year of holidays. When the set is converted to its intervals, which of them carry it?
+
+**The alternatives.** Each occurrence, beneath its own metadata, as a recurrence's occurrences carry the recurrence's; only the interval set the conversion returns; or each occurrence only when the set is held as a member of another set, which is what Tempo did.
+
+**The choice.** Each occurrence, beneath its own, whether the set is converted itself or held as a member. The interval set returned keeps the set's metadata too.
+
+```elixir
+iex> christmas = Tempo.put_metadata(~o"2026-12-25", %{name: "Christmas Day"})
+iex> {:ok, holidays} = Tempo.IntervalSet.new([christmas, ~o"2026-12-26"], metadata: %{territory: :AU})
+iex> {:ok, days} = Tempo.to_interval(holidays)
+iex> Tempo.IntervalSet.map(days, &Tempo.metadata/1)
+[%{name: "Christmas Day", territory: :AU}, %{territory: :AU}]
+```
+
+**Why.** A holiday asked for by name is the set of its day and its observed day, and converted on its own its observed day carried only `substitute: true`, where the same holiday inside a year of holidays carried its name. An occurrence that keeps what it is called whichever way it was reached is what a diary merging metadata needs, and it is how a recurrence's occurrences already behave.
+
 ## Recurrence rules
 
 Tempo reads RFC 5545's `RRULE` (and RFC 7529's extensions to it, and JSCalendar's rules, and cron) into the same recurrence an ISO 8601-2 repeating interval reads to. ISO 8601-2 and RFC 5545 do not say all the same things, and these decisions are where they part.

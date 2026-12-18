@@ -262,7 +262,7 @@ defmodule Tempo.CalendarsTest do
   end
 
   describe "to_calendar/2 keeps what an expression carries" do
-    test "an interval's metadata, and each member's of a set" do
+    test "an interval's metadata, and each member's of a set beneath the set's" do
       interval = Tempo.put_metadata(~o"2026-03-19/2026-03-22", %{name: "Eid al-Fitr"})
       {:ok, converted} = Tempo.to_calendar(interval, Calendrical.Islamic.UmmAlQura)
 
@@ -279,7 +279,7 @@ defmodule Tempo.CalendarsTest do
       assert Tempo.metadata(converted) == %{territory: "SA"}
 
       assert Enum.map(IntervalSet.members(converted), &Tempo.metadata/1) ==
-               [%{name: "first"}, %{name: "second"}]
+               [%{name: "first", territory: "SA"}, %{name: "second", territory: "SA"}]
     end
   end
 end
