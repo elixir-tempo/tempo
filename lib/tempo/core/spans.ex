@@ -806,9 +806,9 @@ defmodule Tempo.Spans do
   # A window keeps the members of a set that overlap it, a dated member as
   # an occurrence of a recurrence.
   defp overlapping({:ok, spans}, set, options) do
-    case window_extent(window_in(options[:within], set)) do
-      {:ok, {start, stop}} ->
-        {:ok, Stream.filter(spans, &overlaps_window?(&1, {start, stop}))}
+    case window_extents(window_in(options[:within], set)) do
+      {:ok, extents} ->
+        {:ok, Stream.filter(spans, &in_extents?(&1, extents))}
 
       _none ->
         {:ok, spans}
@@ -817,15 +817,6 @@ defmodule Tempo.Spans do
 
   defp overlapping(error, _set, _options) do
     error
-  end
-
-  defp overlaps_window?(%Placed{start: s, stop: e}, window)
-       when is_integer(s) and is_integer(e) do
-    Scale.overlap?({s, e}, window)
-  end
-
-  defp overlaps_window?(_open, _window) do
-    true
   end
 
   defp member_spans(members, options) do
@@ -1905,25 +1896,140 @@ defmodule Tempo.Spans do
   """
   @spec windowed(Enumerable.t(), keyword()) :: Enumerable.t()
   def windowed(stream, options) do
-    case window_extent(options[:within]) do
-      {:ok, {start, stop}} ->
+    case window_extents(options[:within]) do
+      {:ok, [{start, _stop} | _rest] = extents} ->
+        {_last_start, stop} = List.last(extents)
+
         stream
         |> dropped_before(start)
         |> taken_before(stop)
+        |> in_gaps_left_out(extents)
 
       _none ->
         stream
     end
   end
 
-  @doc "The extent of a window, or `:none` for no window."
+  # A plural window's members may have gaps between them, and what lies
+  # only in a gap is not within it.
+  defp in_gaps_left_out(stream, [_one]) do
+    stream
+  end
+
+  defp in_gaps_left_out(stream, extents) do
+    Stream.filter(stream, &in_extents?(&1, extents))
+  end
+
+  @doc """
+  The extent of a window, or `:none` for no window: of a plural window, from
+  the start of its first member to the end of its last, the stretch its
+  members are looked for in.
+  """
   @spec window_extent(Tempo.t() | nil) :: {:ok, extent()} | {:error, Exception.t()} | :none
   def window_extent(%Tempo{} = window) do
-    extent(window)
+    if singular?(window) do
+      extent(window)
+    else
+      with {:ok, extents} <- window_extents(window), do: hull(extents)
+    end
   end
 
   def window_extent(_none) do
     :none
+  end
+
+  @doc """
+  The extents of a window's members in order, those that meet or overlap
+  joined, or `:none` for no window. A span lies within the window where it
+  overlaps one of them.
+  """
+  @spec window_extents(Tempo.t() | nil) :: {:ok, [extent()]} | {:error, Exception.t()} | :none
+  def window_extents(%Tempo{} = window) do
+    if singular?(window) do
+      with {:ok, extent} <- extent(window), do: {:ok, [extent]}
+    else
+      with {:ok, spans} <- window_placed(window),
+           {:ok, spans} <- Limit.take(spans, window),
+           {:ok, extents} <- member_extents(spans, window),
+           do: some_extents(extents, window)
+    end
+  end
+
+  def window_extents(_none) do
+    :none
+  end
+
+  defp some_extents([], window) do
+    {:error, conversion(window, :empty_window)}
+  end
+
+  defp some_extents(extents, _window) do
+    {:ok, extents}
+  end
+
+  # A window that recurs with no end is refused as a window.
+  defp window_placed(window) do
+    case placed(window) do
+      {:error, %ConversionError{reason: :unbounded}} ->
+        {:error, conversion(window, :unbounded_window)}
+
+      placed ->
+        placed
+    end
+  end
+
+  defp member_extents(spans, window) do
+    if Enum.all?(spans, &placed_extent?/1) do
+      {:ok, joined_extents(spans)}
+    else
+      {:error, conversion(window, :unbounded_window)}
+    end
+  end
+
+  defp placed_extent?(%Placed{start: start, stop: stop}) do
+    is_integer(start) and is_integer(stop)
+  end
+
+  defp joined_extents(spans) do
+    spans
+    |> Enum.map(&{&1.start, &1.stop})
+    |> Enum.sort()
+    |> Enum.reduce([], &joined_extent/2)
+    |> Enum.reverse()
+  end
+
+  defp joined_extent({start, stop}, [{last_start, last_stop} | rest]) when start <= last_stop do
+    [{last_start, max(stop, last_stop)} | rest]
+  end
+
+  defp joined_extent(extent, joined) do
+    [extent | joined]
+  end
+
+  defp hull([{start, _stop} | _rest] = extents) do
+    {_last_start, stop} = List.last(extents)
+    {:ok, {start, stop}}
+  end
+
+  @doc "Whether a span, placed or not, overlaps one of a window's extents; an open end does."
+  @spec in_extents?(Placed.t() | Tempo.t(), [extent()]) :: boolean()
+  def in_extents?(%Placed{start: start, stop: stop}, extents)
+      when is_integer(start) and is_integer(stop) do
+    Enum.any?(extents, &Scale.overlap?({start, stop}, &1))
+  end
+
+  def in_extents?(%Placed{}, _extents) do
+    true
+  end
+
+  def in_extents?(%Tempo{} = span, extents) do
+    case extent(span) do
+      {:ok, {start, stop}} when is_integer(start) and is_integer(stop) ->
+        Enum.any?(extents, &Scale.overlap?({start, stop}, &1))
+
+      _open ->
+        true
+    end
   end
 
   defp dropped_before(stream, nil) do

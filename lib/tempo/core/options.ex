@@ -6,21 +6,28 @@ defmodule Tempo.Options do
   # another question than the one asked. A window misspelt, or given under
   # the name it had in Tempo 1, is no window at all.
 
+  alias Tempo.Spans
+
   # The names an option had in Tempo 1, and what each is now.
   @renamed [bound: :within]
 
   @doc """
   Whether every option given is one the function takes: `:ok`, or an
   `ArgumentError` that names the first that is not and what the function
-  does take.
+  does take. A plural `:within` window is checked to have members and a
+  last one, a `Tempo.ConversionError` naming the window where it has not.
   """
   @spec check(term(), [atom()], String.t()) :: :ok | {:error, Exception.t()}
   def check(options, allowed, function) do
     if Keyword.keyword?(options) do
-      options
-      |> Keyword.keys()
-      |> Enum.find(&(&1 not in allowed))
-      |> checked(allowed, function)
+      unknown =
+        options
+        |> Keyword.keys()
+        |> Enum.find(&(&1 not in allowed))
+
+      with :ok <- checked(unknown, allowed, function) do
+        window(Keyword.get(options, :within))
+      end
     else
       {:error, ArgumentError.exception("#{function} takes its options as a keyword list")}
     end
@@ -68,5 +75,27 @@ defmodule Tempo.Options do
 
   defp listed(allowed) do
     "it takes " <> Enum.map_join(allowed, ", ", &inspect/1)
+  end
+
+  # A plural window bounds a search by the stretch of its members, and keeps
+  # what lies within one of them (decision 118).
+  defp window(%Tempo{} = window) do
+    if Spans.singular?(window) do
+      :ok
+    else
+      plural_window(Spans.window_extents(window))
+    end
+  end
+
+  defp window(_window) do
+    :ok
+  end
+
+  defp plural_window({:ok, _extents}) do
+    :ok
+  end
+
+  defp plural_window({:error, _} = error) do
+    error
   end
 end

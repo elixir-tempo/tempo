@@ -1233,3 +1233,11 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built 2026-12-18 in `Tempo.Reader.DateRule.Expression` (`role_metadata/3`), released in 2.10.0; tests in `test/tempo/date_rule_test.exs`.
 
+## 118. A plural `:within` window
+
+* **Question.** `Tempo.to_interval(~o"R/../P1Y/FL12M25DN", within: ~o"{2026..2030}Y")` was refused with `:unbounded`, naming the recurrence. A plural window placed a value with no year on each of its periods and bounded `complement/2`, but a recurrence with no end refused it in every function that takes `:within`, and a bounded recurrence or a dated set was given it unfiltered: `R5/2026-12-25/P1Y` within `{2026,2028}Y` gave all five occurrences. The documentation said `:within` is singular. Found by the user, 2026-12-18.
+
+* **Decision (2026-12-18, the user's).** A plural window is accepted everywhere: it bounds a search by the stretch of its members, from its first member's start to its last member's end, and keeps what overlaps one of its members, those that meet or overlap joined. `{2026..2030}Y` is `2026/2030`; `{2026,2028}Y` gives Christmas 2026 and 2028. A window with no members or no end is refused at the public API (`Tempo.Options.check/3`) with a `Tempo.ConversionError` naming the window (`:empty_window`, `:unbounded_window`), never the expression it bounds.
+
+* **State.** Built 2026-12-18: `Tempo.Spans.window_extent/1` gives a plural window's hull, `window_extents/1` its members' joined extents, and `windowed/2` and a set's `overlapping/3` keep what lies in one of them; a singular window takes the path it took. Tests in `test/tempo/within_test.exs`.
+

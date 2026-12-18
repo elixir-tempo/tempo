@@ -1105,10 +1105,12 @@ defmodule Tempo do
 
   ### Options
 
-  * `:within` is a singular expression whose extent bounds a sequence with no
-    end of its own (a recurrence with no count) and places a value with no
-    year on each of its periods, and an interval with no year from each
-    start it holds to the next reading of its end.
+  * `:within` is the window an expression is bounded by: it bounds a
+    sequence with no end of its own (a recurrence with no count), places a
+    value with no year on each of its periods, and an interval with no year
+    from each start it holds to the next reading of its end. A plural
+    window (`~o"{2026,2028}Y"`) bounds by the stretch of its members and
+    keeps what lies within one of them.
 
   * `:territory` is the territory a season of 21 to 24 has its months in, as
     `in_territory/2` takes it. With none, and no `:locale`, such a season
@@ -1124,7 +1126,8 @@ defmodule Tempo do
 
   * `{:error, %Tempo.ConversionError{}}` for a duration, a one-of set, a
     recurrence with no count and no window, a value with no year and no
-    window, or more than 10,000 members at once (the application's `:max_values_at_once`).
+    window, a window with no members or no end, or more than 10,000 members
+    at once (the application's `:max_values_at_once`).
 
   ### Examples
 
@@ -1149,6 +1152,10 @@ defmodule Tempo do
       iex> night_shift = ~o"T22/T06"
       iex> Tempo.to_interval(night_shift, within: ~o"2026-06-01/2026-06-02")
       {:ok, ~o"{2026-06-01T22/2026-06-02T06,2026-06-02T22/2026-06-03T06}"}
+
+      iex> christmas = ~o"R/../P1Y/FL12M25DN"
+      iex> Tempo.to_interval(christmas, within: ~o"{2026,2028}Y")
+      {:ok, ~o"{2026-12-25/2026-12-25,2028-12-25/2028-12-25}"}
 
       iex> {:error, %Tempo.ConversionError{reason: :bare_duration}} = Tempo.to_interval(~o"P1M")
 

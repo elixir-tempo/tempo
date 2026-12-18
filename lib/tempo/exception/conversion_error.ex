@@ -15,6 +15,8 @@ defmodule Tempo.ConversionError do
           | :one_of
           | :needs_a_year
           | :unbounded
+          | :unbounded_window
+          | :empty_window
           | :open
           | :too_many_values
           | :season
@@ -64,6 +66,14 @@ defmodule Tempo.ConversionError do
 
   defp describe(:unbounded) do
     "has no end; give a :within window to bound it"
+  end
+
+  defp describe(:unbounded_window) do
+    "is a :within window with no end, which bounds nothing; give it a last member"
+  end
+
+  defp describe(:empty_window) do
+    "is a :within window with no members, which has nothing within it"
   end
 
   defp describe(:open) do

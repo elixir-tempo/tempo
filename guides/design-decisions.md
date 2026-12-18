@@ -168,6 +168,23 @@ iex> christmas
 
 **Why.** The shortest form is what a reader expects to see, and the span is the one its start makes as an interval, so what is shown, read and made an interval, is the span again. Text that is stored or exchanged must read back as the span itself, so `to_iso8601/1` keeps both ends. A recurrence's interval is shown in full, since a recurrence of a value is not one, and so is a span the reader would not take as a value, such as one over an hour the clock skips.
 
+### A plural window (decision 118)
+
+**The question.** A `:within` window may be written as a set, `~o"{2026,2028}Y"`, or as a value with a range in a unit, `~o"{2026..2030}Y"`. What does it bound?
+
+**The alternatives.** Accept it, keeping what lies within one of its members; refuse it everywhere, as the documentation once said; or refuse it for a recurrence alone, as it had been.
+
+**The choice.** Accept it everywhere. A plural window bounds a search by the stretch of its members and keeps what overlaps one of them, so a gap between members leaves out what lies in it alone. A window with no members or no end is refused, and the error names the window.
+
+```elixir
+iex> christmas = ~o"R/../P1Y/FL12M25DN"
+iex> {:ok, days} = Tempo.to_interval(christmas, within: ~o"{2026,2028}Y")
+iex> Tempo.IntervalSet.map(days, &Tempo.year/1)
+[2026, 2028]
+```
+
+**Why.** A value with no year was already placed on each member of a plural window, and the same window bounding a recurrence differently was a defect: refused where it had no end, and ignored where it had one, which gave occurrences outside the window.
+
 ### The metadata of an observed day (decision 117)
 
 **The question.** An observed day is marked `%{substitute: true}`. date-holidays marks one so only where its entry is written `substitute: true`, and names the others as the holiday itself, so Madrid's Community Day moved to Monday 3 May 2021 is not a substitute there. How does a reader of such a dataset say so?

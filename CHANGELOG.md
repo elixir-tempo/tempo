@@ -10,7 +10,13 @@
 
 ### Changed
 
+* A plural `:within` window (`~o"{2026,2028}Y"`, `~o"{2026Y1q,2026Y3q}"`) bounds every function that takes one, keeping what lies within one of its members; a window with no members or no end is refused by name (decision 118).
+
 * `inspect/1` shows a span of one period, the one its start makes as an interval, as that period: `Tempo.to_interval(~o"2026-12-25")` shows as `~o"2026Y12M25D"`. `Tempo.to_iso8601/1` still writes it in full (decision 115).
+
+### Fixed
+
+* A recurrence or a dated set given a plural `:within` window was answered unfiltered, with occurrences outside the window; a recurrence with no end was refused as `:unbounded`.
 
 ## [v2.9.0] — 2026-12-18
 

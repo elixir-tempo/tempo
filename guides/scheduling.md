@@ -49,7 +49,17 @@ iex> Tempo.IntervalSet.first(set)
 
 > *"The **recurrence** is the second Monday of every month from the start of 2025. Its **occurrences within 2025** are twelve days, the first the 13th of January."*
 
-The **recurrence** is the *rule*; the **interval set** is its *occurrences* inside a window. `:within` is supplied when the occurrences are listed, never at the rule. Each occurrence stays a member of its own — which is what you want for scheduling. For the time the occurrences cover between them, with those that touch merged into one span, pipe through `Tempo.IntervalSet.coalesce/1` — useful for free-busy questions but not for "list the events."
+The **recurrence** is the *rule*; the **interval set** is its *occurrences* inside a window. `:within` is supplied when the occurrences are listed, never at the rule. A window may be plural, and then the occurrences are those within one of its members:
+
+```elixir
+iex> {:ok, in_two_quarters} = Tempo.to_interval(recurrence, within: ~o"{2025Y1q,2025Y3q}")
+iex> Tempo.IntervalSet.map(in_two_quarters, &Tempo.month/1)
+[1, 2, 3, 7, 8, 9]
+```
+
+> *"The second Mondays **within** the first and third quarters of 2025: six days, in January to March and July to September."*
+
+ Each occurrence stays a member of its own — which is what you want for scheduling. For the time the occurrences cover between them, with those that touch merged into one span, pipe through `Tempo.IntervalSet.coalesce/1` — useful for free-busy questions but not for "list the events."
 
 For ad-hoc use, `Enum.take/2` and `Stream.take/2` work directly on the recurrence — it is enumerable, lazily:
 
