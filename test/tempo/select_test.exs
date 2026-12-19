@@ -271,6 +271,23 @@ defmodule Tempo.SelectTest do
       assert Tempo.select(~o"2026/2027", ~o"1W") == {:ok, ~o"{2026Y1W,2027Y1W}"}
     end
 
+    test "a year's weeks are its own, not those of the years beside it" do
+      assert Tempo.select(~o"2027", ~o"53W") == {:ok, ~o"{}"}
+      assert Tempo.select(~o"2027", ~o"{50..-1}W") == {:ok, ~o"{2027Y50W,2027Y51W,2027Y52W}"}
+      assert Tempo.select(~o"2025", ~o"-1W") == {:ok, ~o"{2025Y52W}"}
+      assert Tempo.select(~o"2025", ~o"1W") == {:ok, ~o"{2025Y1W}"}
+
+      {:ok, weeks} = Tempo.select(~o"2027", ~o"{1..-1}W")
+      assert IntervalSet.count(weeks) == 52
+      assert IntervalSet.first(weeks) == ~o"2027Y1W"
+    end
+
+    test "a rule of a week some years lack falls in the years that have it" do
+      {:ok, fifty_third} = Tempo.every(~o"P1Y", from: ~o"2026", select: [week: 53])
+      {:ok, members} = Tempo.members(fifty_third, within: ~o"2026/2032")
+      assert Enum.map(members, &inspect/1) == [~s(~o"2026Y53W"), ~s(~o"2032Y53W")]
+    end
+
     test "a week that runs out of a period which is not its whole year is not selected" do
       assert Tempo.select(~o"2026-06/2026-12", ~o"53W") == {:ok, ~o"{}"}
       assert Tempo.select(~o"2026-06/2026-12", ~o"30W") == {:ok, ~o"{2026Y30W}"}

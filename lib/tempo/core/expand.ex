@@ -780,7 +780,7 @@ defmodule Tempo.Expand do
   defp day_children(span, prefix, :week, calendar) do
     case Keyword.get(prefix, :month) do
       month when is_integer(month) -> month_weeks(calendar, prefix[:year], month)
-      _ -> year_weeks(span, calendar)
+      _ -> year_weeks(span, prefix[:year], calendar)
     end
   end
 
@@ -822,13 +822,21 @@ defmodule Tempo.Expand do
     end
   end
 
-  defp year_weeks({lo, hi}, calendar) do
-    {:ok,
-     periods(lo, hi, fn day ->
-       {y, m, d} = Calendar.date(calendar, day)
-       {:ok, {wy, w}} = Calendar.week_of_year(calendar, y, m, d)
-       {w, period!(calendar, :week, wy, w)}
-     end)}
+  # A week is of the year that numbers it: the days of 1 January 2027 are in
+  # the 53rd week of 2026, and the last days of 2025 in the first of 2026, so
+  # the weeks of a year are those its own numbering gives.
+  defp year_weeks({lo, hi}, year, calendar) do
+    weeks =
+      lo
+      |> periods(hi, fn day ->
+        {y, m, d} = Calendar.date(calendar, day)
+        {:ok, {wy, w}} = Calendar.week_of_year(calendar, y, m, d)
+        {{wy, w}, period!(calendar, :week, wy, w)}
+      end)
+      |> Enum.filter(fn {{wy, _w}, _span} -> not is_integer(year) or wy == year end)
+      |> Enum.map(fn {{_wy, w}, span} -> {w, span} end)
+
+    {:ok, weeks}
   end
 
   defp days_labelled(lo, hi, _calendar) when lo >= hi do
