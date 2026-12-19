@@ -164,6 +164,12 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 
 * **The sweep is closed under calls, but `Enum.group_by/2` does not translate** — the sweep reaches no module of Tempo's but its own, so no refactor is needed for cycles. It needs `cutoff_impls Enumerable, except: [List, Map]` (`Enum` reaches `Enumerable.File.Stream`, which reaches `Enum`) and `cutoff IO` (`Enum.group_by/3` warns through `IO` in its deprecated clause). That deprecated clause also calls `String.to_atom("Dict")` as a module, and Lynx fails the whole translation with `unknown module :Dict`, which no cutoff avoids; the clause is unreachable from the sweep, which passes a function. This is an Elixir defect, fixed in 1.21.0-rc.0 (the atom is now `Elixir.Dict`), and Lynx declined to work around it ([josevalim/lynx#93](https://github.com/josevalim/lynx/issues/93), closed 2026-12-17). On Elixir 1.21.0-rc.0 the sweep translates as it stands, with `cutoff Dict` beside `cutoff IO`, and Lean accepts every definition it reaches and their termination, given `termination_suffix &:lists.seq_loop/4, ~LEAN"partial_fixpoint"`. Because the sweep calls closures (its judgment, and those it passes to `Enum`), a law of it is stated at the `apply` level: its goal is a bound past which every evaluation depth returns `true`, so even a concrete example is not closed by `rfl`, and S1 starts with that bound. The laws therefore run on Elixir 1.21 alone, locally and in CI, until 1.21 is released and becomes the lint toolchain. Every other standard-library call the sweep makes (`Enum.sort_by/2`, `Enum.chunk_by/2`, `Enum.reduce/3`, `Enum.flat_map/2`, `Enum.find/3`, `Map.update!/3`, `Map.merge/2`, `List.delete/2`, `List.first/1`, `in` over a list) translates and terminates, given `termination_suffix &:lists.seq_loop/4, ~LEAN"partial_fixpoint"`.
 
+### What A1 and A2 showed
+
+* **One proof shape serves all three laws** — read the four ends as integers, rewrite `Scale.compare/2` as an `if` on `<`, split each of the classifier's four comparisons three ways with the facts each rules out, and close each of the 81 cases with `omega` (the order is impossible) or `simp` (it is not). A broken definition (`meets` as `a2 <= b1`) fails `one_relation_holds`, and a broken inverse (`overlaps` as its own) fails `converse`.
+
+* **`inverse/1` makes the converse an `apply`-level law** — its clause for a value that is not a relation raises an `ArgumentError`, whose construction dispatches through a protocol, so the law needs `cutoff &Kernel.inspect/1` and `cutoff_impls Enumerable, except: [List, Map]` and is stated with a bound on the evaluation depth. The classifier never returns a value that is not a relation, so any bound does (`refine ⟨0, …⟩`); the map lookup evaluates with `Lynx.Term.mapLookup_cons`.
+
 ## Open questions
 
 * **Where the shared predicates live** — in `lib` with `@doc false`, as Localize does, or in `laws/support` compiled only for the `laws` environment, which keeps them out of the package but out of reach of the ExUnit model tests too.
@@ -173,8 +179,6 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 * **The streamed sweep** — `swept/3` and `merged/2` read their operands through `Enumerable` continuations inside `Stream.resource/3`, which is protocol dispatch and function values throughout. A law that `swept/3` over two lists gives what the batch sweep gives would carry S1 to the endless operations, but it may cost more than it buys; an ExUnit property comparing the two over generated lists may be enough.
 
 ## Tasks
-
-* [ ] **A1 and A2** — the definition and the converse of Allen's classifier.
 
 * [ ] **A3 and A4** — order alone, and the composition table complete for every integer span.
 
@@ -187,5 +191,7 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 * [ ] **S6** — the sweep on a cycle.
 
 ### Done
+
+* [x] **A1 and A2** — `relation_is_definition`, `one_relation_holds` and `converse` in `laws/tempo/allen_laws_test.exs`: the classifier returns, for every pair of integer spans, the one relation of Allen's thirteen whose definition holds, and its converse through `Tempo.Allen.inverse/1`. 2026-12-19.
 
 * [x] **Translation probe** — the `laws` environment, the `laws` CI job on Elixir 1.21.0-rc.0, and the classifier's first law; the sweep translates on 1.21. 2026-12-19.
