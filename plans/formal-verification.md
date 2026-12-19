@@ -150,7 +150,7 @@ Copied from Localize, where it is settled:
 
 * **A `lean-toolchain` file** at the root, naming the Lean version Lynx 0.4.0 is built with.
 
-* **A `laws` CI job** on the lint toolchain only, installing Elan with `leanprover/lean-action` and caching `deps` and `_build`; it runs `MIX_ENV=laws mix test`.
+* **A `laws` CI job** on one toolchain, Elixir 1.21.0-rc.0 on OTP 29.2 until 1.21 is released and becomes the lint toolchain, installing Elan with `leanprover/lean-action` and caching `deps` and `_build`; it runs `MIX_ENV=laws mix test`.
 
 * **Shared predicates** — `count/2`, `in?/2` and the input shapes in one module both the laws and the ExUnit model tests call. Localize keeps its in `lib` with `@doc false` (`Localize.Locale.Resolution.Invariants`).
 
@@ -162,7 +162,7 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 
 * **The classifier translates as it stands** — `Classifier.relation/2` and `Scale.compare/2` translate to thirteen match arms and a guarded comparison, and the first law with variables, `meets_where_ends_touch/3` (two spans meet where the first ends as the second begins, whatever their other ends), is proven in `laws/tempo/allen_laws_test.exs` with `simp` and a case split on the three comparisons it never reads.
 
-* **The sweep is closed under calls, but `Enum.group_by/2` does not translate** — the sweep reaches no module of Tempo's but its own, so no refactor is needed for cycles. It needs `cutoff_impls Enumerable, except: [List, Map]` (`Enum` reaches `Enumerable.File.Stream`, which reaches `Enum`) and `cutoff IO` (`Enum.group_by/3` warns through `IO` in its deprecated clause). That deprecated clause also calls `String.to_atom("Dict")` as a module, and Lynx fails the whole translation with `unknown module :Dict`, which no cutoff avoids; the clause is unreachable from the sweep, which passes a function. This is an Elixir defect, fixed in 1.21.0-rc.0 (the atom is now `Elixir.Dict`), and Lynx declined to work around it ([josevalim/lynx#93](https://github.com/josevalim/lynx/issues/93), closed 2026-12-17). The sweep's laws therefore wait for Elixir 1.21, or for the sweep to group its edges another way. Every other standard-library call the sweep makes (`Enum.sort_by/2`, `Enum.chunk_by/2`, `Enum.reduce/3`, `Enum.flat_map/2`, `Enum.find/3`, `Map.update!/3`, `Map.merge/2`, `List.delete/2`, `List.first/1`, `in` over a list) translates and terminates, given `termination_suffix &:lists.seq_loop/4, ~LEAN"partial_fixpoint"`.
+* **The sweep is closed under calls, but `Enum.group_by/2` does not translate** — the sweep reaches no module of Tempo's but its own, so no refactor is needed for cycles. It needs `cutoff_impls Enumerable, except: [List, Map]` (`Enum` reaches `Enumerable.File.Stream`, which reaches `Enum`) and `cutoff IO` (`Enum.group_by/3` warns through `IO` in its deprecated clause). That deprecated clause also calls `String.to_atom("Dict")` as a module, and Lynx fails the whole translation with `unknown module :Dict`, which no cutoff avoids; the clause is unreachable from the sweep, which passes a function. This is an Elixir defect, fixed in 1.21.0-rc.0 (the atom is now `Elixir.Dict`), and Lynx declined to work around it ([josevalim/lynx#93](https://github.com/josevalim/lynx/issues/93), closed 2026-12-17). On Elixir 1.21.0-rc.0 the sweep translates as it stands, with `cutoff Dict` beside `cutoff IO`, and Lean accepts every definition it reaches and their termination, given `termination_suffix &:lists.seq_loop/4, ~LEAN"partial_fixpoint"`. Because the sweep calls closures (its judgment, and those it passes to `Enum`), a law of it is stated at the `apply` level: its goal is a bound past which every evaluation depth returns `true`, so even a concrete example is not closed by `rfl`, and S1 starts with that bound. The laws therefore run on Elixir 1.21 alone, locally and in CI, until 1.21 is released and becomes the lint toolchain. Every other standard-library call the sweep makes (`Enum.sort_by/2`, `Enum.chunk_by/2`, `Enum.reduce/3`, `Enum.flat_map/2`, `Enum.find/3`, `Map.update!/3`, `Map.merge/2`, `List.delete/2`, `List.first/1`, `in` over a list) translates and terminates, given `termination_suffix &:lists.seq_loop/4, ~LEAN"partial_fixpoint"`.
 
 ## Open questions
 
@@ -174,9 +174,7 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 
 ## Tasks
 
-* [ ] **Translation probe** — add Lynx 0.4 in a `laws` environment and the `lean-toolchain` file, and write one trivial law on `Classifier.relation/2` and one on `Algebra.intersection/3`, to see that both translate and which functions they reach. The `laws` environment and the classifier's law landed 2026-12-19; the sweep's law waits on Elixir 1.21 (above).
-
-* [ ] **A1 and A2** — the definition and the converse of Allen's classifier, with the `laws` CI job.
+* [ ] **A1 and A2** — the definition and the converse of Allen's classifier.
 
 * [ ] **A3 and A4** — order alone, and the composition table complete for every integer span.
 
@@ -187,3 +185,7 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 * [ ] **S5** — the `members_*` filters, with members cut in two.
 
 * [ ] **S6** — the sweep on a cycle.
+
+### Done
+
+* [x] **Translation probe** — the `laws` environment, the `laws` CI job on Elixir 1.21.0-rc.0, and the classifier's first law; the sweep translates on 1.21. 2026-12-19.

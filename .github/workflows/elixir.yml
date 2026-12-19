@@ -164,3 +164,80 @@ jobs:
         env:
           MIX_ENV: dev
         run: mix dialyzer
+
+  # The Lynx laws of plans/formal-verification.md, proven by Lean. They run on
+  # Elixir 1.21 alone: on 1.20 `Enum.group_by/3` names a module that does not
+  # exist, so the set-operation sweep cannot be translated
+  # (josevalim/lynx#93). Move this row to the lint toolchain once 1.21 is out.
+  laws:
+    name: "Laws / Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}"
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: laws
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - elixir: "1.21.0-rc.0-otp-29"
+            otp: "29.2"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+
+      - name: Restore dependency cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build
+          key: laws-${{ matrix.elixir }}-${{ matrix.otp }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            laws-${{ matrix.elixir }}-${{ matrix.otp }}-${{ hashFiles('lean-toolchain') }}-
+
+      - name: Install dependencies
+        run: mix deps.get
+
+      # Tempo's application starts Astro, which fails to boot without the
+      # ephemeris; see the test job.
+      - name: Cache Astro ephemeris
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/astro
+          key: astro-ephemeris-de440s
+
+      - name: Pre-fetch Astro ephemeris
+        run: |
+          mkdir -p ~/.cache/astro
+          if [ ! -f ~/.cache/astro/de440s.bsp ]; then
+            curl -fSL --retry 5 --retry-all-errors --retry-delay 5 \
+              -o ~/.cache/astro/de440s.bsp \
+              https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
+          fi
+
+      # Installs Elan; Lean itself is the toolchain the root lean-toolchain
+      # file names. lean-action refuses a directory without a
+      # lake-manifest.json, and this repository is not a Lake package, so it
+      # is pointed at Lynx's, which `mix deps.get` has just fetched. Lynx's
+      # build runs lake itself.
+      - name: Set up Lean
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: deps/lynx/Lean
+          auto-config: "false"
+          build: "false"
+          test: "false"
+          use-github-cache: "false"
+
+      - name: Compile (warnings as errors)
+        run: mix compile --warnings-as-errors
+
+      - name: Prove the laws
+        run: mix test
