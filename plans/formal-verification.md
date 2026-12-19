@@ -1,6 +1,6 @@
 # Formal verification with Lynx
 
-**Status:** draft, 2026-12-19
+**Status:** in progress, 2026-12-19
 
 This plan looks at where formal verification with José Valim's Lynx would pay off in Tempo, as it has in Localize (`~/Development/localize/localize/plans/formal-verification.md`). It ranks the candidates by how much of Tempo rests on them and how far a proof reaches beyond today's tests, then picks two. The first is Allen's relations: the classifier, its inverses, and the composition table derived from it. The second is the sweep under every set operation, where a proof covers every set where the tests cover sets of a few members. Both work on integer positions alone, which is the part of Tempo Lynx can reach. Placement on the time line, calendars and time zones cannot be reached, and the defect history says most of Tempo's algebra defects were there, so this plan also says what the proofs will not catch.
 
@@ -156,6 +156,14 @@ Copied from Localize, where it is settled:
 
 * **Iterating outside ExUnit** — `LYNX_DEBUG=olean` writes the translated modules to `tmp/`, and `lean` with `LEAN_PATH` set checks a scratch file against them in seconds.
 
+### What the probe showed
+
+Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
+
+* **The classifier translates as it stands** — `Classifier.relation/2` and `Scale.compare/2` translate to thirteen match arms and a guarded comparison, and the first law with variables, `meets_where_ends_touch/3` (two spans meet where the first ends as the second begins, whatever their other ends), is proven in `laws/tempo/allen_laws_test.exs` with `simp` and a case split on the three comparisons it never reads.
+
+* **The sweep is closed under calls, but `Enum.group_by/2` does not translate** — the sweep reaches no module of Tempo's but its own, so no refactor is needed for cycles. It needs `cutoff_impls Enumerable, except: [List, Map]` (`Enum` reaches `Enumerable.File.Stream`, which reaches `Enum`) and `cutoff IO` (`Enum.group_by/3` warns through `IO` in its deprecated clause). That deprecated clause also calls `String.to_atom("Dict")` as a module, and Lynx fails the whole translation with `unknown module :Dict`, which no cutoff avoids; the clause is unreachable from the sweep, which passes a function. This is an Elixir defect, fixed in 1.21.0-rc.0 (the atom is now `Elixir.Dict`), and Lynx declined to work around it ([josevalim/lynx#93](https://github.com/josevalim/lynx/issues/93), closed 2026-12-17). The sweep's laws therefore wait for Elixir 1.21, or for the sweep to group its edges another way. Every other standard-library call the sweep makes (`Enum.sort_by/2`, `Enum.chunk_by/2`, `Enum.reduce/3`, `Enum.flat_map/2`, `Enum.find/3`, `Map.update!/3`, `Map.merge/2`, `List.delete/2`, `List.first/1`, `in` over a list) translates and terminates, given `termination_suffix &:lists.seq_loop/4, ~LEAN"partial_fixpoint"`.
+
 ## Open questions
 
 * **Where the shared predicates live** — in `lib` with `@doc false`, as Localize does, or in `laws/support` compiled only for the `laws` environment, which keeps them out of the package but out of reach of the ExUnit model tests too.
@@ -166,7 +174,7 @@ Copied from Localize, where it is settled:
 
 ## Tasks
 
-* [ ] **Translation probe** — add Lynx 0.4 in a `laws` environment and the `lean-toolchain` file, and write one trivial law on `Classifier.relation/2` and one on `Algebra.intersection/3`, to see that both translate and which functions they reach.
+* [ ] **Translation probe** — add Lynx 0.4 in a `laws` environment and the `lean-toolchain` file, and write one trivial law on `Classifier.relation/2` and one on `Algebra.intersection/3`, to see that both translate and which functions they reach. The `laws` environment and the classifier's law landed 2026-12-19; the sweep's law waits on Elixir 1.21 (above).
 
 * [ ] **A1 and A2** — the definition and the converse of Allen's classifier, with the `laws` CI job.
 

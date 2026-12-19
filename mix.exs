@@ -20,6 +20,7 @@ defmodule Tempo.MixProject do
       package: package(),
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_paths: test_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       # Excluded from coverage: exception structs, whose uncovered lines are
       # `message/1` formatting on rare error paths, and the modules of
@@ -199,7 +200,18 @@ defmodule Tempo.MixProject do
       {:ex_slop, "~> 0.1", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.0", only: [:dev, :test], runtime: false},
       {:tz, "~> 0.28"}
-    ]
+    ] ++ maybe_lynx()
+  end
+
+  # Lynx proves the laws in `laws/` with Lean (plans/formal-verification.md).
+  # It is declared only in the `:laws` environment, so `mix test` and the
+  # Elixir 1.17 rows never fetch it or need Lean: Lynx needs Elixir 1.18.
+  defp maybe_lynx do
+    if Mix.env() == :laws do
+      [{:lynx, "~> 0.4", only: :laws}]
+    else
+      []
+    end
   end
 
   defp elixirc_paths(:test) do
@@ -208,5 +220,16 @@ defmodule Tempo.MixProject do
 
   defp elixirc_paths(_) do
     ["lib"]
+  end
+
+  # The Lynx laws live in `laws/`, outside `test/`, so `mix test` never
+  # loads them: they need Lynx and Lean, which only the `:laws` environment
+  # has. Run them with `MIX_ENV=laws mix test`.
+  defp test_paths(:laws) do
+    ["laws"]
+  end
+
+  defp test_paths(_) do
+    ["test"]
   end
 end
