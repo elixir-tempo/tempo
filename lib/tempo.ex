@@ -70,7 +70,8 @@ defmodule Tempo do
   # No unit asked is the largest of which a whole one lies between the two.
   @relative_units [nil, :year, :quarter, :month, :week, :day, :hour, :minute, :second]
   @difference_units [:year, :month, :week, :day, :hour, :minute, :second]
-  # The days a week can be counted from by `day_of_week/2`.
+  # The days a week can be counted from by `day_of_week/2`, each at the
+  # index of its number (Monday 1, Sunday 7).
   @week_starts [:default, :monday, :tuesday, :wednesday, :thursday, :friday, :saturday, :sunday]
 
   # The units and parts of a value with no date, which a value moved to
@@ -2588,19 +2589,41 @@ defmodule Tempo do
 
   * `expression` is a `t:t/0` in the Gregorian calendar.
 
-  * `day` is the day a week begins on, 1 (Monday) to 7 (Sunday).
+  * `day_or_options` is the day a week begins on, 1 (Monday) to 7
+    (Sunday) or named (`:monday` to `:sunday`), or options naming a
+    territory or locale whose weeks begin on it. The default is `[]`.
+
+  ### Options
+
+  * `:territory` is a territory (`:US`, `"AU"`) whose weeks are taken. It
+    is used before `:locale`.
+
+  * `:locale` is a locale (`"en-AU"`, a `t:Localize.LanguageTag.t/0`) whose
+    weeks are taken, its `-u-fw-` and `-u-rg-` keys among them.
+
+  With neither, the weeks are the configured `:default_territory`'s, and
+  failing that the current locale's (`Localize.get_locale/0`).
 
   ### Returns
 
   * `{:ok, expression}`.
 
-  * `{:error, %ArgumentError{}}` for a day that is none, or an expression of
-    a calendar that is not the Gregorian, which has its own weeks.
+  * `{:error, %ArgumentError{}}` for a day that is none, a territory that
+    is none, or an expression of a calendar that is not the Gregorian,
+    which has its own weeks.
+
+  * `{:error, %Localize.InvalidLocaleError{}}` for a locale that is none.
 
   ### Examples
 
       iex> Tempo.to_week_start(~o"2026-06-21", 7)
       {:ok, ~o"2026-06-21[u-fw=sun]"}
+
+      iex> Tempo.to_week_start(~o"2026-06-21", locale: "en-US")
+      {:ok, ~o"2026-06-21[u-fw=sun]"}
+
+      iex> Tempo.to_week_start(~o"2026-06-21", territory: :AU)
+      {:ok, ~o"2026-06-21"}
 
       iex> {:ok, saturday} = Tempo.to_week_start(~o"2026-06-20", 7)
       iex> Tempo.week(saturday)
@@ -2614,14 +2637,42 @@ defmodule Tempo do
       ~o"2026-06-21/2026-06-27"
 
   """
-  @spec to_week_start(t(), 1..7) :: {:ok, t()} | {:error, error()}
-  def to_week_start(other, _day) when not is_struct(other, __MODULE__) do
+  @spec to_week_start(t(), 1..7 | atom() | keyword()) :: {:ok, t()} | {:error, error()}
+  def to_week_start(expression, day_or_options \\ [])
+
+  def to_week_start(other, _day_or_options) when not is_struct(other, __MODULE__) do
     not_an_expression(other)
   end
 
-  def to_week_start(%__MODULE__{calendar: calendar} = expression, day) do
-    with {:ok, calendar} <- Tempo.Calendar.with_week_start(calendar, day),
-         do: to_calendar(expression, calendar)
+  def to_week_start(%__MODULE__{calendar: calendar} = expression, day_or_options) do
+    with {:ok, day} <- week_start_day(day_or_options),
+         {:ok, calendar} <- Tempo.Calendar.with_week_start(calendar, day) do
+      to_calendar(expression, calendar)
+    end
+  end
+
+  # The day a week begins on, as a number: given as one, named, or the
+  # first day of the territory or locale the options name.
+  defp week_start_day(day) when day in 1..7 do
+    {:ok, day}
+  end
+
+  defp week_start_day(day) when day in @week_starts and day != :default do
+    {:ok, Enum.find_index(@week_starts, &(&1 == day))}
+  end
+
+  defp week_start_day([]) do
+    Tempo.Calendar.first_day([])
+  end
+
+  defp week_start_day([{_key, _value} | _] = options) do
+    with :ok <- Options.check(options, [:territory, :locale], "Tempo.to_week_start/2") do
+      Tempo.Calendar.first_day(options)
+    end
+  end
+
+  defp week_start_day(other) do
+    {:ok, other}
   end
 
   @doc """
@@ -4042,13 +4093,29 @@ defmodule Tempo do
     within one day.
 
   * `starting_on` is the day numbered 1: `:default` (the day the
-    expression's weeks begin on), or a day named, `:monday`, `:tuesday`,
-    `:wednesday`, `:thursday`, `:friday`, `:saturday` or `:sunday`.
+    expression's weeks begin on), a day named, `:monday`, `:tuesday`,
+    `:wednesday`, `:thursday`, `:friday`, `:saturday` or `:sunday`, or
+    options naming a territory or locale whose weeks begin on it.
+
+  ### Options
+
+  * `:territory` is a territory (`:US`, `"AU"`) whose first day of the
+    week is numbered 1. It is used before `:locale`.
+
+  * `:locale` is a locale (`"en-US"`, a `t:Localize.LanguageTag.t/0`)
+    whose first day of the week is numbered 1, its `-u-fw-` and `-u-rg-`
+    keys among them.
+
+  With neither, as with `:default`, the day the expression's weeks begin
+  on is numbered 1.
 
   ### Returns
 
   * The day of the week, or `nil` when the expression names no day or
     several.
+
+  * Raises `ArgumentError` for a day or territory that is none, and
+    `Localize.InvalidLocaleError` for a locale that is none.
 
   ### Examples
 
@@ -4064,11 +4131,14 @@ defmodule Tempo do
       iex> Tempo.day_of_week(~o"2026-06-15[u-fw=sun]", :monday)
       1
 
+      iex> Tempo.day_of_week(~o"2026-06-15", locale: "en-US")
+      2
+
       iex> Tempo.day_of_week(~o"2026-06")
       nil
 
   """
-  @spec day_of_week(t(), atom()) :: 1..7 | nil
+  @spec day_of_week(t(), atom() | keyword()) :: 1..7 | nil
   def day_of_week(expression, starting_on \\ :default)
 
   # A duration names no day, and has no calendar to count one in.
@@ -4077,6 +4147,19 @@ defmodule Tempo do
     expression
     |> Parts.part(:day_of_week)
     |> Parts.weekday(starting_on, Map.get(expression, :calendar))
+  end
+
+  def day_of_week(expression, []) when is_expression(expression) do
+    day_of_week(expression, :default)
+  end
+
+  def day_of_week(expression, [{_key, _value} | _] = options) when is_expression(expression) do
+    Options.check!(options, [:territory, :locale], "Tempo.day_of_week/2")
+
+    case Tempo.Calendar.first_day(options) do
+      {:ok, day} -> day_of_week(expression, Enum.at(@week_starts, day))
+      {:error, exception} -> raise exception
+    end
   end
 
   def day_of_week(expression, starting_on) when is_expression(expression) do

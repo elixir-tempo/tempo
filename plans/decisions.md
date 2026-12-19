@@ -1241,3 +1241,11 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built 2026-12-18: `Tempo.Spans.window_extent/1` gives a plural window's hull, `window_extents/1` its members' joined extents, and `windowed/2` and a set's `overlapping/3` keep what lies in one of them; a singular window takes the path it took. Tests in `test/tempo/within_test.exs`.
 
+
+## 119. The first day of the week from a locale or territory
+
+* **Question.** `Tempo.to_week_start/2` took only a day number, and `Tempo.day_of_week/2` only a day name or `:default`, so a caller who wanted weeks as a locale defines them called `Localize.Calendar.first_day_for_locale/1` and passed its answer on. Asked by tempo_holidays for "the first two consecutive holiday-free weeks in April 2027 in Australia, weeks as the locale defines them", 2026-12-19.
+
+* **Decision (2026-12-19, the user's).** Both take `:territory` and `:locale`, `:territory` first, and a locale's `-u-fw-` and `-u-rg-` keys count. `to_week_start/2` also takes a day by name, and with neither option (`to_week_start/1`) takes the configured `:default_territory`'s weeks, and failing that the current locale's: the chain Tempo's other territory options follow. `day_of_week/2` with neither option keeps counting from the expression's own weeks, the number its `K` is written with, so nothing changes for a caller who gives none. A locale or territory that is none is `{:error, _}` from `to_week_start/2` and raised by `day_of_week/2`, whose answer is a bare day, as a day name that is none already was.
+
+* **State.** Built 2026-12-19: `Tempo.Calendar.first_day/1` resolves the day, asking Localize for each. Tests in `test/tempo/week_start_test.exs` and `test/tempo/territory_test.exs`.

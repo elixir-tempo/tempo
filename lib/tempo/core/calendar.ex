@@ -25,6 +25,7 @@ defmodule Tempo.Calendar do
   alias Localize.DateTime.Parser
   alias Tempo.Calendar.WeeksFrom
   alias Tempo.InvalidCalendarError
+  alias Tempo.Territory
 
   @implementations Application.compile_env(
                      :ex_tempo,
@@ -197,6 +198,37 @@ defmodule Tempo.Calendar do
   @spec week_start_name(1..7) :: String.t()
   def week_start_name(day) when day in 1..7 do
     Enum.at(@week_day_names, day - 1)
+  end
+
+  @doc """
+  The day a week begins on, 1 (Monday) to 7 (Sunday), where a caller's
+  options say: a `:territory`'s first day, else a `:locale`'s (its `-u-fw-`
+  and `-u-rg-` keys count), else the configured `:default_territory`'s,
+  else the current locale's. Localize answers each.
+  """
+  @spec first_day(keyword()) :: {:ok, 1..7} | {:error, Exception.t()}
+  def first_day(options) do
+    territory = Keyword.get(options, :territory)
+    locale = Keyword.get(options, :locale)
+    first_day(territory, locale, Application.get_env(:ex_tempo, :default_territory))
+  end
+
+  defp first_day(nil, nil, nil) do
+    Localize.Calendar.first_day_for_locale(Localize.get_locale())
+  end
+
+  defp first_day(nil, nil, configured) do
+    first_day(configured, nil, nil)
+  end
+
+  defp first_day(nil, locale, _configured) do
+    Localize.Calendar.first_day_for_locale(locale)
+  end
+
+  defp first_day(territory, _locale, _configured) do
+    with {:ok, territory} <- Territory.resolve(territory) do
+      Localize.Calendar.first_day_for_territory(territory)
+    end
   end
 
   @doc "The fields a locale's words for a date name, read by Localize's parser in the default calendar unless one is given."

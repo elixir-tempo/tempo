@@ -168,6 +168,23 @@ iex> christmas
 
 **Why.** The shortest form is what a reader expects to see, and the span is the one its start makes as an interval, so what is shown, read and made an interval, is the span again. Text that is stored or exchanged must read back as the span itself, so `to_iso8601/1` keeps both ends. A recurrence's interval is shown in full, since a recurrence of a value is not one, and so is a span the reader would not take as a value, such as one over an hour the clock skips.
 
+### The first day of the week from a locale (decision 119)
+
+**The question.** Weeks begin on Sunday in the United States and on Monday in Australia. How does a caller ask for weeks as a locale or territory defines them?
+
+**The alternatives.** Asking Localize for the day and passing its number to `Tempo.to_week_start/2`; or `:locale` and `:territory` options on the week functions, defaulting to the current locale.
+
+**The choice.** `Tempo.to_week_start/2` and `Tempo.day_of_week/2` take `:territory` and `:locale`, the territory first, and a locale's `-u-fw-` and `-u-rg-` keys count. `to_week_start/1`, with neither, takes the configured `:default_territory`'s weeks and then the current locale's. `day_of_week/2` with neither counts from the expression's own weeks, as it always has.
+
+```elixir
+iex> Tempo.to_week_start(~o"2026-06-21", locale: "en-US")
+{:ok, ~o"2026Y6M21D[u-fw=sun]"}
+iex> Tempo.day_of_week(~o"2026-06-15", locale: "en-US")
+2
+```
+
+**Why.** The first day of the week is a convention of the people a calendar is for, which Tempo already takes from a territory or locale for weekends and workdays. The number `day_of_week/2` gives by default is the one an expression's `K` is written with, so it stays the expression's own unless a caller names another.
+
 ### A plural window (decision 118)
 
 **The question.** A `:within` window may be written as a set, `~o"{2026,2028}Y"`, or as a value with a range in a unit, `~o"{2026..2030}Y"`. What does it bound?

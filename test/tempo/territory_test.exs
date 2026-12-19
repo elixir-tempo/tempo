@@ -35,5 +35,21 @@ defmodule Tempo.TerritoryTest do
       assert Tempo.weekend?(Tempo.new!(year: 2026, month: 6, day: 12), :SA) == true
       assert Tempo.weekend?(Tempo.new!(year: 2026, month: 6, day: 12), :US) == false
     end
+
+    test "gives the weeks its people keep, the application's before the locale's" do
+      Localize.put_locale("en-US")
+
+      assert Tempo.to_week_start(Tempo.new!(year: 2026, month: 6, day: 21)) ==
+               Tempo.to_week_start(Tempo.new!(year: 2026, month: 6, day: 21), 7)
+
+      Application.put_env(:ex_tempo, :default_territory, :AU)
+      on_exit(fn -> Application.delete_env(:ex_tempo, :default_territory) end)
+
+      assert Tempo.to_week_start(Tempo.new!(year: 2026, month: 6, day: 21)) ==
+               Tempo.to_week_start(Tempo.new!(year: 2026, month: 6, day: 21), 1)
+
+      assert Tempo.to_week_start(Tempo.new!(year: 2026, month: 6, day: 21), locale: "en-US") ==
+               Tempo.to_week_start(Tempo.new!(year: 2026, month: 6, day: 21), 7)
+    end
   end
 end

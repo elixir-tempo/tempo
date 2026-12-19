@@ -95,6 +95,82 @@ defmodule Tempo.WeekStartTest do
       assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", 8)
       assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"5786-07-15[u-ca=hebrew]", 7)
     end
+
+    test "takes a day by name" do
+      assert Tempo.to_week_start(~o"2026-06-21", :sunday) == {:ok, ~o"2026-06-21[u-fw=sun]"}
+      assert Tempo.to_week_start(~o"2026-06-21", :monday) == {:ok, ~o"2026-06-21"}
+      assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", :default)
+      assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", :someday)
+    end
+
+    test "takes the weeks of a locale, its fw and rg keys among them" do
+      assert Tempo.to_week_start(~o"2026-06-21", locale: "en-US") ==
+               {:ok, ~o"2026-06-21[u-fw=sun]"}
+
+      assert Tempo.to_week_start(~o"2026-06-21", locale: "en-AU") == {:ok, ~o"2026-06-21"}
+
+      assert Tempo.to_week_start(~o"2026-06-21", locale: "en-US-u-fw-mon") ==
+               {:ok, ~o"2026-06-21"}
+
+      assert Tempo.to_week_start(~o"2026-06-21", locale: "en-AU-u-rg-uszzzz") ==
+               {:ok, ~o"2026-06-21[u-fw=sun]"}
+
+      {:ok, tag} = Localize.validate_locale("en-US")
+      assert Tempo.to_week_start(~o"2026-06-21", locale: tag) == {:ok, ~o"2026-06-21[u-fw=sun]"}
+    end
+
+    test "takes the weeks of a territory before those of a locale" do
+      assert Tempo.to_week_start(~o"2026-06-21", territory: :US) ==
+               {:ok, ~o"2026-06-21[u-fw=sun]"}
+
+      assert Tempo.to_week_start(~o"2026-06-21", territory: "AU", locale: "en-US") ==
+               {:ok, ~o"2026-06-21"}
+    end
+
+    test "with no day takes the current locale's weeks" do
+      Localize.put_locale("en-AU")
+      assert Tempo.to_week_start(~o"2026-06-21[u-fw=sun]") == {:ok, ~o"2026-06-21"}
+
+      Localize.put_locale("en-US")
+      assert Tempo.to_week_start(~o"2026-06-21") == {:ok, ~o"2026-06-21[u-fw=sun]"}
+      assert Tempo.to_week_start(~o"2026-06-21", []) == {:ok, ~o"2026-06-21[u-fw=sun]"}
+      assert Tempo.to_week_start(~o"2026-06-21", locale: nil) == {:ok, ~o"2026-06-21[u-fw=sun]"}
+    end
+
+    test "is an error for a locale, a territory or an option that is none" do
+      assert {:error, %Localize.InvalidLocaleError{}} =
+               Tempo.to_week_start(~o"2026-06-21", locale: "nowhere at all")
+
+      assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", territory: 42)
+      assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", territory: :"")
+      assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", within: ~o"2026")
+      assert {:error, %ArgumentError{}} = Tempo.to_week_start(~o"2026-06-21", [7])
+    end
+  end
+
+  describe "Tempo.day_of_week/2 by territory or locale" do
+    test "numbers the first day of a locale's or a territory's week 1" do
+      assert Tempo.day_of_week(~o"2026-06-15", locale: "en-US") == 2
+      assert Tempo.day_of_week(~o"2026-06-15", locale: "en-AU") == 1
+      assert Tempo.day_of_week(~o"2026-06-15", territory: :US) == 2
+      assert Tempo.day_of_week(~o"2026-06-15[u-fw=sun]", locale: "en-AU") == 1
+      assert Tempo.day_of_week(~o"2026-06-15", locale: "en-US-u-fw-mon") == 1
+    end
+
+    test "with no option counts from the expression's own weeks" do
+      Localize.put_locale("en-US")
+      assert Tempo.day_of_week(~o"2026-06-15", []) == 1
+      assert Tempo.day_of_week(~o"2026-06-15") == 1
+    end
+
+    test "raises for a locale, a territory or an option that is none" do
+      assert_raise Localize.InvalidLocaleError, fn ->
+        Tempo.day_of_week(~o"2026-06-15", locale: "nowhere at all")
+      end
+
+      assert_raise ArgumentError, fn -> Tempo.day_of_week(~o"2026-06-15", territory: 42) end
+      assert_raise ArgumentError, fn -> Tempo.day_of_week(~o"2026-06-15", within: ~o"2026") end
+    end
   end
 
   describe "two expressions of different week starts" do

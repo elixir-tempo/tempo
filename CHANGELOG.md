@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.11.0] — Unreleased
+
+### Added
+
+* `Tempo.to_week_start/2` and `Tempo.day_of_week/2` take `:territory` and `:locale`, counting a locale's `-u-fw-` and `-u-rg-` keys; `to_week_start/1` takes the current locale's weeks, and a day may be named (decision 119).
+
 ## [v2.10.0] — 2026-12-18
 
 ### Added
