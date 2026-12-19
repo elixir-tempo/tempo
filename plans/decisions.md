@@ -1249,3 +1249,11 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-19, the user's).** Both take `:territory` and `:locale`, `:territory` first, and a locale's `-u-fw-` and `-u-rg-` keys count. `to_week_start/2` also takes a day by name, and with neither option (`to_week_start/1`) takes the configured `:default_territory`'s weeks, and failing that the current locale's: the chain Tempo's other territory options follow. `day_of_week/2` with neither option keeps counting from the expression's own weeks, the number its `K` is written with, so nothing changes for a caller who gives none. A locale or territory that is none is `{:error, _}` from `to_week_start/2` and raised by `day_of_week/2`, whose answer is a bare day, as a day name that is none already was.
 
 * **State.** Built 2026-12-19: `Tempo.Calendar.first_day/1` resolves the day, asking Localize for each. Tests in `test/tempo/week_start_test.exs` and `test/tempo/territory_test.exs`.
+
+## 120. The members lying within another expression
+
+* **Question.** `Tempo.members_overlapping/3` keeps the members of one expression that touch another and `Tempo.members_outside/3` those that touch none of it, but nothing kept the members lying wholly inside it, so "the weeks of April with no holiday in them" took a complement and then `members_outside/3`. Asked by tempo_holidays, 2026-12-19.
+
+* **Decision (2026-12-19, the user's).** `Tempo.members_within/3` keeps the members of the first expression every instant of which is in the second, whole and with their metadata, as `within?/2` asks of two spans. The second is the time it covers: members that meet or overlap are one stretch, so a member may lie across two of them.
+
+* **State.** Built 2026-12-19: `Tempo.Algebra.members_within/2`. Building it found that a member with no year crossing the year's end, placed as two pieces, was judged by each piece alone in `members_overlapping/3`, `members_outside/3` and `members_in_exactly_one/3`, so one overlapped only in January was missed; all four now judge a member by both pieces. Tests in `test/tempo/set_operations_test.exs`, held to `Tempo.Matrix.Sets.members_within/2`.

@@ -8,6 +8,8 @@ When you need to ask an **event-list question** — "*which* meetings hit this w
 
 * `members_outside/3` — companion to `difference/3`
 
+* `members_within/3` — the members lying wholly within the other operand, as `within?/2` asks of two spans
+
 * `members_in_exactly_one/3` — companion to `symmetric_difference/3`
 
 Companion predicates (`disjoint?/2`, `overlaps?/2`, `within?/2`, `contains?/2`, `equal?/2`) operate at the instant-set level.
@@ -42,6 +44,7 @@ Different questions need different views, so Tempo gives you both. Each canonica
 |---|---|---|
 | "What time is in both?" / "What time is the overlap?" | `intersection/3` — trimmed `A ∩ B` | `members_overlapping/3` — whole A members that overlap B |
 | "What time is in A but not B?" / "What's left after subtracting?" | `difference/3` — trimmed `A ∖ B` | `members_outside/3` — whole A members that don't overlap B |
+| "Which members lie wholly in B?" | — | `members_within/3` — whole A members every instant of which is in B |
 | "What time is in exactly one of A or B?" | `symmetric_difference/3` — trimmed `A △ B` | `members_in_exactly_one/3` — whole members of either side that don't overlap the other |
 | "What time is uncovered within a window?" | `complement/2` (always instant-level) | — |
 | "What members are in either set?" | — | `union/3` (always member-preserving — coalesce explicitly with `IntervalSet.coalesce/2` for the instant-level form) |
@@ -245,6 +248,17 @@ iex> Tempo.year(iv)
 
 The surviving A member inherits A's calendar and metadata; the B operand is used only to decide *whether* to keep the member.
 
+To keep only the A members that lie wholly within B, use `members_within/3`. Members of B that meet are one stretch of time, so a member may lie across two of them:
+
+```elixir
+iex> free = ~o"{2027-04-01/2027-04-24,2027-04-26/2027-04-30}"
+iex> {:ok, weeks} = Tempo.select(~o"2027-04", ~o"{1..-1}W")
+iex> Tempo.members_within(weeks, free)
+{:ok, ~o"{2027Y4M2W,2027Y4M3W}"}
+```
+
+> *"The weeks of April **within** the free time are those with no holiday in them: the second and the third."*
+
 A result ends where the member it comes from ends, so it carries that one member's metadata. Two holidays that meet are two results, each with its own name; `Tempo.IntervalSet.coalesce/1` joins them where the time covered is the question:
 
 ```elixir
@@ -367,7 +381,7 @@ iex> free
 
 ## 4. Algebraic laws
 
-Set-algebra identities hold at the **instant-set level** — i.e. after coalescing, or equivalently, when compared via `Tempo.equal?/2`. The instant-level operations (`intersection`, `difference`, `symmetric_difference`, `complement`) satisfy them directly. The member-preserving operation `union` and the member-preserving filters (`members_overlapping`, `members_outside`, `members_in_exactly_one`) preserve A-side member identity, so they don't satisfy classical laws like commutativity at the member-list level — but they do at the covered-instant level once you compare via `Tempo.equal?/2`:
+Set-algebra identities hold at the **instant-set level** — i.e. after coalescing, or equivalently, when compared via `Tempo.equal?/2`. The instant-level operations (`intersection`, `difference`, `symmetric_difference`, `complement`) satisfy them directly. The member-preserving operation `union` and the member-preserving filters (`members_overlapping`, `members_outside`, `members_within`, `members_in_exactly_one`) preserve A-side member identity, so they don't satisfy classical laws like commutativity at the member-list level — but they do at the covered-instant level once you compare via `Tempo.equal?/2`:
 
 * Commutativity: `intersection(A, B) ≡ intersection(B, A)` (same covered instants — symmetric by construction)
 

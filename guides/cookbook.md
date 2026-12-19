@@ -745,7 +745,7 @@ ada_meetings =
 
 > **Ada's meetings** are every event in the **schedule** whose **attendees** include her.
 
-The operations that keep members — `union/2`, `members_overlapping/2`, `members_outside/2` — keep each member's metadata with it.
+The operations that keep members — `union/2`, `members_overlapping/2`, `members_outside/2`, `members_within/3` — keep each member's metadata with it.
 
 ---
 

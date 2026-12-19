@@ -1872,6 +1872,46 @@ defmodule Tempo do
   end
 
   @doc """
+  The members of the first expression every instant of which is in the
+  second, each kept whole with its metadata: those that lie within the time
+  the second covers, as `within?/2` asks of two spans. Members of the second
+  that meet or overlap are one stretch of time, so a member may lie across
+  two of them.
+
+  ### Arguments
+
+  * `a` and `b` are each a `t:t/0` that has spans.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:within` is a `t:t/0`, the window an expression with no end of its own (a
+    recurrence with no count) or no year is placed in.
+
+  ### Returns
+
+  * `{:ok, set}`, a `t:t/0` of the `:all` form.
+
+  * `{:error, exception}` as for `union/3`.
+
+  ### Examples
+
+      iex> Tempo.members_within(~o"{2026-01,2026-03}", ~o"2026-03/2026-06")
+      {:ok, ~o"{2026-03/2026-03}"}
+
+      iex> free = ~o"{2027-04-01/2027-04-24,2027-04-26/2027-04-30}"
+      iex> {:ok, weeks} = Tempo.select(~o"2027-04", ~o"{1..-1}W")
+      iex> Tempo.members_within(weeks, free)
+      {:ok, ~o"{2027Y4M2W/2027Y4M2W,2027Y4M3W/2027Y4M3W}"}
+
+  """
+  @spec members_within(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
+  def members_within(a, b, options \\ []) do
+    members_where(&Algebra.members_within/2, a, b, options, "Tempo.members_within/3")
+  end
+
+  @doc """
   The members of either expression no instant of which is in the other.
 
   ### Arguments
@@ -5995,6 +6035,9 @@ defmodule Tempo do
          ~s|~o"{2026-06-17/2026-06-17}"|, []},
         {:members_outside, [quote(do: t()), quote(do: t()), quote(do: keyword())], quote(do: t()),
          ~s|Tempo.members_outside!(~o"{2026-06-15,2026-06-17}", ~o"2026-06-17T10")|,
+         ~s|~o"{2026-06-15/2026-06-15}"|, []},
+        {:members_within, [quote(do: t()), quote(do: t()), quote(do: keyword())], quote(do: t()),
+         ~s|Tempo.members_within!(~o"{2026-06-15,2026-06-17}", ~o"2026-06-15/2026-06-16")|,
          ~s|~o"{2026-06-15/2026-06-15}"|, []},
         {:members_in_exactly_one, [quote(do: t()), quote(do: t()), quote(do: keyword())],
          quote(do: t()),

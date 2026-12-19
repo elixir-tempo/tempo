@@ -288,6 +288,30 @@ defmodule Tempo.Matrix.Sets do
   end
 
   @doc """
+  The members of the first list every point of which some member of the
+  second holds.
+
+  ### Arguments
+
+  * `a` and `b` are lists of `t:span/0`.
+
+  ### Returns
+
+  * A list of `t:span/0`, each a whole member of `a`.
+
+  """
+  @spec members_within([span()], [span()]) :: [span()]
+  def members_within(a, b) do
+    a
+    |> Enum.filter(fn {from, to, _id} -> Enum.all?(from..(to - 1)//1, &held?(&1, b)) end)
+    |> ordered()
+  end
+
+  defp held?(point, spans) do
+    Enum.any?(spans, fn {from, to, _id} -> from <= point and point < to end)
+  end
+
+  @doc """
   The members of either list that overlap no member of the other.
 
   ### Arguments

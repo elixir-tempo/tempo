@@ -2,6 +2,8 @@ defmodule Tempo.SetOperationsTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
+  import Tempo.Sigils
+
   # The set operations held to `Tempo.Matrix.Sets`, which works each answer
   # out on whole numbers apart from the code under test. Spans are built
   # between numbered points, the days of January 2026, each written as an
@@ -43,6 +45,10 @@ defmodule Tempo.SetOperationsTest do
     |> Enum.map(fn {a, b, _} -> {a, b} end)
   end
 
+  defp shown({:ok, set}) do
+    inspect(set)
+  end
+
   defp marked(%Tempo{form: {:all, members}}) do
     members
     |> Enum.map(&read/1)
@@ -81,6 +87,7 @@ defmodule Tempo.SetOperationsTest do
     {:ok, coalesced} = IntervalSet.coalesce(union)
     {:ok, overlapping} = Tempo.members_overlapping(sa, sb)
     {:ok, outside} = Tempo.members_outside(sa, sb)
+    {:ok, within} = Tempo.members_within(sa, sb)
 
     assert stretches(intersection) == Sets.by_member(Sets.shared(a, b), a, b),
            "intersection of #{inspect(a)} and #{inspect(b)}"
@@ -104,6 +111,9 @@ defmodule Tempo.SetOperationsTest do
 
     assert marked(outside) == Enum.sort(Sets.members_outside(a, b)),
            "members outside of #{inspect(a)} and #{inspect(b)}"
+
+    assert marked(within) == Enum.sort(Sets.members_within(a, b)),
+           "members within of #{inspect(a)} and #{inspect(b)}"
 
     assert Tempo.overlaps?(sa, sb) == match?([_ | _], Sets.shared(a, b))
     assert Tempo.within?(sa, sb) == Enum.empty?(Sets.difference(a, b))
@@ -212,6 +222,65 @@ defmodule Tempo.SetOperationsTest do
                  Tempo.new!(year: 2026, month: 6, day: 8),
                  Tempo.new!(year: 2026, month: 6, day: 15)
                ]
+    end
+  end
+
+  describe "Tempo.members_within/3" do
+    test "keeps a member lying across members of the second that meet" do
+      member = ~o"{2026-01-05/2026-01-12}"
+
+      assert shown(
+               Tempo.members_within(member, ~o"{2026-01-01/2026-01-08,2026-01-09/2026-01-20}")
+             ) ==
+               ~s(~o"{2026Y1M5D/12D}")
+
+      assert shown(
+               Tempo.members_within(member, ~o"{2026-01-01/2026-01-07,2026-01-09/2026-01-20}")
+             ) ==
+               ~s(~o"{}")
+    end
+
+    test "keeps each member's metadata" do
+      {:ok, ann} = Interval.new(from: ~o"2026-01-05", to: ~o"2026-01-06", metadata: %{who: "Ann"})
+      {:ok, within} = Tempo.members_within(ann, ~o"2026-01")
+      assert IntervalSet.map(within, &Tempo.metadata/1) == [%{who: "Ann"}]
+    end
+
+    test "takes the occurrences of a recurrence with no end that lie within" do
+      assert shown(Tempo.members_within(~o"R/2026-01-01/P1W", ~o"2026-01-05/2026-01-25")) ==
+               ~s(~o"{2026Y1M8D/14D,2026Y1M15D/21D}")
+    end
+
+    test "keeps nothing within an empty set" do
+      assert shown(Tempo.members_within(~o"2026-01", ~o"{}")) == ~s(~o"{}")
+    end
+
+    test "is an error for an option it does not take, a frame of its own and no expression" do
+      assert {:error, %ArgumentError{}} = Tempo.members_within(~o"2026-01", ~o"2026", foo: 1)
+
+      assert {:error, %Tempo.FrameError{}} =
+               Tempo.members_within(~o"2026-01[Europe/Paris]", ~o"2026")
+
+      assert {:error, %Tempo.ConversionError{}} = Tempo.members_within(:nope, ~o"2026")
+    end
+  end
+
+  describe "a member with no year across the year's end" do
+    # It is placed as two pieces, December's and January's, and judged by both.
+    test "overlaps what either piece overlaps" do
+      winter = ~o"{12M20D/1M5D,3M1D/3M5D}"
+      assert shown(Tempo.members_overlapping(winter, ~o"1M1D/1M10D")) == ~s(~o"{12M20D/1M5D}")
+      assert shown(Tempo.members_outside(winter, ~o"1M1D/1M10D")) == ~s(~o"{3M1D/5D}")
+      assert shown(Tempo.members_in_exactly_one(~o"{12M20D/1M5D}", ~o"1M1D/1M10D")) == ~s(~o"{}")
+    end
+
+    test "is within what holds both pieces" do
+      winter = ~o"{12M20D/1M5D,3M1D/3M5D}"
+      assert shown(Tempo.members_within(winter, ~o"12M15D/1M10D")) == ~s(~o"{12M20D/1M5D}")
+      assert shown(Tempo.members_within(winter, ~o"12M15D/12M31D")) == ~s(~o"{}")
+
+      assert shown(Tempo.members_within(winter, ~o"{12M15D/12M31D,1M1D/1M10D}")) ==
+               ~s(~o"{12M20D/1M5D}")
     end
   end
 end

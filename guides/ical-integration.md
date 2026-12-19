@@ -180,7 +180,7 @@ Members that carry only a UTC time (`Z`) keep it where no event names a zone.
 
 There are two kinds of operation, and they treat events differently.
 
-**The operations that keep members** — `Tempo.union/2`, `Tempo.members_overlapping/2`, `Tempo.members_outside/2`, `Tempo.members_in_exactly_one/2`, and `Tempo.IntervalSet.filter/2` — keep each event whole, with its metadata. These are the ones for questions about *events*: which meetings are on Tuesday, which of mine clash with yours.
+**The operations that keep members** — `Tempo.union/2`, `Tempo.members_overlapping/2`, `Tempo.members_outside/2`, `Tempo.members_within/3`, `Tempo.members_in_exactly_one/2`, and `Tempo.IntervalSet.filter/2` — keep each event whole, with its metadata. These are the ones for questions about *events*: which meetings are on Tuesday, which of mine clash with yours.
 
 ```elixir
 iex> {:ok, morning} = Tempo.members_overlapping(schedule, ~o"2026-04-21T09/2026-04-21T11[Europe/London]")

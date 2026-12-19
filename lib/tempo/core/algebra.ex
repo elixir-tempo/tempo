@@ -742,20 +742,72 @@ defmodule Tempo.Algebra do
     |> Enum.uniq()
   end
 
-  @doc "The members of the first operand some point of which is in the second."
+  @doc """
+  The members of the first operand some point of which is in the second. A
+  member cut in two at a cycle's end is judged by both halves.
+  """
   @spec members_overlapping([positioned()], [positioned()]) :: [positioned()]
   def members_overlapping(a, b) do
-    Enum.filter(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+    overlapping = spans_where(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+    Enum.filter(a, &MapSet.member?(overlapping, &1.span))
   end
 
-  @doc "The members of the first operand no point of which is in the second."
+  @doc """
+  The members of the first operand no point of which is in the second. A
+  member cut in two at a cycle's end is judged by both halves.
+  """
   @spec members_outside([positioned()], [positioned()]) :: [positioned()]
   def members_outside(a, b) do
-    Enum.reject(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+    overlapping = spans_where(a, fn m -> Enum.any?(b, &overlapping?(m, &1)) end)
+    Enum.reject(a, &MapSet.member?(overlapping, &1.span))
+  end
+
+  @doc """
+  The members of the first operand every point of which is in the second:
+  each lies within the time the second covers, its members that meet or
+  overlap joined. A member cut in two at a cycle's end is kept where both
+  halves are.
+  """
+  @spec members_within([positioned()], [positioned()]) :: [positioned()]
+  def members_within(a, b) do
+    covered = joined_positions(b)
+
+    partly_outside = spans_where(a, fn m -> not Enum.any?(covered, &inside?(m, &1)) end)
+    Enum.reject(a, &MapSet.member?(partly_outside, &1.span))
+  end
+
+  # The spans of the members some piece of which meets a test: a member cut
+  # at a cycle's end is two pieces of one span.
+  defp spans_where(positioned, test?) do
+    positioned
+    |> Enum.filter(test?)
+    |> MapSet.new(& &1.span)
   end
 
   defp overlapping?(x, y) do
     Scale.overlap?({x.start, x.stop}, {y.start, y.stop})
+  end
+
+  defp inside?(member, {start, stop}) do
+    member.start >= start and member.stop <= stop
+  end
+
+  # The positions a list of positioned spans covers, those that meet or
+  # overlap joined, in order.
+  defp joined_positions(positioned) do
+    positioned
+    |> Enum.map(&{&1.start, &1.stop})
+    |> Enum.sort()
+    |> Enum.reduce([], &joined_onto/2)
+    |> Enum.reverse()
+  end
+
+  defp joined_onto({start, stop}, [{last_start, last_stop} | rest]) when start <= last_stop do
+    [{last_start, max(stop, last_stop)} | rest]
+  end
+
+  defp joined_onto(position, joined) do
+    [position | joined]
   end
 
   # The one sweep: the operands' edges position by position, every close and
