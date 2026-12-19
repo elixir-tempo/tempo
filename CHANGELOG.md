@@ -1,10 +1,18 @@
 # Changelog
 
-## [v2.11.0] — Unreleased
+## [v2.11.0] — 2026-12-19
 
 ### Added
 
 * `Tempo.to_week_start/2` and `Tempo.day_of_week/2` take `:territory` and `:locale`, counting a locale's `-u-fw-` and `-u-rg-` keys; `to_week_start/1` takes the current locale's weeks, and a day may be named (decision 119).
+
+* `Tempo.members_within/3` keeps the members of one expression lying wholly within another, those of the second that meet taken as one stretch (decision 120).
+
+### Fixed
+
+* A year's weeks are the weeks it numbers: `Tempo.select(~o"2027", ~o"53W")` gave an invalid `2027Y53W`, a yearly rule of week 53 raised in a 52-week year, and `-1W` of 2025 was week 1.
+
+* `Tempo.members_overlapping/3`, `members_outside/3` and `members_in_exactly_one/3` judge a member with no year that crosses the year's end by both its pieces; one overlapped only in January was missed.
 
 ## [v2.10.0] — 2026-12-18
 
