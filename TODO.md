@@ -12,6 +12,8 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 * [ ] **A Rust port.** Decided 2026-10-16 ([plans/translation-assessment.md](plans/translation-assessment.md), section 8): idiomatic Rust, `#![forbid(unsafe_code)]` in its own crates, over ICU4X and `jiff`, with a calendar crate and an astronomy crate beside it, and the Elixir suite run against its core through Rustler while the engine is ported. Its fixtures are written (`census.json`, `guides.json`, beside the five before them).
 
+* [ ] **Formal verification with Lynx** — Lean proofs of Allen's relations (the classifier, its converse, and the composition table complete for every integer span) and of the sweep under the set operations (pointwise for every set, joined runs maximal, crediting, the `members_*` filters). Draft in [plans/formal-verification.md](plans/formal-verification.md); the first task is a translation probe.
+
 ## Blocked
 
 ### Upstream
