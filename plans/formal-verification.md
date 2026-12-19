@@ -170,6 +170,14 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 
 * **`inverse/1` makes the converse an `apply`-level law** — its clause for a value that is not a relation raises an `ArgumentError`, whose construction dispatches through a protocol, so the law needs `cutoff &Kernel.inspect/1` and `cutoff_impls Enumerable, except: [List, Map]` and is stated with a bound on the evaluation depth. The classifier never returns a value that is not a relation, so any bound does (`refine ⟨0, …⟩`); the map lookup evaluates with `Lynx.Term.mapLookup_cons`.
 
+### What A3 and A4 showed
+
+* **A4 needs no ranking argument** — the plan expected to prove A4 from A3 by ranking six ends into `0..5`. Splitting the twelve comparisons three spans' classifications make, and dropping each impossible placing with `omega` as soon as it is made, leaves some 400 placings, each closed by evaluating `compose/2` on concrete relations with `rfl`. A3 stands as a law of its own: the classifier reads nothing but how the ends compare.
+
+* **A long case analysis goes in the lemma file** — a law's proof runs under Lean's default 200,000 heartbeats, which `set_option maxHeartbeats … in` inside the proof does not lift. `composition_listed` states the law's `ensures` for every dispatcher and carries its own budget; the law applies it. The laws take about 70 seconds, nearly all of it A4.
+
+* **The derivation is what A4 checks** — a table derived on a line of five points instead of eight fails A4 at the first placing it no longer lists, which is the change the plan named.
+
 ## Open questions
 
 * **Where the shared predicates live** — in `lib` with `@doc false`, as Localize does, or in `laws/support` compiled only for the `laws` environment, which keeps them out of the package but out of reach of the ExUnit model tests too.
@@ -180,8 +188,6 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 
 ## Tasks
 
-* [ ] **A3 and A4** — order alone, and the composition table complete for every integer span.
-
 * [ ] **S1 to S3** — the sweep pointwise and in shape, on the line, starting with `covered/3`, whose judgment reads one count.
 
 * [ ] **S4** — crediting in `:by_member` mode.
@@ -191,6 +197,8 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 * [ ] **S6** — the sweep on a cycle.
 
 ### Done
+
+* [x] **A3 and A4** — `order_alone` (spans whose ends compare alike stand in one relation) and `composition_complete` (the table derived over `0..7` lists the relation of every three integer spans), with the lemmas they share in `laws/tempo/allen_lemmas/AllenLemmas.lean`. 2026-12-19.
 
 * [x] **A1 and A2** — `relation_is_definition`, `one_relation_holds` and `converse` in `laws/tempo/allen_laws_test.exs`: the classifier returns, for every pair of integer spans, the one relation of Allen's thirteen whose definition holds, and its converse through `Tempo.Allen.inverse/1`. 2026-12-19.
 
