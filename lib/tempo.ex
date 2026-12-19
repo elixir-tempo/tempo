@@ -2622,8 +2622,13 @@ defmodule Tempo do
 
   Week 1 of a year is its first week with four days in it, as in ISO 8601,
   whatever day begins it, and a day of the week is counted from that day,
-  in a week date (`2026-W25-1`) as on its own (decision 80). A week is of
-  one start, so a week converted is the span of its days.
+  in a week date (`2026-W25-1`) as on its own (decision 80).
+
+  The days are kept, not the labels, as in any conversion: a week is of one
+  start, so a week converted is the span of its seven days.
+  `~o"2027Y4M2W"`, 5 to 11 April, is 5 to 11 April in the weeks that begin
+  on Sunday, and not their second week of April. The weeks of a start are
+  written in it: `~o"2027Y4M{1..-1}W[u-fw=sun]"`.
 
   ### Arguments
 
@@ -2664,6 +2669,9 @@ defmodule Tempo do
 
       iex> Tempo.to_week_start(~o"2026-06-21", territory: :AU)
       {:ok, ~o"2026-06-21"}
+
+      iex> Tempo.to_week_start(~o"2027Y4M2W", 7)
+      {:ok, ~o"2027Y4M5D/11D[u-fw=sun]"}
 
       iex> {:ok, saturday} = Tempo.to_week_start(~o"2026-06-20", 7)
       iex> Tempo.week(saturday)
@@ -4124,8 +4132,10 @@ defmodule Tempo do
   The day of the week an expression names, 1 to 7, counted by default from
   the day its weeks begin on: Monday in the Gregorian calendar, Sunday in
   the Hebrew and in an expression written `[u-fw=sun]`. A day of the week
-  is written and selected the same way (`K`), so the number this answers
-  is the one the expression would be written with.
+  is written the same way (`K`), so the number this answers is the one the
+  expression would be written with. A selector given to `select/3` is an
+  expression of its own and counts in its own weeks: `~o"1K"` selects the
+  Mondays of a base whose weeks begin on Sunday.
 
   ### Arguments
 
@@ -4690,6 +4700,18 @@ defmodule Tempo do
   June, Christmas Day in each year of a span, half past ten in a working
   day, a territory's workdays in a term.
 
+  A value is picked where it lies wholly within a period: the weeks of 1 to
+  24 April 2027 are the two whole weeks in it, and a week that runs over
+  its first or last day is left out. A period that lies within one value is
+  itself picked where that value is: an hour of a Monday, asked for
+  Mondays, is that hour, and 26 to 30 April, asked for its weeks, is 26 to
+  30 April. `members_within/3` keeps the members of one expression lying
+  wholly within another.
+
+  A selector is an expression of its own, and means what it says in its own
+  calendar: `~o"1K"` is Monday in any base, a Hebrew month and one written
+  `[u-fw=sun]` among them, and `~o"1K[u-fw=sun]"` is Sunday.
+
   ### Arguments
 
   * `base` is a `t:t/0` with spans: a value, an interval, a set, a bounded
@@ -4731,6 +4753,13 @@ defmodule Tempo do
       iex> {:ok, fridays} = Tempo.select(~o"2026-06", ~o"5K")
       iex> Tempo.IntervalSet.map(fridays, &Tempo.day/1)
       [5, 12, 19, 26]
+
+      iex> Tempo.select(~o"2027-04-01/2027-04-24", ~o"{1..-1}W")
+      {:ok, ~o"{2027Y14W,2027Y15W}"}
+
+      iex> {:ok, sundays} = Tempo.select(~o"2027-04[u-fw=sun]", ~o"1K[u-fw=sun]")
+      iex> Tempo.IntervalSet.map(sundays, &Tempo.day/1)
+      [4, 11, 18, 25]
 
       iex> {:ok, christmases} = Tempo.select(~o"2026/2028", ~o"12M25D")
       iex> Tempo.IntervalSet.map(christmases, &Tempo.year/1)

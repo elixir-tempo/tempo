@@ -31,6 +31,17 @@ iex> Tempo.select(~o"2026", ~o"L1K2IN")
 
 A selection counts in the period it is given. In a year, the second Monday is the year's second.
 
+A selection is an expression of its own calendar, and means what it says there. `1K` is Monday whatever the base, a month whose weeks begin on Sunday among them; `1K[u-fw=sun]` is Sunday, and a selection built with `calendar: Calendrical.Hebrew` counts from the Hebrew week's first day.
+
+```elixir
+iex> Tempo.select(~o"2027-04[u-fw=sun]", ~o"1K")
+{:ok, ~o"{2027Y4M5D,2027Y4M12D,2027Y4M19D,2027Y4M26D}[u-fw=sun]"}
+iex> Tempo.select(~o"2027-04[u-fw=sun]", ~o"1K[u-fw=sun]")
+{:ok, ~o"{2027Y4M4D,2027Y4M11D,2027Y4M18D,2027Y4M25D}[u-fw=sun]"}
+```
+
+A value is picked where it lies wholly within the period: the weeks of 1 to 24 April are the two whole weeks in it. A period lying within one value is itself picked where that value is, so an hour of a Monday, asked for Mondays, is that hour. To keep the members of a set that lie wholly within another, use `Tempo.members_within/3`.
+
 ## The parts
 
 | Keyword | Written | Selects |

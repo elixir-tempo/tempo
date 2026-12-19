@@ -1257,3 +1257,15 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-19, the user's).** `Tempo.members_within/3` keeps the members of the first expression every instant of which is in the second, whole and with their metadata, as `within?/2` asks of two spans. The second is the time it covers: members that meet or overlap are one stretch, so a member may lie across two of them.
 
 * **State.** Built 2026-12-19: `Tempo.Algebra.members_within/2`. Building it found that a member with no year crossing the year's end, placed as two pieces, was judged by each piece alone in `members_overlapping/3`, `members_outside/3` and `members_in_exactly_one/3`, so one overlapped only in January was missed; all four now judge a member by both pieces. Tests in `test/tempo/set_operations_test.exs`, held to `Tempo.Matrix.Sets.members_within/2`.
+
+## 121. What a selection picks in a period it does not tile
+
+* **Question.** `Tempo.select(~o"2027-04-01/2027-04-24", ~o"{1..-1}W")` gave the two whole weeks and left out the partial ones, while 26 to 30 April gave 26 to 30 April. tempo_holidays asked for one rule, 2026-12-19.
+
+* **Decision (2026-12-19, the user's).** The rule stays, and is documented in `Tempo.select/3` and the selection guide: a value is picked where it lies wholly within a period, and a period lying within one value is itself picked where that value is. The second half is what makes a selection a filter of a finer period (an hour of a Monday, asked for Mondays). `Tempo.members_within/3` (decision 120) is the answer to "the weeks lying in the free time".
+
+## 122. A selector counts in its own weeks
+
+* **Question.** `Tempo.select(~o"2027-04[u-fw=sun]", ~o"1K")` gives the Mondays, though `Tempo.day_of_week/1` numbers Sunday 1 in that base. tempo_holidays read the day-of-week documentation as saying the selector should be read in the base's weeks, 2026-12-19.
+
+* **Decision (2026-12-19, the user's).** A selector is an expression of its own calendar and means what it says there, as a set operation brings its second operand to the first's calendar without changing what it means: `~o"1K"` is Monday in any base, and `~o"1K[u-fw=sun]"` is Sunday. Reading an unsuffixed selector in the base's weeks was declined: it changes every existing selection, and `[u-fw=mon]` is stored as the default, so an unwritten Monday cannot be told from a deliberate one. `Tempo.select/3`, `Tempo.day_of_week/2`, `Tempo.to_week_start/2` (whose conversion keeps days, not labels) and the selection guide say so.

@@ -168,6 +168,21 @@ iex> christmas
 
 **Why.** The shortest form is what a reader expects to see, and the span is the one its start makes as an interval, so what is shown, read and made an interval, is the span again. Text that is stored or exchanged must read back as the span itself, so `to_iso8601/1` keeps both ends. A recurrence's interval is shown in full, since a recurrence of a value is not one, and so is a span the reader would not take as a value, such as one over an hour the clock skips.
 
+### A selector's own weeks (decisions 121 and 122)
+
+**The question.** In a month whose weeks begin on Sunday, is `1K` Sunday or Monday? And what does a selection pick in a period it does not tile, such as the weeks of 1 to 24 April?
+
+**The alternatives.** Reading a selector in the base's weeks, or in its own; and keeping only whole units, cutting every unit to the period, or keeping whole units and a period that lies within one.
+
+**The choice.** A selector means what it says in its own calendar: `1K` is Monday in any base, and `1K[u-fw=sun]` is Sunday. A value is picked where it lies wholly within a period, and a period lying within one value is itself picked where that value is.
+
+```elixir
+iex> Tempo.select(~o"2027-04-01/2027-04-24", ~o"{1..-1}W")
+{:ok, ~o"{2027Y14W,2027Y15W}"}
+```
+
+**Why.** A selector is an expression of its own, and every operation over two expressions keeps the second's meaning when it brings it to the first's calendar. Picking a period that lies within a selected value is what makes a selection a filter of a finer period: an hour of a Monday, asked for Mondays, is that hour. The members of one set lying wholly within another are `Tempo.members_within/3`.
+
 ### The first day of the week from a locale (decision 119)
 
 **The question.** Weeks begin on Sunday in the United States and on Monday in Australia. How does a caller ask for weeks as a locale or territory defines them?
