@@ -12,8 +12,6 @@ An item is a defect to fix, a decision to take, or work of another kind. What an
 
 * [ ] **A Rust port.** Decided 2026-10-16 ([plans/translation-assessment.md](plans/translation-assessment.md), section 8): idiomatic Rust, `#![forbid(unsafe_code)]` in its own crates, over ICU4X and `jiff`, with a calendar crate and an astronomy crate beside it, and the Elixir suite run against its core through Rustler while the engine is ported. Its fixtures are written (`census.json`, `guides.json`, beside the five before them).
 
-* [ ] **Formal verification with Lynx** — Lean proofs of Allen's relations (the classifier, its converse, and the composition table complete for every integer span) and of the sweep under the set operations (pointwise for every set, joined runs maximal, crediting, the `members_*` filters). Draft in [plans/formal-verification.md](plans/formal-verification.md); the first task is a translation probe.
-
 ## Blocked
 
 ### Upstream
@@ -25,6 +23,8 @@ Every item here is upstream: Tempo follows each library as it is, and the item i
 * [ ] **`tz` has no public list of a zone's periods.** `Tempo.Zone.Transitions.Tz` reads `Tz.PeriodsProvider.periods/1`, which `tz` generates and marks `@moduledoc false`, guarded so that a `tz` without it falls back to sampling, and extends the list through 2100 with `Tz.TimeZoneDatabase.generate_dynamic_periods/3`, `@doc false` too and guarded the same way (decision 98). A public function in `tz` (and one in `tzdata`, whose `Tzdata.periods/1` is public and could be adapted next) would make the table exact by contract. The same gap in Elixir's `Calendar.TimeZoneDatabase`, which answers at a point and gives no period's bounds, is the reason the table exists at all. Requested as [mathieuprog/tz#45](https://github.com/mathieuprog/tz/issues/45), 2026-11-01.
 
 ## Deferred
+
+* [ ] **Lynx proofs of the set-operation sweep** — S1 to S6 of [plans/formal-verification.md](plans/formal-verification.md): the sweep reaches `Enum` functions Lynx does not model (decision 123). Revived by a closure-free sweep core sorting with `:lists.sort/1`, or by Lynx modelling `Enum`.
 
 ### Performance
 
@@ -63,6 +63,8 @@ The engine's cost is in the placing of values. A `%Tempo{}` holds its units as w
 * [ ] **Revisit the calendar adapter.** Every calendar question goes through `Tempo.Calendar`, and `test/tempo/calendar_surface_test.exs` holds the library to it; what the adapter itself still knows (the `Calendar.ISO` table, the Gregorian for a solar term, Easter and the registry lookup by name) is left as it is for now (2026-10-14).
 
 ## Done
+
+* [x] **Lynx proofs of Allen's relations** — the classifier is Allen's definition, exclusive and total, with its converse, reads only the order of the ends, and the composition table is complete for every integer span; proven on Elixir 1.21 in CI. 2026-12-19.
 
 * [x] **A `:matching` option for `drop_when/2`** — `matching: [keys]` drops an occurrence only where the one starting with it holds the same values under the keys (decision 116). 2026-12-18.
 

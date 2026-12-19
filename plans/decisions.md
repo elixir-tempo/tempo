@@ -1269,3 +1269,9 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Question.** `Tempo.select(~o"2027-04[u-fw=sun]", ~o"1K")` gives the Mondays, though `Tempo.day_of_week/1` numbers Sunday 1 in that base. tempo_holidays read the day-of-week documentation as saying the selector should be read in the base's weeks, 2026-12-19.
 
 * **Decision (2026-12-19, the user's).** A selector is an expression of its own calendar and means what it says there, as a set operation brings its second operand to the first's calendar without changing what it means: `~o"1K"` is Monday in any base, and `~o"1K[u-fw=sun]"` is Sunday. Reading an unsuffixed selector in the base's weeks was declined: it changes every existing selection, and `[u-fw=mon]` is stored as the default, so an unwritten Monday cannot be told from a deliberate one. `Tempo.select/3`, `Tempo.day_of_week/2`, `Tempo.to_week_start/2` (whose conversion keeps days, not labels) and the selection guide say so.
+
+## 123. The sweep's proofs are deferred
+
+* **Question.** Proving the set-operation sweep with Lynx (`plans/formal-verification.md`, pick 2) means proving facts about Elixir's `Enum.flat_map/2`, `Enum.group_by/2`, `Enum.sort_by/2` and `Enum.reduce/3`, which Lynx does not model and which call the sweep's closures through its dispatcher. A closure-free core sorting with `:lists.sort/1`, which Lynx models, would make the proofs about Tempo's code alone, at the cost of a library refactor. Asked 2026-12-19, starting S1.
+
+* **Decision (2026-12-19, the user's).** Deferred: the sweep keeps its code and stays held by the exhaustive matrix and the generated property tests of `test/tempo/set_operations_test.exs`. Allen's laws (A1 to A4) stand. Revived by a reason to refactor the sweep anyway, or by Lynx modelling `Enum`.

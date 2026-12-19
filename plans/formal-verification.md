@@ -1,6 +1,8 @@
 # Formal verification with Lynx
 
-**Status:** in progress, 2026-12-19
+**Status:** deferred, 2026-12-19
+
+Allen's laws (pick 1, A1 to A4) are proven and run in CI. The sweep's laws (pick 2) are deferred (decision 123): the sweep's code reaches `Enum` functions Lynx does not model, and refactoring it into a closure-free core for the proof was declined for now.
 
 This plan looks at where formal verification with José Valim's Lynx would pay off in Tempo, as it has in Localize (`~/Development/localize/localize/plans/formal-verification.md`). It ranks the candidates by how much of Tempo rests on them and how far a proof reaches beyond today's tests, then picks two. The first is Allen's relations: the classifier, its inverses, and the composition table derived from it. The second is the sweep under every set operation, where a proof covers every set where the tests cover sets of a few members. Both work on integer positions alone, which is the part of Tempo Lynx can reach. Placement on the time line, calendars and time zones cannot be reached, and the defect history says most of Tempo's algebra defects were there, so this plan also says what the proofs will not catch.
 
@@ -188,13 +190,15 @@ Run on 2026-12-19 with Lynx 0.4.0, Lean 4.36.0, Elixir 1.20.5 and OTP 29.2.
 
 ## Tasks
 
-* [ ] **S1 to S3** — the sweep pointwise and in shape, on the line, starting with `covered/3`, whose judgment reads one count.
+### Deferred
 
-* [ ] **S4** — crediting in `:by_member` mode.
+* [ ] **S1 to S3** — the sweep pointwise and in shape, on the line, starting with `covered/3`, whose judgment reads one count. Deferred by decision 123: the sweep folds through `Enum.flat_map/2`, `Enum.group_by/2`, `Enum.sort_by/2` and `Enum.reduce/3`, which Lynx translates from Elixir's own code and does not model, with its closures called through the dispatcher; revived by a closure-free core sorting with `:lists.sort/1`, or by Lynx modelling `Enum`.
 
-* [ ] **S5** — the `members_*` filters, with members cut in two.
+* [ ] **S4** — crediting in `:by_member` mode. Deferred with S1.
 
-* [ ] **S6** — the sweep on a cycle.
+* [ ] **S5** — the `members_*` filters, with members cut in two. Deferred with S1.
+
+* [ ] **S6** — the sweep on a cycle. Deferred with S1.
 
 ### Done
 
