@@ -86,6 +86,34 @@ defmodule Tempo.FormatTest do
       assert words(~o"P3DT2H", format: :short) == "3 days, 2 hr"
     end
 
+    test "a day of the week is its name, a run of them a range and a selector their list" do
+      assert words(~o"1K") == "Mon"
+      assert words(~o"1K", format: :long) == "Monday"
+      assert words(~o"1K/5K") == "Mon – Fri"
+      assert words(~o"7K/1K") == "Sun – Mon"
+      assert words(~o"{1..5}K") == "Mon – Fri"
+      assert words(~o"{1..5}K", format: :long, locale: "fr") == "lundi – vendredi"
+      assert words(~o"{1..4,7}K") == "Mon – Thu and Sun"
+      assert words(~o"{1..4,7}K", locale: "de") == "Mo – Do und So"
+      assert words(~o"{1,2}K") == "Mon and Tue"
+      assert words(Tempo.weekends!(:US), format: :long) == "Saturday and Sunday"
+      assert words(~o"{1K,3K}") == "Mon and Wed"
+      assert words(~o"[1K,3K]") == "Mon or Wed"
+      assert words(~o"1KT9H") == "Mon, 9 AM"
+    end
+
+    test "a value with no year and a list is the locale's list of its entries" do
+      assert words(~o"{6,8}M") == "Jun and Aug"
+      assert words(~o"{6..8}M") == "Jun – Aug"
+      assert words(~o"6M{1,15}D") == "Jun 1 and Jun 15"
+      assert words(~o"{T9H,T17H}") == "9 AM and 5 PM"
+    end
+
+    test "a run of a coarser unit than the value is written to is no span" do
+      # 9 AM on each of Monday to Friday is five hours, not Monday 9 AM to Friday 9 AM.
+      assert words(~o"{1..3}KT9H") == "Mon, 9 AM, Tue, 9 AM, and Wed, 9 AM"
+    end
+
     test "what has no words is an error" do
       assert {:error, %Tempo.ConversionError{reason: :open}} = Tempo.to_string(~o"2026-06-15/..")
       assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.to_string(~o"X*M")

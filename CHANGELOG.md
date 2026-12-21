@@ -12,6 +12,8 @@
 
 * `Tempo.to_string/2` says a year or a month as itself: `~o"2026-06"` is "Jun 2026" (or "June 2026" in `:long`), not "Jun 1 – 30, 2026"; a quarter is its months (decision 132).
 
+* `Tempo.to_string/2` says a value with no year and a list as the locale's list of its entries, runs as ranges: `~o"{1..4,7}K"` is "Mon – Thu and Sun", where it was `:needs_a_year` (decision 133).
+
 ### Added
 
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.

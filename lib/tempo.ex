@@ -5893,7 +5893,9 @@ defmodule Tempo do
   numbers its weeks by rules of its own), and a decade or a century from
   its first year to its last. A format that asks for a finer field than a
   value has shows it as the finer units it covers: a month in `:yMMMd` is
-  its first day to its last. An interval runs from its
+  its first day to its last. A value with no year and a list is the
+  locale's list of its entries, a run of three or more of its finest unit
+  as a range: the days of the week `~o"{1..4,7}K"` are "Mon – Thu and Sun". An interval runs from its
   first end to its last as the finer of the two is written. An expression
   of several spans is their list, and a one-of set its alternatives. A
   duration is its units. A year before 1 is shown with its era.
@@ -5947,6 +5949,9 @@ defmodule Tempo do
 
       iex> Tempo.to_string(~o"[2026-06-15,2026-07-04]")
       {:ok, "Jun 15, 2026 or Jul 4, 2026"}
+
+      iex> Tempo.to_string(~o"{1..5}K", format: :long)
+      {:ok, "Monday\u2009–\u2009Friday"}
 
       iex> Tempo.to_string(~o"-0044-03-15")
       {:ok, "Mar 15, 45 BC"}

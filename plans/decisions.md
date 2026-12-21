@@ -1375,3 +1375,14 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-21, the user's; the units shown for a quarter, a week, a season, a decade and a century, and the finer-field fallback, Claude's, for the user's review).** A year, a month and a day are said as themselves. A quarter is its months ("Apr – Jun 2026"), a decade or a century its years, a week or a season its days. A format asking for a field the value lacks (`:yMMMd` for a month) shows the finer units it covers, as before; one asking for a field no date unit gives (`:Hm`) is Localize's error. `Tempo.explain/1` says a value through the same words.
 
 * **State.** Built: `shown_unit/1` and `or_finer/2` in `Tempo.Format`. `test/tempo/format_test.exs` and `test/tempo/words_test.exs` (in four locales and four formats) hold it.
+
+## 133. A value with no year and a list is the locale's list of its entries
+
+* **Question.** `Tempo.to_string(~o"{1..5}K")` was `:needs_a_year`, and so was every value with no year and a list (`~o"{6,8}M"`) and every set of them (`~o"{1K,3K}"`); a day of the week alone (`~o"1K"`) was a Localize error. How are they said?
+
+* **Context.** Localize wrote no day of the week without a whole date. It now does (1.14.4, unreleased): `%{day_of_week: 1}` is "Mon", two of them an interval through the locale's pattern ("Mon – Fri"), and one with a time "Mon, 9 AM".
+
+* **Decision (2026-12-21; the user asked for the selector and for Localize to be fixed first, the shape is Claude's, for the user's review).** A value with no year and a list in its finest date unit is the locale's list (`Localize.List`) of its entries, a run of three or more as the interval of its ends, as `inspect` writes runs (decision 129): `~o"{1..4,7}K"` is "Mon – Thu and Sun". A run of a coarser unit is no span (`~o"{1..3}KT9H"` is three readings, not Monday 9 AM to Wednesday 9 AM), nor is a run of clock readings, so those entries are listed one by one, as is any other expression of several with no year (`~o"{T9H,T17H}"`, "9 AM and 5 PM"). A mask with no year stays `:needs_a_year`: it is some one of its values, which a list does not say.
+
+* **State.** Built: `cyclic_list/3` and `listed_entries/1` in `Tempo.Format`, against Localize on a path dependency until 1.14.4 is released. `test/tempo/format_test.exs` holds it.
+

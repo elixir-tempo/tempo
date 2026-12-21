@@ -21,7 +21,7 @@ defmodule Tempo.ExplainTest do
     test "a value, by how it is written" do
       assert first_line(~o"2026-06-15") == "A value written to the day: Jun 15, 2026."
       assert first_line(~o"T10:30") == "A value written to the minute: 10:30 AM."
-      assert first_line(~o"1K") == "A value written to the day of week."
+      assert first_line(~o"1K") == "A value written to the day of week: Mon."
 
       assert first_line(~o"2026Y{1,3}M") =~ "A value that names several, written to the month"
       assert first_line(~o"156X") =~ "A value with unspecified digits"

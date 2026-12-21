@@ -12,7 +12,8 @@ defmodule Tempo.Format do
   # first end to its last as the finer of the two is written, a date end
   # through (law 9) and a clock end as the reading it is. An expression that
   # names several spans is the list of them, and a one-of set its
-  # alternatives. A value with no year is shown by the units it has. A year
+  # alternatives. A value with no year is shown by the units it has, and one
+  # with a list by the locale's list of its entries, runs as ranges. A year
   # before 1 is shown with its era unless a format is asked for.
 
   alias Localize.DateTime.Relative
@@ -375,13 +376,16 @@ defmodule Tempo.Format do
   # ── No year ───────────────────────────────────────────────────────────
 
   # A value with no year is the units it is written in; a span its two ends.
+  # A value with a list in a date unit is the locale's list of its entries,
+  # a run of three or more as a range ("Mon – Thu and Sun"); any other
+  # expression of several is the list of its members.
   defp cyclic(%Tempo{form: {:value, units}} = value, options) do
     units = Unit.cyclic(units)
 
     if Unit.plain?(units) and Unit.concrete?(units) do
       cyclic_text(locale_map(units, value.calendar), units, options)
     else
-      {:error, ConversionError.exception(value: value, reason: :needs_a_year)}
+      cyclic_list(value, listed_entries(units), options)
     end
   end
 
@@ -400,8 +404,78 @@ defmodule Tempo.Format do
     end
   end
 
-  defp cyclic(expression, _options) do
-    {:error, ConversionError.exception(value: expression, reason: :needs_a_year)}
+  defp cyclic(expression, options) do
+    cyclic_list(expression, :none, options)
+  end
+
+  defp cyclic_list(%Tempo{form: {:value, units}} = value, {unit, numbers}, options) do
+    numbers
+    |> Unit.runs()
+    |> listed(&cyclic(run_of(value, units, unit, &1), options), :standard, options)
+  end
+
+  # A mask with no year is some one of its values, which no list of them
+  # says; it needs a year to be shown as the stretch they cover.
+  defp cyclic_list(expression, :none, options) do
+    if Spans.singular?(expression) or masked?(expression) do
+      {:error, ConversionError.exception(value: expression, reason: :needs_a_year)}
+    else
+      plural(expression, nil, options)
+    end
+  end
+
+  defp held_once?([]) do
+    true
+  end
+
+  defp held_once?(units) do
+    Unit.plain?(units) and Unit.concrete?(units)
+  end
+
+  defp numbers_of(%Range{} = range) do
+    Enum.to_list(range)
+  end
+
+  defp numbers_of(entry) do
+    [entry]
+  end
+
+  # The value with one entry of its list, or the span of a run of them.
+  defp run_of(value, units, unit, first..last//_) do
+    %{value | form: {:span, run_of(value, units, unit, first), run_of(value, units, unit, last)}}
+  end
+
+  defp run_of(value, units, unit, number) do
+    %{value | form: {:value, List.keyreplace(units, unit, 0, {unit, number})}}
+  end
+
+  # The one date unit of a value that holds a list of whole numbers counted
+  # from the start, its finest unit, beside units that each hold one. A run
+  # of a coarser unit is no span (9 AM on Monday to Friday is five hours),
+  # nor is a run of clock readings, so their entries are listed one by one.
+  defp listed_entries(units) do
+    case Enum.filter(units, fn {_unit, held} -> is_list(held) end) do
+      [{unit, held}] ->
+        entries_of(unit, held, Keyword.delete(units, unit), Unit.resolution(units))
+
+      _other ->
+        :none
+    end
+  end
+
+  defp entries_of(unit, held, rest, unit) do
+    numbers = Enum.flat_map(held, &numbers_of/1)
+
+    if not Unit.clock?(unit) and Enum.all?(numbers, &(is_integer(&1) and &1 > 0)) and
+         held_once?(rest) do
+      {unit, numbers}
+    else
+      :none
+    end
+  end
+
+  defp entries_of(_unit, _held, _rest, _resolution) do
+    :none
   end
 
   defp cyclic_text(map, units, options) do

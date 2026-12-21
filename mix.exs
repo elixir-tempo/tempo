@@ -186,7 +186,7 @@ defmodule Tempo.MixProject do
 
   defp deps do
     [
-      {:localize, "~> 1.12"},
+      {:localize, path: "../../localize/localize", override: true},
       {:calendrical, "~> 2.6"},
       {:astro, "~> 2.10"},
       {:ical, "~> 3.2 and >= 3.2.2", optional: true},

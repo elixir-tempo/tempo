@@ -220,6 +220,23 @@ iex> Tempo.difference(weekdays, ~o"2027-01-26")
 
 **Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
 
+### A selector with no year is the list of its days (decision 133)
+
+**The question.** How is a day-of-week selector, `~o"{1..4,7}K"`, said? It has no year, so it is no stretch of time.
+
+**The alternatives.** An error asking for a year; every day by name; or the locale's list of its days, a run of three or more as a range.
+
+**Tempo's choice.** The last, for any value with no year and a list in its finest date unit. Other expressions of several with no year are the list of their members.
+
+```elixir
+iex> Tempo.to_string(~o"{1..4,7}K")
+{:ok, "Mon\u2009–\u2009Thu and Sun"}
+iex> Tempo.to_string(~o"{6,8}M", format: :long)
+{:ok, "June and August"}
+```
+
+**Why.** A selector is said as a person says it: "Monday to Thursday and Sunday". The list and the range are the locale's, from CLDR.
+
 ### A year or a month is said as itself (decision 132)
 
 **The question.** `Tempo.to_string(~o"2026-06")` gave "Jun 1 – 30, 2026", and the year 2026 "Jan – Dec 2026". How should a value written to a year or a month be said?
