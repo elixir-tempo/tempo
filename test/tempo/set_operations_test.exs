@@ -367,4 +367,21 @@ defmodule Tempo.SetOperationsTest do
   defp with_member_metadata(%Tempo{form: {:all, [member]}} = set, metadata) do
     %{set | form: {:all, [Tempo.put_metadata(member, metadata)]}}
   end
+
+  # On a cycle a span that runs through the cycle's end is cut in two for
+  # the sweep and joined after it; two results that only meet at the
+  # cycle's end, Sunday's and Monday's, stay two.
+  describe "on a cycle" do
+    test "the days of a week less some of them are the days left" do
+      assert Tempo.difference(~o"{1..7}K", ~o"{5,6}K") == {:ok, ~o"{1K,2K,3K,4K,7K}"}
+      assert Tempo.difference(~o"{1..7}K", ~o"{3}K") == {:ok, ~o"{1K,2K,4K,5K,6K,7K}"}
+      assert Tempo.union(~o"7K", ~o"1K") == {:ok, ~o"{1K,7K}"}
+    end
+
+    test "a span through the cycle's end is still one span" do
+      assert Tempo.union(~o"12M/2M", ~o"6M") == {:ok, ~o"{6M,12M/2M}"}
+      assert Tempo.intersection(~o"12M/2M", ~o"11M/1M") == {:ok, ~o"{12M/1M}"}
+      assert Tempo.union(~o"T22H/T2H", ~o"T1H/T3H") == {:ok, ~o"{T1H/T3H,T22H/T2H}"}
+    end
+  end
 end

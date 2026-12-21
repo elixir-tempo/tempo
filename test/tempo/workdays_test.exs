@@ -263,4 +263,18 @@ defmodule Tempo.WorkdaysTest do
   defp deprecated(function, arguments) do
     apply(Tempo, function, arguments)
   end
+
+  # The working week is the week less the weekend: the set algebra gives the
+  # days `workdays/1` gives, for a weekend at the week's end or across it.
+  describe "the week less the weekend" do
+    test "selects the days workdays/1 selects" do
+      for territory <- [:AU, :SA, :IN, :IL, :AE, :BR] do
+        working_week = Tempo.difference!(~o"{1..7}K", Tempo.weekends!(territory))
+
+        assert Tempo.select(~o"2026-02", working_week) ==
+                 Tempo.select(~o"2026-02", Tempo.workdays!(territory)),
+               inspect(territory)
+      end
+    end
+  end
 end

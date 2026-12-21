@@ -840,6 +840,7 @@ defmodule Tempo.Algebra do
           opened = %{
             start: position,
             opened: edge_model(edges, :open),
+            opened_at_cut: at_cut?(edges, :open),
             a: List.first(covering.a),
             b: List.first(covering.b)
           }
@@ -847,8 +848,13 @@ defmodule Tempo.Algebra do
           {out, covering, opened}
 
         {%{} = open, false} ->
-          {[Map.merge(open, %{stop: position, closed: edge_model(edges, :close)}) | out],
-           covering, nil}
+          closed = %{
+            stop: position,
+            closed: edge_model(edges, :close),
+            closed_at_cut: at_cut?(edges, :close)
+          }
+
+          {[Map.merge(open, closed) | out], covering, nil}
 
         {%{} = open, true} when runs == :by_member ->
           {out, open} = recredited(out, open, covering, position, edges)
@@ -1119,13 +1125,28 @@ defmodule Tempo.Algebra do
     :to
   end
 
-  # On a cycle a result ending at the cycle's end and one beginning at its start are one span through the end.
+  # Whether an edge of a kind at a position is where `cut/2` cut a span at
+  # the cycle's end: the close of its first half or the open of its second.
+  defp at_cut?(edges, :close) do
+    Enum.any?(edges, fn {_, kind, _, p} -> kind == :close and Map.get(p, :half) == :first end)
+  end
+
+  defp at_cut?(edges, :open) do
+    Enum.any?(edges, fn {_, kind, _, p} -> kind == :open and Map.get(p, :half) == :second end)
+  end
+
+  # On a cycle a result closed where a span was cut at the cycle's end and
+  # one opened where it was cut are one span through the end. Two results
+  # that only meet there, Sunday's and Monday's, stay two.
   defp joined(results, %{length: nil}) do
     results
   end
 
   defp joined(results, %{length: length}) do
-    case {Enum.find(results, &(&1.start == 0)), Enum.find(results, &(&1.stop == length))} do
+    first = Enum.find(results, &(&1.start == 0 and Map.get(&1, :opened_at_cut, false)))
+    last = Enum.find(results, &(&1.stop == length and Map.get(&1, :closed_at_cut, false)))
+
+    case {first, last} do
       {%{} = first, %{} = last} when first != last ->
         wrapped = %{last | stop: first.stop + length, closed: first.closed}
         (results -- [first, last]) ++ [wrapped]

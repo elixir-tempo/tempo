@@ -212,6 +212,13 @@ defmodule Tempo.Walk do
     [year: wy, week: w]
   end
 
+  # A day written as a week date: its week of the year and its day of the
+  # week, as the calendar numbers them.
+  def at_day(day, :week_day, calendar) do
+    {y, m, d} = Calendar.date(calendar, day)
+    at_day(day, :week, calendar) ++ [day_of_week: Calendar.day_of_week(calendar, y, m, d)]
+  end
+
   def at_day(day, :quarter, calendar) do
     {y, m, d} = Calendar.date(calendar, day)
     [year: y, quarter: Calendar.quarter_of_year(calendar, y, m, d)]

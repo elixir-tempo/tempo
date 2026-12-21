@@ -483,4 +483,33 @@ defmodule Tempo.SelectTest do
                {:ok, ~o"{2023-04-24,2023-04-25}"}
     end
   end
+
+  # A span of days of the week runs within a week, or from the end of one
+  # into the next, so it is placed in each week of the period; a month holds
+  # each day of the week several times. Its ends are written as week dates.
+  describe "a span of days of the week" do
+    test "selects the span in each week it begins in" do
+      assert texts(Tempo.select(~o"2026-02", ~o"2K/4K")) ==
+               ["2026Y6W2K/6W4K", "2026Y7W2K/7W4K", "2026Y8W2K/8W4K", "2026Y9W2K/9W4K"]
+
+      assert Tempo.select(~o"2026-W06", ~o"2K/4K") == {:ok, ~o"{2026Y6W2K/6W4K}"}
+    end
+
+    test "runs on into the next week when it runs through the week's end" do
+      assert texts(Tempo.select(~o"2026-02", ~o"7K/1K")) ==
+               ["2026Y5W7K/6W1K", "2026Y6W7K/7W1K", "2026Y7W7K/8W1K", "2026Y8W7K/9W1K"]
+    end
+
+    test "selects the days a list of the same days selects" do
+      {:ok, spans} = Tempo.select(~o"2026-02", ~o"7K/1K")
+      {:ok, days} = Tempo.select(~o"2026-02-01/2026-02-23", ~o"{1,7}K")
+
+      assert Tempo.equal?(spans, days)
+    end
+
+    test "is placed in the weeks of the period's calendar" do
+      assert Tempo.select(~o"2026-02-15/2026-02-22[u-fw=sun]", ~o"7K/1K") ==
+               {:ok, ~o"{2026Y7W1K/7W2K,2026Y8W1K/8W2K}[u-fw=sun]"}
+    end
+  end
 end

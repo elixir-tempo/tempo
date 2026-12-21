@@ -693,6 +693,18 @@ defmodule Tempo.Select do
     :day
   end
 
+  # The unit a span selector is placed in: a span of days of the week runs
+  # within a week, or from the end of one into the next, where a month holds
+  # each day of the week several times. Any other span is placed in the unit
+  # its ends are counted in.
+  defp span_container(:day_of_week) do
+    :week
+  end
+
+  defp span_container(unit) do
+    container_of(unit)
+  end
+
   # The weeks asked of one whole month are that month's.
   defp counted_in(:week, period, extent) do
     case containers(period, :month, extent) do
@@ -1195,7 +1207,7 @@ defmodule Tempo.Select do
           units
           |> Unit.cyclic()
           |> coarsest()
-          |> container_of()
+          |> span_container()
 
         selector = span_in(selector, period.calendar)
 

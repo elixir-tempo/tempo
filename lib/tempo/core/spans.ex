@@ -1818,14 +1818,14 @@ defmodule Tempo.Spans do
           # an end at the midnight after a day the clock left out is the day before it.
           Walk.at_day(
             Integer.floor_div(Walk.wall(position - 1, frame), @day),
-            day_unit(resolution),
+            day_unit(resolution, units),
             span.calendar
           )
 
         true ->
           Walk.at_day(
             Integer.floor_div(Walk.wall(position, frame), @day),
-            day_unit(resolution),
+            day_unit(resolution, units),
             span.calendar
           )
       end
@@ -1864,6 +1864,19 @@ defmodule Tempo.Spans do
 
   def clock_unit?(unit) do
     Unit.clock?(unit)
+  end
+
+  # A day of a week is written as a week date where its model is one.
+  defp day_unit(:day_of_week, units) do
+    if Keyword.has_key?(units, :week) do
+      :week_day
+    else
+      :day
+    end
+  end
+
+  defp day_unit(unit, _units) do
+    day_unit(unit)
   end
 
   defp day_unit(unit) when unit in [:day, :day_of_week, :day_of_year] do
