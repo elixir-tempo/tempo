@@ -1325,3 +1325,13 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-21, the user's).** Option (1), replacing point 4 and the breaking part of point 5 of decision 125: 2.12.0 breaks nothing.
 
 * **State.** Built. `Tempo.workdays/2` and `workdays!/2` carry `@deprecated`, answer `%Tempo.Workdays{}`, and check their options; `Tempo.Select` keeps the struct as a selector, its days off taken out and an endless selection ended where days off with no end begin (`Tempo.Workdays.off_from/1`). `test/tempo/workdays_test.exs` holds what 2.11 wrote. Removal waits for a major release.
+
+## 128. A conditional member is shown as the call that builds it
+
+* **Question.** A conditional member (`Tempo.RecurrenceSet.keep_when/2`, `move_when/2`, `drop_when/2`) and a rule read in another calendar have no ISO 8601 text, so `inspect/1` showed them, and any set holding one, as the raw struct. A holiday set with Carnival in it printed as forty lines of struct. How is one shown?
+
+* **Context.** Elixir shows a value with no literal as the call that builds it: `MapSet.new([1, 2])`. The options were (1) the call; (2) a `#Tempo<…>` form, which does not read back; (3) the struct, as before.
+
+* **Decision (2026-12-21, the user's request; the form Claude's).** Option (1): `Tempo.RecurrenceSet.drop_when(~o"…", falls_on: ~o"…", matching: [:substitute])`, `Tempo.to_calendar!(~o"…", Calendrical.Hebrew)`, and a set holding one as `Tempo.RecurrenceSet.new!([…], except: […])`. Evaluated, each is the value shown. Metadata is not shown, as for every `~o` value. A set made unwritable another way, by hand, is still its struct.
+
+* **State.** Built in `lib/tempo/protocol/inspect.ex`; `test/tempo/inspect_test.exs` holds each form and reads it back.

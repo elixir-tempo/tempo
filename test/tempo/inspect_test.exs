@@ -10,6 +10,7 @@ defmodule Tempo.InspectTest do
   import Tempo.Sigils
 
   alias Tempo.IntervalSet
+  alias Tempo.RecurrenceSet
 
   defp shown(value) do
     {:ok, span} = Tempo.to_interval(value)
@@ -89,5 +90,61 @@ defmodule Tempo.InspectTest do
     test "is one whose ends are qualified differently" do
       assert inspect(~o"2026?/2026") == ~s|~o"2026Y?/2026Y"|
     end
+  end
+
+  # A conditional member has no text, so it is shown as the call that
+  # builds it, and a set holding one as `Tempo.RecurrenceSet.new!/1`; each
+  # reads back as the value shown (decision 128).
+  describe "a conditional member" do
+    setup do
+      carnival =
+        RecurrenceSet.drop_when(~o"R/../P1Y/FLL(easter)eN/P-49D1K1IN",
+          falls_on: ~o"{R/../P1Y/FLL(easter)eN/P-48D2K1IN}",
+          matching: [:substitute]
+        )
+
+      %{carnival: carnival}
+    end
+
+    test "is shown as the call that builds it", %{carnival: carnival} do
+      assert inspect(carnival) ==
+               ~s|Tempo.RecurrenceSet.drop_when(~o"R/../P1Y/FLL(easter)eN/P-49D1K1IN", | <>
+                 ~s|falls_on: ~o"{R/../P1Y/FLL(easter)eN/P-48D2K1IN}", matching: [:substitute])|
+
+      assert inspect(RecurrenceSet.keep_when(~o"R/../P1Y/FL12M25DN", falls_on: %{name: "Eve"})) ==
+               ~s|Tempo.RecurrenceSet.keep_when(~o"R/../P1Y/FL12M25DN", falls_on: %{name: "Eve"})|
+    end
+
+    test "in a set, shows the set as the call that builds it", %{carnival: carnival} do
+      set = RecurrenceSet.new!([~o"R/../P1Y/FL1M1DN", carnival])
+
+      assert inspect(set) ==
+               ~s|Tempo.RecurrenceSet.new!([~o"R/../P1Y/FL1M1DN", | <> inspect(carnival) <> "])"
+
+      assert read_back(set) == set
+    end
+
+    test "with exclusions, shows them as the option", %{carnival: carnival} do
+      {:ok, set} = IntervalSet.new([carnival], except: [~o"2027"])
+
+      assert inspect(set) ==
+               "Tempo.RecurrenceSet.new!([" <> inspect(carnival) <> ~s|], except: [~o"2027Y"])|
+
+      assert read_back(set) == set
+    end
+
+    test "a rule read in another calendar is shown as the conversion" do
+      christmas = Tempo.to_calendar!(~o"R/../P1Y/FL12M25DN", Calendrical.Hebrew)
+
+      assert inspect(christmas) ==
+               ~s|Tempo.to_calendar!(~o"R/../P1Y/FL12M25DN", Calendrical.Hebrew)|
+
+      assert read_back(christmas) == christmas
+    end
+  end
+
+  defp read_back(value) do
+    {read, _binding} = Code.eval_string("import Tempo.Sigils\n" <> inspect(value))
+    read
   end
 end

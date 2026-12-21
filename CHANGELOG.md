@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.12.1] — Unreleased
+
+### Changed
+
+* `inspect/1` shows a conditional member, and a set holding one, as the call that builds it (`Tempo.RecurrenceSet.drop_when(~o"…", …)`) where it showed the struct; it reads back as the value (decision 128).
+
 ## [v2.12.0] — 2026-12-21
 
 ### Changed

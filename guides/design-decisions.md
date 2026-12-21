@@ -220,6 +220,21 @@ iex> Tempo.difference(weekdays, ~o"2027-01-26")
 
 **Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
 
+### A conditional member is shown as the call that builds it (decision 128)
+
+**The question.** A member kept, moved or dropped by the other members of its set has no ISO 8601 text. How does `inspect/1` show it, and a set holding it?
+
+**The alternatives.** The call that builds it, as Elixir shows a `MapSet`; a `#Tempo<…>` form, which does not read back; or the struct.
+
+**Tempo's choice.** The call. A set holding one is shown as `Tempo.RecurrenceSet.new!/2`, and evaluating what is shown gives the value back.
+
+```elixir
+iex> Tempo.RecurrenceSet.drop_when(~o"R/../P1Y/FL12M26DN", falls_on: ~o"{R/../P1Y/FL12M25DN}")
+Tempo.RecurrenceSet.drop_when(~o"R/../P1Y/FL12M26DN", falls_on: ~o"{R/../P1Y/FL12M25DN}")
+```
+
+**Why.** A value is shown as something a reader can read and paste back. Metadata is left out, as it is for every `~o` value.
+
 ### The first day of the week from a locale (decision 119)
 
 **The question.** Weeks begin on Sunday in the United States and on Monday in Australia. How does a caller ask for weeks as a locale or territory defines them?
