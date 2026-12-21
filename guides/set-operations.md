@@ -87,7 +87,7 @@ iex> Tempo.IntervalSet.count(set)
 1
 ```
 
-The result's ends are written to the day: each end of a result is written at the resolution of the operand end that stands there. A member an operation leaves whole is handed back as it was written, so the day here is `~o"2022Y6M15D"` itself and a selection's days less a holiday are still days; only a member the operation cuts becomes spans (decision 126). A value with a list is read as its entries, and an answer that keeps some of them is that value with its list narrowed: `Tempo.difference(~o"{1..7}K", ~o"{5,6}K")` is `{:ok, ~o"{1..4,7}K"}` (decision 129).
+The result's ends are written to the day. The two ends of a span an operation cuts are written to one resolution, the coarser of the operand ends standing there where both read back in it and else the finer: January less the 15th is `~o"{2026Y1M1D/14D,2026Y1M16D/31D}"`, the 1st through the 14th and the 16th through the 31st (decision 130). A member an operation leaves whole is handed back as it was written, so the day here is `~o"2022Y6M15D"` itself and a selection's days less a holiday are still days; only a member the operation cuts becomes spans (decision 126). A value with a list is read as its entries, and an answer that keeps some of them is that value with its list narrowed: `Tempo.difference(~o"{1..7}K", ~o"{5,6}K")` is `{:ok, ~o"{1..4,7}K"}` (decision 129).
 
 ### 1.2. Timezone — compare on the one time line, inherit the first operand's zone
 
@@ -177,7 +177,7 @@ A window places a value with no year on each of its periods, and what is placed 
 
 ```elixir
 iex> Tempo.to_interval(~o"6M", within: ~o"2026-06-10/2026-07-05")
-{:ok, ~o"2026Y6M10D/2026Y6M"}
+{:ok, ~o"2026Y6M10D/30D"}
 
 iex> Tempo.to_interval(~o"T09/T17", within: ~o"2026-06-15T12/2026-06-17T12")
 {:ok, ~o"{2026Y6M16DT9H/T17H,2026Y6M17DT9H/T17H}"}

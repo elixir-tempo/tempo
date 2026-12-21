@@ -270,6 +270,13 @@ defmodule Tempo.ShiftTest do
                Tempo.extend(~o"2026-06-15T10:30:45")
     end
 
+    test "extend refuses what is no unit, naming it" do
+      for unit <- [:bogus, "day", ~o"P2D"] do
+        assert {:error, %ArgumentError{message: message}} = Tempo.extend(~o"2026-06-15", unit)
+        assert message =~ "is not a unit of a value"
+      end
+    end
+
     test "split keeps what each part carries" do
       assert Tempo.split(~o"2026-06~-15") == {~o"2026-06~-15", nil}
       assert {:error, %ConversionError{}} = Tempo.split(~o"2026-06-15/2026-06-16")

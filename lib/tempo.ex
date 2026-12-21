@@ -108,6 +108,16 @@ defmodule Tempo do
     end
   end
 
+  # A unit a span is walked or counted at: a unit, or a part of a second
+  # to a precision.
+  defp a_walk_unit({:microsecond, precision}) when precision in 1..6 do
+    :ok
+  end
+
+  defp a_walk_unit(unit) do
+    a_unit(unit)
+  end
+
   @spec not_an_expression!(term()) :: no_return()
   defp not_an_expression!(value) do
     raise(ConversionError.exception(value: value, reason: :not_an_expression))
@@ -1365,6 +1375,8 @@ defmodule Tempo do
   * `{:error, %Tempo.ConversionError{}}` for an expression with an open
     start, no year, or no spans.
 
+  * `{:error, %ArgumentError{}}` for a `unit` that is no unit.
+
   ### Examples
 
       iex> {:ok, days} = Tempo.walk(~o"2026-06", :day)
@@ -1386,6 +1398,7 @@ defmodule Tempo do
 
   def walk(expression, unit, options) when is_expression(expression) do
     with :ok <- Options.check(options, [:within], "Tempo.walk/3"),
+         :ok <- a_walk_unit(unit),
          do: Children.walk(expression, unit, options)
   end
 
@@ -1444,6 +1457,7 @@ defmodule Tempo do
 
   def count(expression, unit, options) when is_expression(expression) do
     with :ok <- Options.check(options, [:within], "Tempo.count/3"),
+         :ok <- a_walk_unit(unit),
          do: Children.count(expression, unit, options)
   end
 
@@ -1598,7 +1612,8 @@ defmodule Tempo do
   are two spans; `Tempo.IntervalSet.coalesce/1` joins them. A member that
   lies whole in the answer is the member as it was written: a day stays a
   day. An answer that keeps some entries of one value with a list
-  is that value with its list narrowed (`{1..4,7}K`).
+  is that value with its list narrowed (`{1..4,7}K`). A cut span has its
+  two ends written to one resolution: the 1st through the 14th.
 
   ### Arguments
 
@@ -1656,7 +1671,8 @@ defmodule Tempo do
   operand's metadata. A span ends where the member it comes from ends. A
   member nothing is taken from is the member as it was written: a day
   stays a day. An answer that keeps some entries of one value with a list
-  is that value with its list narrowed (`{1..4,7}K`).
+  is that value with its list narrowed (`{1..4,7}K`). A cut span has its
+  two ends written to one resolution: the 1st through the 14th.
 
   ### Arguments
 
@@ -1685,7 +1701,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.difference(~o"2026", ~o"2026-06")
-      {:ok, ~o"{2026/2026-05,2026-07/2026}"}
+      {:ok, ~o"{2026-01/2026-05,2026-07/2026-12}"}
 
       iex> {:ok, free_weeks} = Tempo.difference(~o"R/2026-06-01/P1W", ~o"2026-06-10/2026-06-20")
       iex> Tempo.members(free_weeks, within: ~o"2026-06-01/2026-06-14")
@@ -1794,7 +1810,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.complement(~o"2026-06", within: ~o"2026")
-      {:ok, ~o"{2026/2026-05,2026-07/2026}"}
+      {:ok, ~o"{2026-01/2026-05,2026-07/2026-12}"}
 
   """
   @spec complement(t(), keyword()) :: {:ok, t()} | {:error, error()}
@@ -3798,6 +3814,8 @@ defmodule Tempo do
   * `{:error, %Tempo.ConversionError{reason: :no_finer_unit}}` for a value
     written to the second or finer.
 
+  * `{:error, %ArgumentError{}}` for a `unit` that is no unit.
+
   ### Examples
 
       iex> Tempo.extend(~o"2020")
@@ -3819,8 +3837,12 @@ defmodule Tempo do
   @spec extend(t(), unit() | nil) :: {:ok, t()} | {:error, error()}
   def extend(expression, unit \\ nil)
 
+  def extend(expression, nil) when is_expression(expression) do
+    Shift.extend(expression, nil)
+  end
+
   def extend(expression, unit) when is_expression(expression) do
-    Shift.extend(expression, unit)
+    with :ok <- a_unit(unit), do: Shift.extend(expression, unit)
   end
 
   def extend(other, _unit) do
@@ -6276,7 +6298,7 @@ defmodule Tempo do
          ~s|~o"{2026-06-15/2026-06-15,2026-06-18/2026-06-18}"|, []},
         {:complement, [quote(do: t()), quote(do: keyword())], quote(do: t()),
          ~s|Tempo.complement!(~o"2026-06", within: ~o"2026")|,
-         ~s|~o"{2026/2026-05,2026-07/2026}"|},
+         ~s|~o"{2026-01/2026-05,2026-07/2026-12}"|},
         {:members_overlapping, [quote(do: t()), quote(do: t()), quote(do: keyword())],
          quote(do: t()),
          ~s|Tempo.members_overlapping!(~o"{2026-06-15,2026-06-17}", ~o"2026-06-17T10")|,
@@ -6323,6 +6345,29 @@ defmodule Tempo do
          ~s|Tempo.today!("Australia/Sydney") \|> Tempo.resolution()|, ":day", "Etc/UTC"},
         {:weekends, [quote(do: term())], quote(do: t()), ~s|Tempo.weekends!(:US)|,
          ~s|~o"{6,7}K"|},
+        {:count, [quote(do: t()), quote(do: unit() | {:microsecond, 1..6}), quote(do: keyword())],
+         quote(do: non_neg_integer()), ~s|Tempo.count!(~o"2026-06", :day)|, "30", []},
+        {:count_workdays, [quote(do: t()), quote(do: term()), quote(do: keyword())],
+         quote(do: non_neg_integer()), ~s|Tempo.count_workdays!(~o"2026-02", :SA)|, "20",
+         {:defaults, [nil, []]}},
+        {:add_workdays,
+         [quote(do: t()), quote(do: integer()), quote(do: term()), quote(do: keyword())],
+         quote(do: t()), ~s|Tempo.add_workdays!(~o"2026-06-19", 1, :AU)|, ~s|~o"2026-06-22"|,
+         {:defaults, [nil, []]}},
+        {:next_workday, [quote(do: t()), quote(do: term()), quote(do: keyword())], quote(do: t()),
+         ~s|Tempo.next_workday!(~o"2026-06-19", :AU)|, ~s|~o"2026-06-22"|,
+         {:defaults, [nil, []]}},
+        {:previous_workday, [quote(do: t()), quote(do: term()), quote(do: keyword())],
+         quote(do: t()), ~s|Tempo.previous_workday!(~o"2026-06-22", :AU)|, ~s|~o"2026-06-19"|,
+         {:defaults, [nil, []]}},
+        {:nearest_workday, [quote(do: t()), quote(do: term()), quote(do: keyword())],
+         quote(do: t()), ~s|Tempo.nearest_workday!(~o"2026-06-20", :AU)|, ~s|~o"2026-06-19"|,
+         {:defaults, [nil, []]}},
+        {:roll_to_workday, [quote(do: t()), quote(do: term()), quote(do: keyword())],
+         quote(do: t()), ~s|Tempo.roll_to_workday!(~o"2026-06-20", :AU)|, ~s|~o"2026-06-22"|,
+         {:defaults, [nil, []]}},
+        {:day_start, [quote(do: t())], quote(do: t()), ~s|Tempo.day_start!(~o"2026-04-02")|,
+         ~s|~o"2026-04-02"|},
         {:selection, [quote(do: keyword()), quote(do: keyword())], quote(do: t()),
          ~s|Tempo.selection!(month: 12, day: 25)|, ~s|~o"L12M25DN"|, []},
         {:every, [quote(do: Duration.t() | keyword()), quote(do: keyword())], quote(do: t()),
@@ -6331,7 +6376,8 @@ defmodule Tempo do
          ~s|~o"[1984,1986]"|}
       ] do
     # A row with a sixth element gives the default of the last argument, as
-    # the function it raises for has one.
+    # the function it raises for has one, or `{:defaults, list}` those of
+    # its last arguments.
     {name, argument_types, answer_type, example, answer, default} =
       case row do
         {name, argument_types, answer_type, example, answer} ->
@@ -6346,10 +6392,16 @@ defmodule Tempo do
     arguments = Macro.generate_arguments(arity, __MODULE__)
 
     head =
-      if default == :none do
-        arguments
-      else
-        List.update_at(arguments, -1, &quote(do: unquote(&1) \\ unquote(default)))
+      case default do
+        :none ->
+          arguments
+
+        {:defaults, defaults} ->
+          {required, optional} = Enum.split(arguments, arity - length(defaults))
+          required ++ Enum.zip_with(optional, defaults, &quote(do: unquote(&1) \\ unquote(&2)))
+
+        default ->
+          List.update_at(arguments, -1, &quote(do: unquote(&1) \\ unquote(default)))
       end
 
     @doc """

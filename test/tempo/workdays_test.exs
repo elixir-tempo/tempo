@@ -277,4 +277,30 @@ defmodule Tempo.WorkdaysTest do
       end
     end
   end
+
+  describe "the raising forms" do
+    test "answer alone, at every arity the function has" do
+      friday = ~o"2026-06-19"
+
+      assert Tempo.next_workday!(friday, :AU) == ~o"2026-06-22"
+      assert Tempo.previous_workday!(~o"2026-06-22", :AU) == friday
+      assert Tempo.add_workdays!(friday, 1, :AU) == ~o"2026-06-22"
+      assert Tempo.count_workdays!(~o"2026-02", :SA) == 20
+
+      for {function, arity} <- [
+            next_workday!: 1,
+            previous_workday!: 1,
+            nearest_workday!: 1,
+            roll_to_workday!: 1,
+            count_workdays!: 1,
+            add_workdays!: 2
+          ] do
+        assert function_exported?(Tempo, function, arity)
+      end
+    end
+
+    test "raise the error the function returns" do
+      assert_raise Tempo.ConversionError, fn -> Tempo.next_workday!(~o"P1D", :AU) end
+    end
+  end
 end

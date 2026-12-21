@@ -64,7 +64,7 @@ defmodule Tempo.SetExclusionTest do
                {:ok, ~o"{2026-01/2026-05,2026-07/2026-12}"}
 
       assert Tempo.difference(~o"2026", ~o"{2026-06,^2026-06-15}") ==
-               {:ok, ~o"{2026Y/5M31D,2026Y6M15D/2026Y6M15D,2026Y7M1D/2026Y}"}
+               {:ok, ~o"{2026Y1M1D/5M31D,2026Y6M15D/15D,2026Y7M1D/12M31D}"}
     end
 
     test "an exclusion of the member's own resolution keeps it" do

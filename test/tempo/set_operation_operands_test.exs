@@ -135,7 +135,7 @@ defmodule Tempo.SetOperationOperandsTest do
                  Tempo.intersection(window, dated, within: window)
       end
 
-      assert Tempo.complement(~o"6M/..", within: ~o"2026") == {:ok, ~o"{2026Y/5M}"}
+      assert Tempo.complement(~o"6M/..", within: ~o"2026") == {:ok, ~o"{2026Y1M/5M}"}
     end
 
     test "a window finer than a span's start places the start whole, where the window holds its first instant" do
@@ -161,20 +161,20 @@ defmodule Tempo.SetOperationOperandsTest do
       for open <- [~o"2026-06/..", ~o"6M/.."] do
         {:ok, placed} = Tempo.to_interval(open, within: first_days)
 
-        assert placed == ~o"2026Y6M/3DT0H"
+        assert placed == ~o"2026Y6M1DT0H/3DT0H"
 
         assert Tempo.intersection(first_days, placed) ==
                  Tempo.intersection(first_days, open, within: first_days)
       end
 
       assert Tempo.to_interval(~o"../2026-06", within: ~o"2026-06-10T12/2026-06-20") ==
-               {:ok, ~o"2026Y6M10DT12H/2026Y6M"}
+               {:ok, ~o"2026Y6M10DT12H/7M1DT0H"}
 
       assert Tempo.to_interval(~o"2026-06/..", within: ~o"2026") == {:ok, ~o"2026Y6M/12M"}
 
       # Written in the span's calendar: 20 October 2026 is 9 Heshvan 5787.
       assert Tempo.to_interval(~o"5787Y/..[u-ca=hebrew]", within: ~o"2026-10-01/2026-10-20") ==
-               {:ok, ~o"5787Y/2M9D[u-ca=hebrew]"}
+               {:ok, ~o"5787Y1M1D/2M9D[u-ca=hebrew]"}
     end
 
     test "a value is placed as the part of each occurrence within the window" do
@@ -184,19 +184,19 @@ defmodule Tempo.SetOperationOperandsTest do
                {:ok, ~o"{2026Y6M6D/2026Y6M6D}"}
 
       assert Tempo.to_interval(~o"6M", within: ~o"2026-06-10/2026-07-05") ==
-               {:ok, ~o"2026Y6M10D/2026Y6M"}
+               {:ok, ~o"2026Y6M10D/30D"}
 
       assert Tempo.to_interval(~o"6M", within: ~o"2026-05-31T12/2026-06-02T12") ==
-               {:ok, ~o"2026Y6M/2DT12H"}
+               {:ok, ~o"2026Y6M1DT0H/2DT12H"}
 
       assert Tempo.to_interval(~o"6K", within: ~o"2026-06-06T10/2026-06-07T12") ==
-               {:ok, ~o"2026Y6M6DT10H/2026Y6M6D"}
+               {:ok, ~o"2026Y6M6DT10H/7DT0H"}
 
       assert Tempo.to_interval(~o"6M", within: ~o"2026-06-06T10/2026-06-06T12") ==
                {:ok, ~o"2026Y6M6DT10H/T12H"}
 
       assert Tempo.members(~o"6K", within: ~o"2026-06-06T10/2026-06-07T12") ==
-               {:ok, [~o"2026Y6M6DT10H/2026Y6M6D"]}
+               {:ok, [~o"2026Y6M6DT10H/7DT0H"]}
 
       assert Tempo.members(~o"15D", within: ~o"2026-06-06") == {:ok, []}
     end

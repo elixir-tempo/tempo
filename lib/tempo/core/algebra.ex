@@ -1332,8 +1332,12 @@ defmodule Tempo.Algebra do
          frame,
          metadata
        ) do
-    from = Spans.at_position(start, model(opened), :start, frame.calendar, frame.zone)
-    to = Spans.at_position(stop, model(closed), :end, frame.calendar, frame.zone)
+    {from, to} =
+      Spans.written_evenly({start, stop}, model(opened), model(closed), fn position,
+                                                                           model,
+                                                                           kind ->
+        Spans.at_position(position, model, kind, frame.calendar, frame.zone)
+      end)
 
     %Tempo{
       form: {:span, from, to},

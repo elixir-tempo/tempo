@@ -147,5 +147,12 @@ defmodule Tempo.WalkTest do
 
       assert Exception.message(error) =~ "cannot be walked by the season"
     end
+
+    test "what is no unit is refused, naming it" do
+      for unit <- [:bogus, "day", ~o"P2D", {:microsecond, 7}] do
+        assert {:error, %ArgumentError{message: message}} = Tempo.walk(~o"2026", unit)
+        assert message =~ "is not a unit of a value"
+      end
+    end
   end
 end

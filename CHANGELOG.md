@@ -8,7 +8,15 @@
 
 * A set operation that keeps some entries of one value with a list answers that value narrowed: the week less Friday and Saturday is `~o"{1..4,7}K"`, `==` to `Tempo.workdays!(:SA)` (decision 129).
 
+* The two ends of a span a set operation or a window cuts are written to one resolution: January less the 15th is `~o"{2026Y1M1D/14D,2026Y1M16D/31D}"`, not `~o"{2026Y1M/14D,2026Y1M16D/2026Y1M}"` (decision 130).
+
+### Added
+
+* `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.
+
 ### Fixed
+
+* `Tempo.extend/2`, `Tempo.walk/3` and `Tempo.count/3` given a unit that is no unit (a duration, `:bogus`) return an `ArgumentError` naming it, where `extend/2` returned `:no_finer_unit` for a value extended to the second (decision 131).
 
 * `Tempo.select/2` by a span of days of the week (`~o"2K/4K"`, `~o"7K/1K"`) selected nothing; it is placed in each week, running on into the next where it wraps, its ends written as week dates.
 

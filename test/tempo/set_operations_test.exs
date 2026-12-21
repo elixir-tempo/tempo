@@ -417,4 +417,58 @@ defmodule Tempo.SetOperationsTest do
       assert [_, _, _, _] = IntervalSet.members(cut)
     end
   end
+
+  # Decision 130: the two ends of a span an operation cuts are written to
+  # one resolution, the coarser of the operands' ends there where both read
+  # back in it, else the finer.
+  describe "a span an operation cuts" do
+    test "is written with both ends at one resolution" do
+      assert Tempo.difference(~o"2026-01", ~o"2026-01-15") ==
+               {:ok, ~o"{2026Y1M1D/14D,2026Y1M16D/31D}"}
+
+      assert Tempo.difference(~o"2026", ~o"2026-06") == {:ok, ~o"{2026Y1M/5M,2026Y7M/12M}"}
+      assert Tempo.complement(~o"{6,7}K", within: ~o"2026-W06") == {:ok, ~o"{2026Y6W1K/5K}"}
+    end
+
+    test "is written to the coarser resolution where both ends read back in it" do
+      assert Tempo.difference(~o"2026-06-15T15/T17", ~o"2026-06-15T16:00/T17") ==
+               {:ok, ~o"{2026Y6M15DT15H/T16H}"}
+    end
+
+    test "with a clock end is written to the clock, its end a boundary" do
+      assert Tempo.difference(~o"2026-06-15", ~o"2026-06-15T12/T13") ==
+               {:ok, ~o"{2026Y6M15DT0H/T12H,2026Y6M15DT13H/16DT0H}"}
+    end
+
+    test "between a month and a week is written to the day" do
+      assert Tempo.difference(~o"2026-06", ~o"2026-W25") ==
+               {:ok, ~o"{2026Y6M1D/14D,2026Y6M22D/30D}"}
+    end
+
+    test "cut by a window is written so too" do
+      assert Tempo.to_interval(~o"6M", within: ~o"2026-06-10/2026-07-05") ==
+               {:ok, ~o"2026Y6M10D/30D"}
+
+      assert Tempo.to_interval(~o"2026-06/..", within: ~o"2026-06-01T00/2026-06-03T00") ==
+               {:ok, ~o"2026Y6M1DT0H/3DT0H"}
+    end
+
+    test "at a part of a second keeps its precision" do
+      assert Tempo.difference(~o"2026-06-15", ~o"2026-06-15T10:30:45.5") ==
+               {:ok, ~o"{2026Y6M15DT0H0M0.0S/T10H30M45.5S,2026Y6M15DT10H30M45.6S/16DT0H0M0.0S}"}
+    end
+
+    test "is the same time as before, read back from its text" do
+      for {a, b} <- [
+            {~o"2026-01", ~o"2026-01-15"},
+            {~o"2026", ~o"2026-06-15T10:30:45.123456"},
+            {~o"2026-06[Europe/Paris]", ~o"2026-06-15T12/T13[Europe/Paris]"},
+            {~o"2026-06-15T09/T17", ~o"2026-06-15T12:30/T13"}
+          ] do
+        {:ok, answer} = Tempo.difference(a, b)
+        assert Tempo.equal?(Tempo.from_iso8601!(Tempo.to_iso8601!(answer)), answer)
+        assert Tempo.equal?(Tempo.union!(answer, b), a)
+      end
+    end
+  end
 end

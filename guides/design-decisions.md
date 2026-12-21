@@ -220,6 +220,23 @@ iex> Tempo.difference(weekdays, ~o"2027-01-26")
 
 **Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
 
+### The two ends of a cut span are written to one resolution (decision 130)
+
+**The question.** January less the 15th is two spans. Each end used to be written as the operand end standing there, so the first span ran from January to the 14th and the second from the 16th to January. How should they be written?
+
+**The alternatives.** Each end as its operand's; both at the finer of the two; both at the coarser where both ends can be written in it, else the finer.
+
+**Tempo's choice.** The last. A span is said with both ends in one unit, "the 1st through the 14th", and a slot from three to four stays an hour rather than becoming minutes.
+
+```elixir
+iex> Tempo.difference(~o"2026-01", ~o"2026-01-15")
+{:ok, ~o"{2026Y1M1D/14D,2026Y1M16D/31D}"}
+iex> Tempo.difference(~o"2026", ~o"2026-06")
+{:ok, ~o"{2026Y1M/5M,2026Y7M/12M}"}
+```
+
+**Why.** The written form is read aloud; an answer should read as a person would say it. The time covered is unchanged.
+
 ### A value with a list, cut by a set operation, is that value narrowed (decision 129)
 
 **The question.** A set operation reads `~o"{1..7}K"` as seven days. What does it answer when it takes some of them away?

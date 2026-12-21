@@ -102,7 +102,7 @@ iex> busy
 ~o"{2026Y4M21DT9H30M0S/T9H45M0S,2026Y4M21DT10H30M0S/T12H0M0S}[Europe/London]"
 
 iex> Tempo.difference(working_hours, schedule)
-{:ok, ~o"{2026Y4M21DT9H/T9H30M0S,2026Y4M21DT9H45M0S/T10H30M0S,2026Y4M21DT12H0M0S/T17H}[Europe/London]"}
+{:ok, ~o"{2026Y4M21DT9H0M0S/T9H30M0S,2026Y4M21DT9H45M0S/T10H30M0S,2026Y4M21DT12H/T17H}[Europe/London]"}
 ```
 
 > *"**Busy** is the schedule **within** working hours, its meetings **joined** where they overlap: the stand-up, then half past ten to noon. **Free** is working hours **minus** the schedule."*

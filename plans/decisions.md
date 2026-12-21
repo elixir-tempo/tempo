@@ -1347,3 +1347,21 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Found with it.** A result opened by two members at one position, the year and January in `intersection(~o"2026", ~o"2026Y{1,3}M")`, was judged whole by one edge only and written `2026Y/1M`; every edge opening and closing a result is now kept (`openers`, `closers`), so January is January (decision 126 made whole).
 
 * **State.** Built: `Tempo.Algebra.narrowed/2`, applied to each bounded answer in `Tempo`. `test/tempo/set_operations_test.exs` holds it, and fails with either change taken out.
+
+## 130. The two ends of a cut span are written to one resolution
+
+* **Question.** Each end of a span a set operation or a window cuts was written at the resolution of the operand end standing there, so January less the 15th was `{2026Y1M/14D,2026Y1M16D/2026Y1M}`: January through the 14th, the 16th through January. The same time, but not as anyone would say it. How are the two ends of a cut span written?
+
+* **Context.** Decision 105 already writes a piece an exclusion cuts to the finer of the member's resolution and the exclusion's. The options were (1) both ends at one shape: the coarser of the two operand ends' shapes where both positions read back in it, else the finer; (2) always the finer; (3) each end as its operand's, as before. Option 2 wrote an hour slot whose end came from a minute operand as `T15H0M/T16H0M`, where option 1 keeps it the hour `T15H` (decision 115).
+
+* **Decision (2026-12-21; the user chose one resolution, Claude the coarser-first refinement, for the user's review).** Option 1, for every span an operation makes and every span or open end a window cuts. Each end keeps its own model, its shift and calendar, and takes the one shape. Two shapes on different axes, a month and a week, meet at the day, with any clock units either has. A clock end stays a boundary (law 9), so the day less noon to one is `{2026Y6M15DT0H/T12H,2026Y6M15DT13H/16DT0H}`. A span written by the caller and handed back whole, converted to a calendar or moved to a zone keeps its ends as written.
+
+* **State.** Built: `Tempo.Spans.written_evenly/4`, used by `Tempo.Algebra` for a result's ends and by the window cut and open-end placing in `Tempo.Spans`. `test/tempo/set_operations_test.exs` ("a span an operation cuts") holds it, and fails with it taken out.
+
+## 131. A unit argument that is no unit is an ArgumentError everywhere
+
+* **Question.** Decision 39 made a non-unit given to `trunc/2`, `round/2` or `at_resolution/2` an `ArgumentError`. `extend/2`, `walk/3` and `count/3` did not check, so `Tempo.extend(~o"2026-06-15", ~o"P2D")` answered `:no_finer_unit` for a value extended to the second, naming neither the argument nor the mistake.
+
+* **Decision (2026-12-21, the user's).** They check as the others do: a `unit` that is no unit (`:bogus`, `"day"`, a duration) is `{:error, %ArgumentError{}}` naming it. A unit a span cannot step through (`:season`) keeps its `Tempo.ConversionError` with reason `{:no_walk, unit}`.
+
+* **State.** Built; tested in `shift_test.exs`, `walk_test.exs` and `count_test.exs`. With it, the bang forms of `count/3`, `day_start/1` and the workday functions were added for pipelines (`Tempo.count!/2` ends one), each at every arity its function has.

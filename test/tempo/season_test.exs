@@ -118,7 +118,7 @@ defmodule Tempo.SeasonTest do
     test "relates and combines as the span it is" do
       assert Tempo.relation(~o"2026-25", ~o"2026-04") == :contains
       assert Tempo.before?(~o"2026-25", ~o"2026-07")
-      assert Tempo.intersection(~o"2026-25", ~o"2026-06") == {:ok, ~o"{2026-06/2026-06-20}"}
+      assert Tempo.intersection(~o"2026-25", ~o"2026-06") == {:ok, ~o"{2026-06-01/2026-06-20}"}
 
       {:ok, firsts} = Tempo.select(~o"2026-25", ~o"1D")
       assert IntervalSet.map(firsts, &Tempo.month/1) == [4, 5, 6]

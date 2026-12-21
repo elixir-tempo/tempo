@@ -79,7 +79,7 @@ defmodule Tempo.CountTest do
              Tempo.count(~o"P1D", :day)
 
     assert {:error, %Tempo.ConversionError{}} = Tempo.count(~o"6K", :day)
-    assert {:error, %Tempo.ConversionError{}} = Tempo.count(~o"2026", :fortnight)
+    assert {:error, %ArgumentError{}} = Tempo.count(~o"2026", :fortnight)
     assert {:error, %Tempo.ConversionError{}} = Tempo.count(nil, :day)
     assert {:error, %ArgumentError{}} = Tempo.count(~o"2026", :day, bound: 1)
   end
@@ -87,5 +87,22 @@ defmodule Tempo.CountTest do
   test "walk/3 of a duration is an error, not a crash" do
     assert {:error, %Tempo.ConversionError{reason: :bare_duration}} =
              Tempo.walk(~o"P1D", :day)
+  end
+
+  test "what is no unit is refused, naming it" do
+    for unit <- [:bogus, "day", ~o"P2D"] do
+      assert {:error, %ArgumentError{message: message}} = Tempo.count(~o"2026", unit)
+      assert message =~ "is not a unit of a value"
+    end
+  end
+
+  test "count!/2 answers the count alone, for a pipeline" do
+    days =
+      ~o"2026-02"
+      |> Tempo.select!(Tempo.workdays!(:BR))
+      |> Tempo.count!(:day)
+
+    assert days == 20
+    assert_raise ArgumentError, fn -> Tempo.count!(~o"2026", :bogus) end
   end
 end

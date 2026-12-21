@@ -1017,7 +1017,89 @@ defmodule Tempo.Spans do
   defp cut_part(%Placed{span: span}, %Placed{span: period}, start, stop) do
     first = written_at(start, first_of(span), edge_of(period, :from), :start, span)
     last = written_at(stop, last_of(span), edge_of(period, :to), :end, span)
+    {first, last} = evenly_at({first, start}, {last, stop}, span)
     Placed.new(%{span | form: {:span, first, last}}, {start, stop})
+  end
+
+  defp evenly_at({first, start}, {last, stop}, span) do
+    written_evenly({start, stop}, first, last, &value_at(&1, &2, &3, span))
+  end
+
+  @doc """
+  A span's two ends, at `{start, stop}`, written in one shape (decision
+  130): the coarser of the two models' shapes where both ends read back in
+  it, else the finer, so that a span an operation or a window cuts is the
+  1st through the 14th, not January through the 14th, and 15:00 to 16:00
+  stays in hours. Each end keeps its own model, its shift and calendar.
+  Two shapes on different axes, a month and a week, meet at the day.
+  `write` writes a position in a model, as `:start` or `:end`.
+  """
+  @spec written_evenly(
+          {Scale.position(), Scale.position()},
+          Tempo.t(),
+          Tempo.t(),
+          (Scale.position(), Tempo.t(), :start | :end -> Tempo.t())
+        ) :: {Tempo.t(), Tempo.t()}
+  def written_evenly({start, stop}, from_model, to_model, write) do
+    from_model
+    |> even_shapes(to_model)
+    |> Enum.map(fn {from, to} -> {write.(start, from, :start), write.(stop, to, :end)} end)
+    |> Enum.find(&evenly_read_back?(&1, start, stop))
+    |> Kernel.||({write.(start, from_model, :start), write.(stop, to_model, :end)})
+  end
+
+  defp evenly_read_back?({from, to}, start, stop) do
+    reads_back?(from, start, :start) and reads_back?(to, stop, :end)
+  end
+
+  # The pairs of models to write two ends in, coarsest first: the models as
+  # they are where their shapes are one; the coarser shape then the finer
+  # where one shape holds the other's units; the day where neither does.
+  defp even_shapes(
+         %Tempo{form: {:value, from_units}} = from,
+         %Tempo{form: {:value, to_units}} = to
+       ) do
+    from_keys = Keyword.keys(from_units)
+    to_keys = Keyword.keys(to_units)
+
+    cond do
+      from_keys == to_keys ->
+        [{from, to}]
+
+      from_keys -- to_keys == [] ->
+        [{from, shaped(to, from_keys, from_units)}, {shaped(from, to_keys, to_units), to}]
+
+      to_keys -- from_keys == [] ->
+        [{shaped(from, to_keys, to_units), to}, {from, shaped(to, from_keys, from_units)}]
+
+      true ->
+        even_shapes(
+          shaped(from, on_days(from_keys), to_units),
+          shaped(to, on_days(to_keys), from_units)
+        )
+    end
+  end
+
+  defp even_shapes(from, to) do
+    [{from, to}]
+  end
+
+  # A shape written on the month's axis: the date to the day, then any clock
+  # units it has.
+  defp on_days(keys) do
+    [:year, :month, :day] ++ Enum.filter(keys, &Unit.clock?/1)
+  end
+
+  # A model in a shape: a unit it lacks takes the other model's value, of
+  # the form that unit has (a part of a second is a value and a precision),
+  # or the first of a date's units.
+  defp shaped(%Tempo{form: {:value, units}} = model, keys, other_units) do
+    if Keyword.keys(units) == keys do
+      model
+    else
+      shape = Enum.map(keys, &{&1, Keyword.get(units, &1) || Keyword.get(other_units, &1, 1)})
+      %{model | form: {:value, shape}}
+    end
   end
 
   defp last_of(%Tempo{form: {:span, _first, %Tempo{form: {:value, _}} = last}}) do
@@ -1583,12 +1665,24 @@ defmodule Tempo.Spans do
     with {:ok, extent} <- extent(span), do: {:ok, Placed.new(span, extent)}
   end
 
-  defp resolved_placed(%Tempo{form: {:span, from, to}} = span, options) do
+  defp resolved_placed(%Tempo{form: {:span, written_from, written_to}} = span, options) do
     with {:ok, {start, stop}} <- extent(span),
-         {:ok, from, from_at} <- resolved_end(from, start, stop, :from, span, options),
-         {:ok, to, to_at} <- resolved_end(to, start, stop, :to, span, options) do
+         {:ok, from, from_at} <- resolved_end(written_from, start, stop, :from, span, options),
+         {:ok, to, to_at} <- resolved_end(written_to, start, stop, :to, span, options) do
+      placed_open? = :open in [written_from, written_to]
+      {from, to} = placed_ends({from, from_at}, {to, to_at}, span, placed_open?)
       {:ok, Placed.new(%{span | form: {:span, from, to}}, {from_at, to_at})}
     end
+  end
+
+  # An open end a window placed is a cut, written evenly with the other end
+  # (decision 130).
+  defp placed_ends({%Tempo{}, _} = from, {%Tempo{}, _} = to, span, true) do
+    evenly_at(from, to, span)
+  end
+
+  defp placed_ends({from, _from_at}, {to, _to_at}, _span, _placed_open?) do
+    {from, to}
   end
 
   # Each end resolved, with the position it stands at: a value where it was,
