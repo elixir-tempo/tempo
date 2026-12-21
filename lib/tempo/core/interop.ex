@@ -196,6 +196,11 @@ defmodule Tempo.Interop do
 
   @doc "The date of a value written to the day or finer."
   @spec to_date(Tempo.t()) :: {:ok, Date.t()} | {:error, Exception.t()}
+  # A span of exactly one period is the value it is shown as (decision 124).
+  def to_date(%Tempo{form: {:span, _from, _to}} = span) do
+    one_period(span, &to_date/1)
+  end
+
   def to_date(%Tempo{calendar: calendar} = value) do
     with {:ok, y, m, d} <- date_parts(value),
          do:
@@ -205,6 +210,11 @@ defmodule Tempo.Interop do
 
   @doc "The time of day of a value with one: its clock units, the rest zero."
   @spec to_time(Tempo.t()) :: {:ok, Time.t()} | {:error, Exception.t()}
+  # A span of exactly one period is the value it is shown as (decision 124).
+  def to_time(%Tempo{form: {:span, _from, _to}} = span) do
+    one_period(span, &to_time/1)
+  end
+
   def to_time(%Tempo{form: {:value, units}} = value) do
     if Keyword.has_key?(units, :hour) and Unit.concrete?(Unit.clock_units(units)) do
       {h, m, s, us} = clock_parts(units)
@@ -222,6 +232,11 @@ defmodule Tempo.Interop do
 
   @doc "The naive date and time of a value written to the day or finer: its clock units, the rest zero."
   @spec to_naive(Tempo.t()) :: {:ok, NaiveDateTime.t()} | {:error, Exception.t()}
+  # A span of exactly one period is the value it is shown as (decision 124).
+  def to_naive(%Tempo{form: {:span, _from, _to}} = span) do
+    one_period(span, &to_naive/1)
+  end
+
   def to_naive(%Tempo{form: {:value, units}, calendar: calendar} = value) do
     with {:ok, y, mo, d} <- date_parts(value) do
       {h, m, s, us} = clock_parts(units)
@@ -237,6 +252,11 @@ defmodule Tempo.Interop do
 
   @doc "The zoned date and time of a value with a zone or a shift."
   @spec to_datetime(Tempo.t()) :: {:ok, DateTime.t()} | {:error, Exception.t()}
+  # A span of exactly one period is the value it is shown as (decision 124).
+  def to_datetime(%Tempo{form: {:span, _from, _to}} = span) do
+    one_period(span, &to_datetime/1)
+  end
+
   def to_datetime(%Tempo{zone: nil, shift: nil} = value) do
     {:error, ConversionError.exception(value: value, reason: :floating)}
   end
@@ -293,6 +313,13 @@ defmodule Tempo.Interop do
 
   def to_datetime(other) do
     {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
+  end
+
+  defp one_period(span, convert) do
+    case Spans.one_period(span) do
+      {:ok, start} -> convert.(start)
+      :error -> {:error, ConversionError.exception(value: span, reason: :not_an_elixir_value)}
+    end
   end
 
   # A UTC tick shown on a zone's clock, at the precision of a part of a second.

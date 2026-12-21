@@ -846,6 +846,25 @@ iex> Tempo.to_elixir(~o"2026-06-15/2026-06-20")
 
 **Why.** An interval written to two dates holds both of them, as a `Date.Range` does, so the two are the same six days and convert both ways. A month converted to a range of its days would read back as a span of days, a different expression from the month, so it stays an error.
 
+### A span of one period as an Elixir value (decision 124)
+
+**The question.** A day a recurrence falls on is a span of one day, which `inspect/1` shows as the day (decision 115). Does `Tempo.to_date/1` take it as the day?
+
+**The alternatives.** Each of `to_date/1`, `to_time/1`, `to_naive_datetime/1` and `to_datetime/1` takes a span of exactly one period, of any resolution, as the value it is shown as; only `to_date/1` takes one, and only of a day; or all refuse it, and the documentation says so.
+
+**Tempo's choice.** The first. `Tempo.to_elixir/1` is unchanged: a span of one day is still the `Date.Range` of it (decision 12), and a span of one hour is still an error.
+
+```elixir
+iex> {:ok, in_2027} = Tempo.to_interval(~o"R/../P1Y/FL11M4K4IN", within: ~o"2027")
+iex> {:ok, [thanksgiving]} = Tempo.members(in_2027)
+iex> thanksgiving
+~o"2027Y11M25D"
+iex> Tempo.to_date(thanksgiving)
+{:ok, ~D[2027-11-25]}
+```
+
+**Why.** What is shown as a value converts as one, so a reader who copies what `inspect/1` printed gets what they see. The test is the one `inspect/1` uses, so the two cannot drift apart. `to_elixir/1` answers by the expression's form, and an interval of two dates is a range.
+
 ## Building expressions
 
 ### How a built expression composes (decisions 45, 46 and 47)

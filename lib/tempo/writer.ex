@@ -16,7 +16,6 @@ defmodule Tempo.Writer do
   alias Tempo.Iso8601EncodeError
   alias Tempo.Spans
   alias Tempo.Unit
-  alias Tempo.Validate
   alias Tempo.Zone
 
   @designators %{
@@ -168,11 +167,10 @@ defmodule Tempo.Writer do
     body(expression)
   end
 
-  defp whole(%Tempo{form: {:span, from, to}} = span, :shortest) do
-    if one_period?(span, from, to) do
-      body(from)
-    else
-      body(span)
+  defp whole(%Tempo{form: {:span, from, _to}} = span, :shortest) do
+    case Spans.one_period(span) do
+      {:ok, _start} -> body(from)
+      :error -> body(span)
     end
   end
 
@@ -186,40 +184,6 @@ defmodule Tempo.Writer do
 
   defp whole(expression, :shortest) do
     body(expression)
-  end
-
-  # A span that is the one its start makes as an interval: `2026Y12M25D/
-  # 2026Y12M25D` is the day, `2026Y6M15DT10H/T11H` the hour. The start, read
-  # and made an interval, is the span again. A start the reader refuses (an
-  # hour the zone's clock skips, which `T02/T04` over the change covers) and
-  # ends qualified differently are written as they are.
-  defp one_period?(
-         span,
-         %Tempo{form: {:value, _}, qualifications: qualifications} = from,
-         %Tempo{form: {:value, _}, qualifications: qualifications}
-       ) do
-    start = %{from | calendar: span.calendar, zone: span.zone}
-    match?({:ok, _}, Validate.run(start)) and made_from?(Spans.spans(start), span)
-  end
-
-  defp one_period?(_span, _from, _to) do
-    false
-  end
-
-  defp made_from?({:ok, spans}, span) do
-    same_span?(Enum.take(spans, 2), span)
-  end
-
-  defp made_from?({:error, _}, _span) do
-    false
-  end
-
-  defp same_span?([%Tempo{form: form}], %Tempo{form: form}) do
-    true
-  end
-
-  defp same_span?(_spans, _span) do
-    false
   end
 
   # ── Units ─────────────────────────────────────────────────────────────

@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.12.0] — Unreleased
+
+### Changed
+
+* `Tempo.to_date/1`, `to_time/1`, `to_naive_datetime/1` and `to_datetime/1` take a span of exactly one period, such as a day a recurrence falls on, as the value `inspect/1` shows it as (decision 124).
+
 ## [v2.11.0] — 2026-12-19
 
 ### Added

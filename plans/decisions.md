@@ -1275,3 +1275,9 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Question.** Proving the set-operation sweep with Lynx (`plans/formal-verification.md`, pick 2) means proving facts about Elixir's `Enum.flat_map/2`, `Enum.group_by/2`, `Enum.sort_by/2` and `Enum.reduce/3`, which Lynx does not model and which call the sweep's closures through its dispatcher. A closure-free core sorting with `:lists.sort/1`, which Lynx models, would make the proofs about Tempo's code alone, at the cost of a library refactor. Asked 2026-12-19, starting S1.
 
 * **Decision (2026-12-19, the user's).** Deferred: the sweep keeps its code and stays held by the exhaustive matrix and the generated property tests of `test/tempo/set_operations_test.exs`. Allen's laws (A1 to A4) stand. Revived by a reason to refactor the sweep anyway, or by Lynx modelling `Enum`.
+
+## 124. A span of one period as an Elixir value
+
+* **Question.** The day a recurrence falls on in 2027 is a span of one day, shown by `inspect/1` as `~o"2027Y11M25D"` (decision 115), but `Tempo.to_date/1` refused it with `:not_an_elixir_value` while the value it is shown as converts. Found writing a Thanksgiving example, 2026-12-19.
+
+* **Decision (2026-12-19, the user's).** `Tempo.to_date/1`, `to_time/1`, `to_naive_datetime/1` and `to_datetime/1` take a span of exactly one period, of any resolution, as the value it is shown as. The test is `inspect/1`'s, moved from the writer to `Tempo.Spans.one_period/1` so the two cannot drift apart. `Tempo.to_elixir/1` is unchanged: a span of one day is the `Date.Range` of it (decision 12), and a span of one clock unit stays an error.

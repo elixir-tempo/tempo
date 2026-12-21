@@ -186,6 +186,58 @@ defmodule Tempo.InteropTest do
     end
   end
 
+  describe "a span of exactly one period" do
+    test "converts as the value it is shown as, for each conversion" do
+      values = [
+        ~o"2027-11-25",
+        ~o"2027-11-25T10",
+        ~o"2027-11-25T10:30[Europe/Paris]",
+        ~o"2027-11-25T10:30+02:00",
+        ~o"2027-W47-4",
+        ~o"5788-03-01[u-ca=hebrew]"
+      ]
+
+      for value <- values,
+          convert <- [
+            &Tempo.to_date/1,
+            &Tempo.to_time/1,
+            &Tempo.to_naive_datetime/1,
+            &Tempo.to_datetime/1
+          ] do
+        {:ok, span} = Tempo.to_interval(value)
+        assert inspect(span) == inspect(value)
+        assert convert.(span) == convert.(value)
+      end
+    end
+
+    test "a member of a recurrence placed in a year is its date" do
+      {:ok, in_2027} = Tempo.to_interval(~o"R/../P1Y/FL11M4K4IN", within: ~o"2027")
+      {:ok, [thanksgiving]} = Tempo.members(in_2027)
+
+      assert Tempo.to_date(thanksgiving) == {:ok, ~D[2027-11-25]}
+    end
+
+    test "a span of more than one period, with an open end or a duration for an end, is no one value" do
+      for result <- [
+            Tempo.to_date(~o"2027-11-25/2027-11-26"),
+            Tempo.to_time(~o"2027-11-25T09/T17"),
+            Tempo.to_naive_datetime(~o"2027-11-25T09/T17"),
+            Tempo.to_datetime(~o"2027-11-25T09:00Z/T17:00Z"),
+            Tempo.to_date(~o"2027-11-25/.."),
+            Tempo.to_date(~o"2027-11-25/P1D"),
+            Tempo.to_date(~o"{2027-11-25}")
+          ] do
+        assert {:error, %Tempo.ConversionError{reason: :not_an_elixir_value}} = result
+      end
+    end
+
+    test "to_elixir/1 keeps a span of one day the range of it" do
+      {:ok, span} = Tempo.to_interval(~o"2027-11-25")
+
+      assert Tempo.to_elixir(span) == {:ok, Date.range(~D[2027-11-25], ~D[2027-11-25])}
+    end
+  end
+
   describe "what has no Elixir value" do
     test "is an error that says so, for each conversion" do
       for result <- [

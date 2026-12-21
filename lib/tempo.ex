@@ -5418,7 +5418,9 @@ defmodule Tempo do
   end
 
   @doc """
-  The `Date` of a value written to the day or finer, on any axis.
+  The `Date` of a value written to the day or finer, on any axis. A span of
+  exactly one period, such as a day a recurrence falls on, is the value
+  `inspect/1` shows it as.
 
   ### Arguments
 
@@ -5429,7 +5431,8 @@ defmodule Tempo do
   * `{:ok, date}`, a `t:Date.t/0`.
 
   * `{:error, %Tempo.ConversionError{}}` for a value coarser than a day, a
-    value with no date, or any other expression.
+    value with no date, a span of more than one period, or any other
+    expression.
 
   ### Examples
 
@@ -5438,6 +5441,11 @@ defmodule Tempo do
 
       iex> Tempo.to_date(~o"2026-W25-3")
       {:ok, ~D[2026-06-17]}
+
+      iex> {:ok, in_2027} = Tempo.to_interval(~o"R/../P1Y/FL11M4K4IN", within: ~o"2027")
+      iex> {:ok, [thanksgiving]} = Tempo.members(in_2027)
+      iex> Tempo.to_date(thanksgiving)
+      {:ok, ~D[2027-11-25]}
 
   """
   @spec to_date(t()) :: {:ok, Date.t()} | {:error, error()}
@@ -5451,6 +5459,7 @@ defmodule Tempo do
 
   @doc """
   The `Time` of a value with a time of day; units it does not write are zero.
+  A span of exactly one period is the value `inspect/1` shows it as.
 
   ### Arguments
 
@@ -5461,7 +5470,7 @@ defmodule Tempo do
   * `{:ok, time}`, a `t:Time.t/0`.
 
   * `{:error, %Tempo.ConversionError{}}` for a value with no time of day,
-    or any other expression.
+    a span of more than one period, or any other expression.
 
   ### Examples
 
@@ -5480,7 +5489,8 @@ defmodule Tempo do
 
   @doc """
   The `NaiveDateTime` of a value written to the day or finer; units it does
-  not write are zero, and a zone is dropped.
+  not write are zero, and a zone is dropped. A span of exactly one period
+  is the value `inspect/1` shows it as.
 
   ### Arguments
 
@@ -5491,7 +5501,8 @@ defmodule Tempo do
   * `{:ok, datetime}`, a `t:NaiveDateTime.t/0`.
 
   * `{:error, %Tempo.ConversionError{}}` for a value coarser than a day, a
-    value with no date, or any other expression.
+    value with no date, a span of more than one period, or any other
+    expression.
 
   ### Examples
 
@@ -5509,7 +5520,8 @@ defmodule Tempo do
   end
 
   @doc """
-  The `DateTime` of a value with a zone or a time shift.
+  The `DateTime` of a value with a zone or a time shift. A span of exactly
+  one period is the value `inspect/1` shows it as.
 
   ### Arguments
 
@@ -5521,6 +5533,9 @@ defmodule Tempo do
 
   * `{:error, %Tempo.ConversionError{reason: :floating}}` for a value with
     neither.
+
+  * `{:error, %Tempo.ConversionError{}}` for a span of more than one
+    period, or any other expression.
 
   ### Examples
 

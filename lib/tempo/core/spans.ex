@@ -29,6 +29,7 @@ defmodule Tempo.Spans do
   alias Tempo.Select
   alias Tempo.Shift
   alias Tempo.Unit
+  alias Tempo.Validate
   alias Tempo.Walk
   alias Tempo.Zone
   alias Tempo.ZoneError
@@ -1514,6 +1515,53 @@ defmodule Tempo.Spans do
       unit ->
         unit
     end
+  end
+
+  @doc """
+  The value a span of exactly one period is: the span its start makes as
+  an interval, as `2026Y12M25D/2026Y12M25D` is the day and
+  `2026Y6M15DT10H/T11H` the hour. The start, placed in the span's calendar
+  and zone, read and made an interval, is the span again. A start the
+  reader refuses (an hour the zone's clock skips, which `T02/T04` over the
+  change covers) and ends qualified differently are no one period. Shown
+  by `inspect/1` as that value (decision 115), and converted to an Elixir
+  value as it is.
+  """
+  @spec one_period(Tempo.t()) :: {:ok, Tempo.t()} | :error
+  def one_period(
+        %Tempo{
+          form:
+            {:span, %Tempo{form: {:value, _}, qualifications: qualifications} = from,
+             %Tempo{form: {:value, _}, qualifications: qualifications}}
+        } = span
+      ) do
+    start = %{from | calendar: span.calendar, zone: span.zone}
+
+    if match?({:ok, _}, Validate.run(start)) and made_from?(spans(start), span) do
+      {:ok, start}
+    else
+      :error
+    end
+  end
+
+  def one_period(_expression) do
+    :error
+  end
+
+  defp made_from?({:ok, spans}, span) do
+    same_span?(Enum.take(spans, 2), span)
+  end
+
+  defp made_from?({:error, _}, _span) do
+    false
+  end
+
+  defp same_span?([%Tempo{form: form}], %Tempo{form: form}) do
+    true
+  end
+
+  defp same_span?(_spans, _span) do
+    false
   end
 
   # ── Written spans ─────────────────────────────────────────────────────
