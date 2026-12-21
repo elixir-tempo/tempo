@@ -129,7 +129,7 @@ The full rule — group / individual / complete, the explicit `2004~Y6~M11D` for
 ```elixir
 iex> Tempo.explain(~o"2026-06")
 ...> |> String.split("\n")
-["A value written to the month: Jun 1 – 30, 2026.", "It covers 2026Y6M through 2026Y6M.", "It is floating: a reading of a clock in no zone.", "Walking it gives its days."]
+["A value written to the month: Jun 2026.", "It covers 2026Y6M through 2026Y6M.", "It is floating: a reading of a clock in no zone.", "Walking it gives its days."]
 ```
 
 `Tempo.explain/1` returns a plain string, a sentence to a line: what kind of expression it is, what it covers, what frame it is in and what a walk of it gives. `Tempo.Explain.lines/1` returns the lines as a list.

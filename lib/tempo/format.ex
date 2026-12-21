@@ -2,10 +2,13 @@ defmodule Tempo.Format do
   @moduledoc false
   # Words for an expression, in a locale, through Localize.
   #
-  # An expression is shown as the time it covers. A value written to the day
-  # is that day; one written coarser is shown from the first to the last of
-  # the next unit down (a year its months, a month or a week its days); one
-  # written to a clock unit is its date and time. A span is shown from its
+  # An expression is shown as the time it covers. A value written to a year,
+  # a month or a day is that year, month or day; a quarter is shown from its
+  # first month to its last, a week or a season from its first day to its
+  # last, a decade or a century from its first year to its last, and a
+  # value written to a clock unit is its date and time. A format that asks
+  # for a finer field than a value has (a day of a month) shows the value
+  # as the finer units it covers. A span is shown from its
   # first end to its last as the finer of the two is written, a date end
   # through (law 9) and a clock end as the reading it is. An expression that
   # names several spans is the list of them, and a one-of set its
@@ -13,6 +16,7 @@ defmodule Tempo.Format do
   # before 1 is shown with its era unless a format is asked for.
 
   alias Localize.DateTime.Relative
+  alias Localize.DateTimeInvalidInputError
   alias Localize.Interval
   alias Tempo.{Calendar, ConversionError, Duration, Limit, Shift, Spans, Unit, Walk}
 
@@ -102,15 +106,19 @@ defmodule Tempo.Format do
 
   defp cover(value, first, {:ok, {start, _}}, {:ok, {_, stop}}, options) do
     frame = Spans.frame_of(first)
-    unit = shown_unit(value)
-    from = at(start, unit, frame)
 
-    rendered(
-      from,
-      at(last_position(stop, unit), unit, frame),
-      unit,
-      with_era(options, from, unit)
-    )
+    value
+    |> shown_unit()
+    |> or_finer(fn unit ->
+      from = at(start, unit, frame)
+
+      rendered(
+        from,
+        at(last_position(stop, unit), unit, frame),
+        unit,
+        with_era(options, from, unit)
+      )
+    end)
   end
 
   defp cyclic?(expression) do
@@ -165,13 +173,37 @@ defmodule Tempo.Format do
       if Unit.clock?(unit) do
         reading_of(span, unit, options)
       else
-        shown(span, unit, options)
+        or_finer(unit, &shown(span, &1, options))
       end
     end
   end
 
   defp single(%Tempo{form: {:span, _, _}} = span, options) do
     with {:ok, [resolved]} <- one_span(span), do: span(resolved, options)
+  end
+
+  # A year or a month shown in a format that asks for a finer field (a
+  # skeleton with a day) is shown as the months or the days it covers.
+  defp or_finer(unit, render) do
+    case render.(unit) do
+      {:error, %DateTimeInvalidInputError{missing: [_ | _]}} = error ->
+        finer_shown(unit, render, error)
+
+      words ->
+        words
+    end
+  end
+
+  defp finer_shown(:year, render, _error) do
+    or_finer(:month, render)
+  end
+
+  defp finer_shown(:month, render, _error) do
+    or_finer(:day, render)
+  end
+
+  defp finer_shown(_unit, _render, error) do
+    error
   end
 
   defp reading_of(span, unit, options) do
@@ -213,15 +245,35 @@ defmodule Tempo.Format do
     Enum.max_by([a, b], fn unit -> Unit.rank(unit) || 0 end)
   end
 
-  # The unit a value is shown at: itself when it is a day or finer, else the unit below.
+  # The unit a value is shown at: itself where CLDR has words for it (a
+  # year, a month, a day, a clock unit), else the unit it is made of. A
+  # week and a season are their days: CLDR numbers weeks by the locale's
+  # rules, which need not be the expression's, and a season starts on a
+  # day of its own.
   defp shown_unit(%Tempo{form: {:value, units}}) do
-    case Unit.grain(Unit.resolution(units)) do
-      :microsecond -> :second
-      unit when unit in [:century, :decade] -> :year
-      unit when unit in [:year, :quarter] -> :month
-      unit when unit in [:month, :week] -> :day
-      unit -> unit
-    end
+    units
+    |> Unit.resolution()
+    |> unit_shown()
+  end
+
+  defp unit_shown(:microsecond) do
+    :second
+  end
+
+  defp unit_shown(unit) when unit in [:century, :decade] do
+    :year
+  end
+
+  defp unit_shown(:quarter) do
+    :month
+  end
+
+  defp unit_shown(unit) when unit in [:week, :season] do
+    :day
+  end
+
+  defp unit_shown(unit) do
+    Unit.grain(unit)
   end
 
   # A span shown from its first to its last value of a unit.

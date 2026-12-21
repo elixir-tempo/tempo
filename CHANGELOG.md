@@ -10,6 +10,8 @@
 
 * The two ends of a span a set operation or a window cuts are written to one resolution: January less the 15th is `~o"{2026Y1M1D/14D,2026Y1M16D/31D}"`, not `~o"{2026Y1M/14D,2026Y1M16D/2026Y1M}"` (decision 130).
 
+* `Tempo.to_string/2` says a year or a month as itself: `~o"2026-06"` is "Jun 2026" (or "June 2026" in `:long`), not "Jun 1 – 30, 2026"; a quarter is its months (decision 132).
+
 ### Added
 
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.

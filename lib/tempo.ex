@@ -5886,10 +5886,14 @@ defmodule Tempo do
   @doc """
   A locale's words for an expression, through Localize and CLDR.
 
-  An expression is shown as the time it covers. A value written to the day
-  is that day, one written coarser runs from the first to the last of the
-  next unit down (a year its months, a month or a week its days), and one
-  written to a clock unit is its date and time. An interval runs from its
+  An expression is shown as the time it covers. A value written to a year,
+  a month or a day is that year, month or day, and one written to a clock
+  unit is its date and time. A quarter runs from its first month to its
+  last, a week or a season from its first day to its last (a locale
+  numbers its weeks by rules of its own), and a decade or a century from
+  its first year to its last. A format that asks for a finer field than a
+  value has shows it as the finer units it covers: a month in `:yMMMd` is
+  its first day to its last. An interval runs from its
   first end to its last as the finer of the two is written. An expression
   of several spans is their list, and a one-of set its alternatives. A
   duration is its units. A year before 1 is shown with its era.
@@ -5929,8 +5933,8 @@ defmodule Tempo do
       iex> Tempo.to_string(~o"2026-06-15")
       {:ok, "Jun 15, 2026"}
 
-      iex> Tempo.to_string(~o"2026-06")
-      {:ok, "Jun 1 –30, 2026" |> String.replace("–30", "– 30")}
+      iex> Tempo.to_string(~o"2026-06", format: :long)
+      {:ok, "June 2026"}
 
       iex> Tempo.to_string(~o"2026-06-15", format: :long, locale: "fr")
       {:ok, "15 juin 2026"}

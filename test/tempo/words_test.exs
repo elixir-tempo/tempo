@@ -4,9 +4,8 @@ defmodule Tempo.WordsTest do
   # The words for an expression, held to what Localize says of the Elixir
   # dates and times it covers.
   #
-  # Tempo decides what is shown: a day as itself, a month and a week by
-  # their first and last days, a year by its first and last months, an
-  # interval through a date end. Localize says it. So each expression is
+  # Tempo decides what is shown: a day, a month and a year as themselves, a
+  # week by its first and last days, an interval through a date end. Localize says it. So each expression is
   # built from parts, and its words are those Localize gives for the `Date`s
   # that `Date` itself says begin and end it, in each locale and format.
   #
@@ -27,6 +26,9 @@ defmodule Tempo.WordsTest do
     ~D[2026-03-29],
     ~D[2026-11-01]
   ]
+
+  @a_month [:year, :month, :calendar]
+  @a_year [:year, :calendar]
 
   @locales ["en", "en-GB", "de", "fr"]
   @formats [:short, :medium, :long, :full]
@@ -64,13 +66,23 @@ defmodule Tempo.WordsTest do
         end
       end
 
-      test "a month is its first day to its last (#{locale}, #{format})" do
+      test "a month is that month (#{locale}, #{format})" do
+        for day <- @days do
+          month = Tempo.new!(year: day.year, month: day.month)
+
+          assert said(month, @options) ==
+                   from_localize(Localize.Date.to_string(Map.take(day, @a_month), @options))
+        end
+      end
+
+      test "a month in a day's skeleton is its first day to its last (#{locale}, #{format})" do
         for day <- @days do
           month = Tempo.new!(year: day.year, month: day.month)
           {first, last} = {Date.beginning_of_month(day), Date.end_of_month(day)}
+          options = Keyword.put(@options, :format, :yMMMd)
 
-          assert said(month, @options) ==
-                   from_localize(Localize.Interval.to_string(first, last, @options))
+          assert said(month, options) ==
+                   from_localize(Localize.Interval.to_string(first, last, options))
         end
       end
 
@@ -84,18 +96,10 @@ defmodule Tempo.WordsTest do
         end
       end
 
-      test "a year is its first month to its last (#{locale}, #{format})" do
+      test "a year is that year (#{locale}, #{format})" do
         for day <- @days do
-          {first, last} = {Date.new!(day.year, 1, 1), Date.new!(day.year, 12, 31)}
-
           assert said(Tempo.new!(year: day.year), @options) ==
-                   from_localize(
-                     Localize.Interval.to_string(
-                       first,
-                       last,
-                       [fields: :year_and_month] ++ @options
-                     )
-                   )
+                   from_localize(Localize.Date.to_string(Map.take(day, @a_year), @options))
         end
       end
 
@@ -135,9 +139,9 @@ defmodule Tempo.WordsTest do
           written = Tempo.new!(parts)
           {:ok, interval} = Tempo.to_interval(written)
 
-          # A year as an interval is that year and a month that month, each
-          # written once: the value's words name what is in it.
-          assert said(interval, []) != said(written, [])
+          # A year as an interval is that year and a month that month, as
+          # the value is.
+          assert said(interval, []) == said(written, [])
           assert String.contains?(said(written, []), Integer.to_string(day.year))
         end
 

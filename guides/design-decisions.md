@@ -220,6 +220,23 @@ iex> Tempo.difference(weekdays, ~o"2027-01-26")
 
 **Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
 
+### A year or a month is said as itself (decision 132)
+
+**The question.** `Tempo.to_string(~o"2026-06")` gave "Jun 1 – 30, 2026", and the year 2026 "Jan – Dec 2026". How should a value written to a year or a month be said?
+
+**The alternatives.** As the units below it, as before; or as itself, "Jun 2026" and "2026", where CLDR has words for the unit.
+
+**Tempo's choice.** As itself, for a year, a month and a day. A quarter is said as its months, a decade or a century as its years, and a week or a season as its days: a locale numbers its weeks by rules of its own, which need not be the expression's, and a season starts on a day of its own. A format that asks for a finer field than the value has, a month in `:yMMMd`, shows it as the finer units it covers.
+
+```elixir
+iex> Tempo.to_string(~o"2026-06", format: :long)
+{:ok, "June 2026"}
+iex> Tempo.to_string(~o"2026")
+{:ok, "2026"}
+```
+
+**Why.** Resolution is meaning (law 3): a month written is the month, and is said as one. The value and the span of one period it makes as an interval (decision 115) now say the same words.
+
 ### The two ends of a cut span are written to one resolution (decision 130)
 
 **The question.** January less the 15th is two spans. Each end used to be written as the operand end standing there, so the first span ran from January to the 14th and the second from the 16th to January. How should they be written?

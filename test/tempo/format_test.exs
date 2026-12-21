@@ -14,13 +14,43 @@ defmodule Tempo.FormatTest do
   end
 
   describe "to_string/2" do
-    test "a date is the time it covers, shown at the unit below its own" do
-      assert words(~o"2026") == "Jan – Dec 2026"
-      assert words(~o"2026-06") == "Jun 1 – 30, 2026"
-      assert words(~o"2026-W25") == "Jun 15 – 21, 2026"
+    test "a year, a month and a day are themselves" do
+      assert words(~o"2026") == "2026"
+      assert words(~o"2026-06") == "Jun 2026"
+      assert words(~o"2026-06", format: :long) == "June 2026"
+      assert words(~o"2026-06", format: :long, locale: "fr") == "juin 2026"
       assert words(~o"2026-06-15") == "Jun 15, 2026"
+      assert words(~o"-0044") == "45 BC"
+      assert words(~o"-0044-03") == "Mar 45 BC"
+      assert words(~o"5786Y6M[u-ca=hebrew]") == "Adar 5786"
+      assert words(~o"2026-06[Europe/Paris]") == "Jun 2026"
+      assert words(~o"2026Y{6,8}M") == "Jun 2026 and Aug 2026"
+    end
+
+    test "a value as itself is what its one-period interval says" do
+      for value <- [~o"2026", ~o"2026-06", ~o"2026-06-15", ~o"5786Y6M[u-ca=hebrew]"] do
+        assert words(value) == words(Tempo.to_interval!(value))
+      end
+    end
+
+    test "a coarser unit with no words of its own is the units it is made of" do
+      assert words(~o"2026Y2q") == "Apr – Jun 2026"
+      assert words(~o"2026-W25") == "Jun 15 – 21, 2026"
+      assert words(~o"2026Y25M") == "Mar 20 – Jun 20, 2026"
+      assert words(~o"202X") == "2020 – 2029"
       assert words(~o"20C") == "2000 – 2099"
-      assert words(~o"2026", format: :long) == "January – December 2026"
+      assert words(~o"2026-1X") == "Oct – Dec 2026"
+    end
+
+    test "a format asking for a finer field shows the finer units covered" do
+      assert words(~o"2026-06", format: :yMMMd) == "Jun 1 – 30, 2026"
+      assert words(~o"2026", format: :yMMM) == "Jan – Dec 2026"
+      assert words(~o"2026", format: :yMMMd) == "Jan 1 – Dec 31, 2026"
+      assert words(~o"2026Y2q", format: :yMMMd) == "Apr 1 – Jun 30, 2026"
+      assert words(~o"2026-1X", format: :yMMMd) == "Oct 1 – Dec 31, 2026"
+
+      assert {:error, %Localize.DateTimeInvalidInputError{missing: [:hour, :minute]}} =
+               Tempo.to_string(~o"2026-06", format: :Hm)
     end
 
     test "a value written to a clock unit is its reading" do
@@ -52,7 +82,7 @@ defmodule Tempo.FormatTest do
     test "a year before 1 has its era, another calendar its own names, a duration its units" do
       assert words(~o"-0044-03-15") == "Mar 15, 45 BC"
       assert words(~o"-0044/0014") == "45 BC – 14 AD"
-      assert words(~o"5786Y6M[u-ca=hebrew]") == "1 – 29 Adar 5786"
+      assert words(~o"5786Y6M15D[u-ca=hebrew]") == "15 Adar 5786"
       assert words(~o"P3DT2H", format: :short) == "3 days, 2 hr"
     end
 

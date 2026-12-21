@@ -1365,3 +1365,13 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-21, the user's).** They check as the others do: a `unit` that is no unit (`:bogus`, `"day"`, a duration) is `{:error, %ArgumentError{}}` naming it. A unit a span cannot step through (`:season`) keeps its `Tempo.ConversionError` with reason `{:no_walk, unit}`.
 
 * **State.** Built; tested in `shift_test.exs`, `walk_test.exs` and `count_test.exs`. With it, the bang forms of `count/3`, `day_start/1` and the workday functions were added for pipelines (`Tempo.count!/2` ends one), each at every arity its function has.
+
+## 132. A year or a month is said as itself
+
+* **Question.** `Tempo.to_string/2` showed a value written coarser than a day as the unit below it: `~o"2026-06"` was "Jun 1 – 30, 2026" and `~o"2026"` "Jan – Dec 2026", while the span of one period `Tempo.to_interval/1` makes of each was "Jun 2026" and "2026". How is a year or a month said?
+
+* **Context.** CLDR has formats for a year and for a year and month (`y`, `yMMM`, `yMMMM`), and Localize takes a date with no day. It numbers weeks by the locale's rules: en-US calls ISO week 53 of 2026 "week 1 of 2027". It numbers quarters by the month, which need not be the quarter of a calendar of thirteen months.
+
+* **Decision (2026-12-21, the user's; the units shown for a quarter, a week, a season, a decade and a century, and the finer-field fallback, Claude's, for the user's review).** A year, a month and a day are said as themselves. A quarter is its months ("Apr – Jun 2026"), a decade or a century its years, a week or a season its days. A format asking for a field the value lacks (`:yMMMd` for a month) shows the finer units it covers, as before; one asking for a field no date unit gives (`:Hm`) is Localize's error. `Tempo.explain/1` says a value through the same words.
+
+* **State.** Built: `shown_unit/1` and `or_finer/2` in `Tempo.Format`. `test/tempo/format_test.exs` and `test/tempo/words_test.exs` (in four locales and four formats) hold it.

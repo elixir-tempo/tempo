@@ -157,7 +157,7 @@ And when you're looking at an unfamiliar value in iex, ask it to explain itself:
 ```elixir
 iex> Tempo.Explain.lines(~o"156X")
 [
-  "A value with unspecified digits, some one of the values they allow, written to the year: Jan 1560 – Dec 1569.",
+  "A value with unspecified digits, some one of the values they allow, written to the year: 1560 – 1569.",
   "It is one of 10 values.",
   "It is floating: a reading of a clock in no zone.",
   "Walking it gives its members."

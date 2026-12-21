@@ -56,11 +56,11 @@ ISO 8601-2's uncertain and unspecified dates: `~o"156X"` (some year of the 1560s
 
 ### You need locale-aware display
 
-`Tempo.to_string/2` writes a value in a locale's words, through CLDR and Localize. A year or a month is shown as the span it is. Stdlib's `Calendar.strftime/2` formats an instant in a pattern the developer chooses, with no locale's month or weekday names.
+`Tempo.to_string/2` writes a value in a locale's words, through CLDR and Localize. A year, a month or a day is shown as itself. Stdlib's `Calendar.strftime/2` formats an instant in a pattern the developer chooses, with no locale's month or weekday names.
 
 ```elixir
-iex> Tempo.to_string(~o"2026", locale: "de", format: :long)
-{:ok, "Januar–Dezember 2026"}
+iex> Tempo.to_string(~o"2026-06", locale: "de", format: :long)
+{:ok, "Juni 2026"}
 
 iex> Tempo.to_string(~o"2026-06-15", locale: "de", format: :long)
 {:ok, "15. Juni 2026"}
