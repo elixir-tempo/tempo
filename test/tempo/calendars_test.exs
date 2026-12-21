@@ -226,8 +226,7 @@ defmodule Tempo.CalendarsTest do
 
     test "is the days off of a territory's workdays" do
       {:ok, holidays} = RecurrenceSet.new([~o"R/2020-01-01/P1Y/FL12M25DN"])
-      {:ok, workdays} = Tempo.workdays(:US, except: holidays)
-      assert Tempo.next_workday(~o"2026-12-24", workdays) == {:ok, ~o"2026-12-28"}
+      assert Tempo.next_workday(~o"2026-12-24", :US, except: holidays) == {:ok, ~o"2026-12-28"}
     end
 
     test "a bridge day is kept only between two holidays" do

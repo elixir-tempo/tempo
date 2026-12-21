@@ -150,7 +150,7 @@ iex> Tempo.to_iso8601(~o"2026-06-15")
 {:ok, "2026Y6M15D"}
 ```
 
-These now return a tuple where 1.6 returned the value: `shift/3`, `trunc/2`, `round/2`, `at_resolution/2`, `to_iso8601/1`, `to_string/2`, `to_relative_string/2`, `from_elixir/2`, `today/1`, `now/1`, `days_in_month/1`, `workdays/2`, `weekends/1` and `Tempo.IntervalSet.coalesce/2`. The predicates, `compare/3`, `duration/1` and a walk with `Enum` return a bare value and raise the same exception.
+These now return a tuple where 1.6 returned the value: `shift/3`, `trunc/2`, `round/2`, `at_resolution/2`, `to_iso8601/1`, `to_string/2`, `to_relative_string/2`, `from_elixir/2`, `today/1`, `now/1`, `days_in_month/1`, `workdays/1`, `weekends/1` and `Tempo.IntervalSet.coalesce/2`. The predicates, `compare/3`, `duration/1` and a walk with `Enum` return a bare value and raise the same exception.
 
 ## Names
 
@@ -512,7 +512,7 @@ iex> Tempo.select(~o"2026-06", [1, 15])
 
 ## Workdays
 
-A territory's workdays are a `Tempo.Workdays`, which holds its weekdays, its weekend and the days left out of them, where 1.6 gave a set of weekdays. The names say "workday" throughout.
+A territory's workdays are its days of the week as a selector (`~o"{1..5}K"`), as in 1.6, and the holidays are given apart, as `:except` to the workday functions. The names say "workday" throughout.
 
 <!-- guides:skip -->
 

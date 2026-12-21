@@ -1,20 +1,14 @@
 defmodule Tempo.Workdays do
-  @moduledoc """
-  A territory's workdays less a set of days off: the days a school or a
-  business is open.
+  @moduledoc false
 
-  `Tempo.workdays/2` builds one, and it goes wherever a territory does:
-  `Tempo.select/3` selects its days, and the workday functions
-  (`Tempo.workday?/2`, `Tempo.next_workday/2`, `Tempo.previous_workday/2`,
-  `Tempo.nearest_workday/2`, `Tempo.add_workdays/3`,
-  `Tempo.roll_to_workday/3`, `Tempo.count_workdays/2`) step over its days
-  off as well as its weekend. The weekdays and the weekend are the
-  territory's, from CLDR through Localize.
-
-  """
+  # The engine of the workday functions: a working week and the days off a
+  # caller gives with it, held together while a function steps or counts.
+  # The API answers a working week as a day-of-week selector
+  # (`Tempo.workdays/1`) and takes the days off as an option where they are
+  # used, so this struct is never handed back (decision 125).
 
   alias Tempo.Children
-  alias Tempo.{ConversionError, Duration, Options, Shift, Spans, Territory}
+  alias Tempo.{ConversionError, Duration, Select, Shift, Spans, Territory}
 
   @conventions [
     :following,
@@ -25,11 +19,15 @@ defmodule Tempo.Workdays do
     :modified_nearest
   ]
 
+  # The ISO week a day-of-week selector is asked its days in: 2024-W01 runs
+  # Monday 1 to Sunday 7 January 2024.
+  @monday_week %Tempo{form: {:value, [year: 2024, week: 1]}}
+
   @typedoc "ISO days of the week, Monday 1 to Sunday 7."
   @type day_of_week :: 1..7
 
   @type t :: %__MODULE__{
-          territory: atom(),
+          territory: atom() | nil,
           weekdays: [day_of_week()],
           weekend: [day_of_week()],
           except: Tempo.t() | nil
@@ -37,60 +35,38 @@ defmodule Tempo.Workdays do
 
   defstruct territory: nil, weekdays: [], weekend: [], except: nil
 
-  @doc """
-  The workdays of a territory, less the days off given.
+  # A working week and its days off. The working week is a territory (as
+  # `Tempo.Territory.resolve/1` takes it, `nil` for the one in force), a
+  # day-of-week selector, or what `Tempo.workdays/1` answers; the days off
+  # are a `Tempo.t()` with spans, or nil.
+  @doc false
+  @spec new(term(), Tempo.t() | nil) :: {:ok, t()} | {:error, Exception.t()}
+  def new(working_week, except \\ nil)
 
-  ### Arguments
-
-  * `territory` is anything `Tempo.Territory.resolve/1` takes (`:US`,
-    `"sa"`, a locale such as `"en-GB"`, or `nil` for the configured
-    `:default_territory` and then the current locale's), or a `t:t/0`
-    already built.
-
-  * `options` is a keyword list of options.
-
-  ### Options
-
-  * `:except` is a `t:Tempo.t/0` with spans, the days off: a set of dates,
-    a recurrence, a holiday set.
-
-  ### Returns
-
-  * `{:ok, workdays}`.
-
-  * `{:error, %ArgumentError{}}` for a value that names no territory, an
-    option this function does not take, or days off that are not a
-    `t:Tempo.t/0`.
-
-  ### Examples
-
-      iex> {:ok, workdays} = Tempo.Workdays.new(:SA)
-      iex> workdays.weekdays
-      [1, 2, 3, 4, 7]
-
-  """
-  @spec new(term(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
-  def new(territory, options \\ [])
-
-  def new(%__MODULE__{} = workdays, options) do
-    with :ok <- Options.check(options, [:except], "Tempo.workdays/2"),
-         {:ok, except} <- days_off(Keyword.get(options, :except, workdays.except)) do
-      {:ok, %{workdays | except: except}}
+  def new(%__MODULE__{} = workdays, except) do
+    with {:ok, except} <- days_off(except) do
+      {:ok, %{workdays | except: except || workdays.except}}
     end
   end
 
-  # What `Tempo.workdays/2` answers may be passed on as it is.
-  def new({:ok, %__MODULE__{} = workdays}, options) do
-    new(workdays, options)
+  def new({:ok, working_week}, except) do
+    new(working_week, except)
   end
 
-  def new({:error, _} = error, _options) do
+  def new({:error, _} = error, _except) do
     error
   end
 
-  def new(territory, options) do
-    with :ok <- Options.check(options, [:except], "Tempo.workdays/2"),
-         {:ok, except} <- days_off(Keyword.get(options, :except)),
+  def new(%Tempo{} = selector, except) do
+    with {:ok, except} <- days_off(except),
+         {:ok, weekdays} <- days_of_week(selector) do
+      {:ok,
+       struct!(__MODULE__, weekdays: weekdays, weekend: weekend_of(weekdays), except: except)}
+    end
+  end
+
+  def new(territory, except) do
+    with {:ok, except} <- days_off(except),
          {:ok, territory} <- Territory.resolve(territory),
          {:ok, weekdays} <- Localize.Calendar.weekdays(territory),
          {:ok, weekend} <- Localize.Calendar.weekend(territory) do
@@ -104,36 +80,73 @@ defmodule Tempo.Workdays do
     end
   end
 
-  @doc """
-  `new/2`, returning its answer or raising the error.
+  # A territory's working week or weekend as a day-of-week selector, a run
+  # of three days or more written as a range: `~o"{1..5}K"`, `~o"{1..4,7}K"`.
+  # `Tempo.workdays/1` and `Tempo.weekends/1` are the API.
+  @doc false
+  @spec selector(term(), :weekdays | :weekend) :: {:ok, Tempo.t()} | {:error, Exception.t()}
+  def selector(territory, which) do
+    with {:ok, workdays} <- new(territory) do
+      days =
+        workdays
+        |> Map.fetch!(which)
+        |> Enum.sort()
+        |> runs()
 
-  ### Arguments
-
-  * The arguments are those of `new/2`.
-
-  ### Options
-
-  * The options of `new/2`.
-
-  ### Returns
-
-  * What `new/2` returns as `{:ok, answer}`, the answer alone.
-    The error it returns as `{:error, exception}` is raised.
-
-  ### Examples
-
-      iex> ~o"2026-06-14/2026-06-20"
-      ...> |> Tempo.select!(Tempo.Workdays.new!(:SA))
-      ...> |> Tempo.IntervalSet.count()
-      5
-
-  """
-  @spec new!(term(), keyword()) :: t()
-  def new!(territory, options \\ []) do
-    case new(territory, options) do
-      {:ok, answer} -> answer
-      {:error, exception} -> raise exception
+      {:ok, %Tempo{form: {:value, [day_of_week: days]}}}
     end
+  end
+
+  defp runs(days) do
+    days
+    |> Enum.chunk_while([], &run_on/2, &{:cont, Enum.reverse(&1), []})
+    |> Enum.flat_map(&written_run/1)
+  end
+
+  defp run_on(day, [last | _] = run) when day == last + 1 do
+    {:cont, [day | run]}
+  end
+
+  defp run_on(day, []) do
+    {:cont, [day]}
+  end
+
+  defp run_on(day, run) do
+    {:cont, Enum.reverse(run), [day]}
+  end
+
+  defp written_run([first, _, _ | _] = run) do
+    [first..List.last(run)]
+  end
+
+  defp written_run(run) do
+    run
+  end
+
+  # The days a selector of the days of the week names, numbered from Monday:
+  # it is asked its days in a week that begins on a Monday, so it means what
+  # it says in its own calendar and its own weeks, as a selector does.
+  defp days_of_week(%Tempo{form: {:value, [day_of_week: _]}} = selector) do
+    with {:ok, days} <- Select.select(@monday_week, selector, []) do
+      weekdays =
+        days
+        |> Enum.map(&Tempo.day_of_week(&1, :monday))
+        |> Enum.sort()
+
+      {:ok, weekdays}
+    end
+  end
+
+  defp days_of_week(other) do
+    {:error,
+     ArgumentError.exception(
+       "the workdays are a territory or the days of the week (as ~o\"{1..5}K\"), " <>
+         "not #{inspect(other)}"
+     )}
+  end
+
+  defp weekend_of(weekdays) do
+    Enum.to_list(1..7) -- weekdays
   end
 
   # The days off are an expression with spans, or none.
@@ -259,21 +272,6 @@ defmodule Tempo.Workdays do
 
   defp within_endless?({_start, stop}, {nil, to}) do
     stop <= to
-  end
-
-  @doc false
-  # Where the days off leave no workday after them, or nil: the earliest
-  # start of days off with no end.
-  @spec off_from(t()) :: integer() | nil
-  def off_from(%__MODULE__{except: nil}) do
-    nil
-  end
-
-  def off_from(%__MODULE__{except: except}) do
-    except
-    |> endless(1)
-    |> Enum.map(&elem(&1, 0))
-    |> Enum.min(fn -> nil end)
   end
 
   # The extents of the days off that never end in a direction: a span

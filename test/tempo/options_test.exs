@@ -40,7 +40,7 @@ defmodule Tempo.OptionsTest do
             Tempo.members_in_exactly_one(~o"2026-01", ~o"2026-03", bound: ~o"2026"),
             Tempo.shift(~o"2026-06-15", ~o"P1D", skip: ~o"2026-06-16"),
             Tempo.select(~o"2026", ~o"12M25D", bound: ~o"2026"),
-            Tempo.workdays(:US, excluding: []),
+            Tempo.next_workday(~o"2026-06-15", :US, excluding: []),
             Tempo.roll_to_workday(~o"2026-06-13", :US, direction: :preceding),
             Tempo.from_elixir(~D[2026-06-15], unit: :day),
             Interval.new(from: ~o"2026-06-15", until: ~o"2026-06-20"),

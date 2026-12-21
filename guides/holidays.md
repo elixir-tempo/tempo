@@ -192,27 +192,26 @@ iex> Tempo.IntervalSet.map(in_quarter, &{Tempo.month(&1), Tempo.day(&1), Tempo.m
 
 ### 3. What is five business days from today, skipping holidays?
 
-The workdays less the holidays are one value, and the workday functions step over both:
+The workday functions take the holidays as `:except`, and step over them with the weekend:
 
 ```elixir
-iex> business_days = Tempo.workdays(:US, except: holidays)
-iex> Tempo.add_workdays(~o"2026-08-31", 5, business_days)
+iex> Tempo.add_workdays(~o"2026-08-31", 5, :US, except: holidays)
 {:ok, ~o"2026Y9M8D"}
 
-iex> Tempo.count_workdays(third_quarter, business_days)
+iex> Tempo.count_workdays(third_quarter, :US, except: holidays)
 {:ok, 65}
 
-iex> Tempo.workday?(~o"2026-09-07", business_days)
+iex> Tempo.workday?(~o"2026-09-07", :US, except: holidays)
 false
 ```
 
 > *"**Business days** are the US workdays **except** the holidays. Five of them after the 31st of August is the 8th of September, Labor Day being stepped over."*
 
-The same value answers question 1 in one call, asks about one day, and is a selector: `Tempo.select(window, business_days)` gives the days themselves.
+The working week and the holidays stay two values, and question 1's selection less the holidays gives the days themselves.
 
 ## Several territories
 
-A feed for another country is the same code with another name, and `Tempo.workdays/2` knows each territory's weekend, so Saudi Arabia's Friday and Saturday are left out by the workdays and its holidays by the feed.
+A feed for another country is the same code with another name, and `Tempo.workdays/1` knows each territory's weekend, so Saudi Arabia's Friday and Saturday are left out by the workdays and its holidays by the feed.
 
 <!-- guides:skip -->
 ```elixir
@@ -257,7 +256,7 @@ iex> Enum.map(first_whole_week, &Tempo.day/1)
 
 ## Related reading
 
-* [Working with workdays and weekends](./workdays-and-weekends.md) — `Tempo.workdays/2`, `Tempo.weekends/1` and each territory's weekend.
+* [Working with workdays and weekends](./workdays-and-weekends.md) — `Tempo.workdays/1`, `Tempo.weekends/1` and each territory's weekend.
 
 * [Holiday cookbook](./holiday-cookbook.md) — holiday rules by territory.
 

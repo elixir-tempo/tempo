@@ -183,6 +183,27 @@ iex> Tempo.select(~o"2027-04-01/2027-04-24", ~o"{1..-1}W")
 
 **Why.** A selector is an expression of its own, and every operation over two expressions keeps the second's meaning when it brings it to the first's calendar. Picking a period that lies within a selected value is what makes a selection a filter of a finer period: an hour of a Monday, asked for Mondays, is that hour. The members of one set lying wholly within another are `Tempo.members_within/3`.
 
+### Workdays and holidays are two expressions (decision 125)
+
+**The question.** Before 2.12.0, `workdays` with `:except` made one value of a territory's working week and its holidays, a struct that was no `t:Tempo.t/0` and printed as one. Can the two be kept apart?
+
+**The alternatives.** Keeping the struct and giving it a shorter `inspect`; or answering the working week as a day-of-week selector and giving the holidays where they are used, by `Tempo.difference/2` on what a selection picks and as `:except` to the functions that step or count.
+
+**Tempo's choice.** The second. `Tempo.workdays/1` answers the days of the week a territory works, as `Tempo.weekends/1` answers its weekend, and the workday functions take a territory or such a selector, with the holidays as `:except`.
+
+```elixir
+iex> Tempo.workdays(:SA)
+{:ok, ~o"{1..4,7}K"}
+iex> {:ok, weekdays} = Tempo.select(~o"2026-07", Tempo.workdays(:US))
+iex> {:ok, open_days} = Tempo.difference(weekdays, ~o"2026-07-03")
+iex> Tempo.IntervalSet.count(open_days)
+22
+iex> Tempo.add_workdays(~o"2026-07-02", 1, :US, except: ~o"2026-07-03")
+{:ok, ~o"2026Y7M6D"}
+```
+
+**Why.** Which days of the week are worked and which dates are not are two facts, and Tempo already combines two expressions by set algebra. Every value is then one Tempo prints and reads, and the working week can be any selector a caller writes, a four-day week `~o"{1..4}K"` among them. A span with no end selects to a stream, which no set operation takes, so its holidays are filtered with `Tempo.workday?/3`. The change breaks callers of `workdays/2` and ships in 2.12.0 rather than a major release, as Tempo has very few users yet.
+
 ### The first day of the week from a locale (decision 119)
 
 **The question.** Weeks begin on Sunday in the United States and on Monday in Australia. How does a caller ask for weeks as a locale or territory defines them?

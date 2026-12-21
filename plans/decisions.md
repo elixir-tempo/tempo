@@ -1281,3 +1281,27 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Question.** The day a recurrence falls on in 2027 is a span of one day, shown by `inspect/1` as `~o"2027Y11M25D"` (decision 115), but `Tempo.to_date/1` refused it with `:not_an_elixir_value` while the value it is shown as converts. Found writing a Thanksgiving example, 2026-12-19.
 
 * **Decision (2026-12-19, the user's).** `Tempo.to_date/1`, `to_time/1`, `to_naive_datetime/1` and `to_datetime/1` take a span of exactly one period, of any resolution, as the value it is shown as. The test is `inspect/1`'s, moved from the writer to `Tempo.Spans.one_period/1` so the two cannot drift apart. `Tempo.to_elixir/1` is unchanged: a span of one day is the `Date.Range` of it (decision 12), and a span of one clock unit stays an error.
+
+## 125. Workdays and holidays are two expressions
+
+* **Question.** `Tempo.workdays/2` returns a `%Tempo.Workdays{}`: a territory, its weekdays, its weekend and, with `:except`, its days off. It is the one answer of the API that is neither a `%Tempo{}` nor a duration (law 1), it inspects as a raw struct, and it joins two facts that are separate: which days of the week are worked, and which dates are not. Can the workdays and the holidays be kept apart? Found writing an ANBIMA business-day example, 2026-12-21.
+
+* **Context.** In 1.x `Tempo.workdays/1` returned the territory's weekdays as a day-of-week selector, and `Tempo.weekends/1` still returns its weekend so (`~o"{6,7}K"`). The struct came with `:except` (6a88525d, in 1.x) and 2.0 kept it for every call. Taking holidays out of weekdays is already set algebra: `Tempo.select(~o"2026-02", Tempo.workdays(:BR))` less Brazil's ANBIMA holidays by `Tempo.difference/2` is February's 18 business days, the answer the struct gives, and over 2026-01-02/2026-12-31 it is 249, as `Tempo.count_workdays/2` answers. What one difference cannot say is stepping: the next business day, or two after a date, where the period is not known ahead. The selection grammar's `:roll` rolls by the locale's weekdays alone and never took days off.
+
+* **Options.** (a) Keep the struct and give it an `Inspect` implementation; it still is not a `%Tempo{}`, and a holiday set inside it still inspects as a struct. (b) Separate them: `Tempo.workdays/1` answers the weekdays as a selector, and holidays are given where they are used, by set difference or an `:except` option on the workday functions. (c) As (b), and `Tempo.select/3` also takes a set with exclusions as a selector, so `{weekdays,^holidays}` is one selector.
+
+* **Decision (2026-12-21, the user's).** Option (b).
+
+  1. `Tempo.workdays/1` (and `workdays!/1`) answers `{:ok, selector}`, the territory's weekdays as a day-of-week value numbered from Monday, as `Tempo.weekends/1` answers its weekend: `~o"{1..5}K"` for `:BR`, `~o"{1..4,7}K"` for `:SA`. A run of three or more days is built as a range, as those are written; the CLDR list as it comes would show `~o"{1,2,3,4,5}K"`. It takes no options; `:except` goes.
+
+  2. Holidays are given where they are used. `Tempo.workday?/3`, `add_workdays/4`, `next_workday/3`, `previous_workday/3`, `nearest_workday/3`, `roll_to_workday/3` and `count_workdays/3` take `except: holidays`, a `t:Tempo.t/0` with spans, as `:except` is today. Their workdays argument is a territory, `nil`, or a day-of-week selector (one `workdays/1` answers, or one built, such as a four-day week `~o"{1..4}K"`); the weekend is the days of the week it leaves out. `Tempo.weekend?/2` takes the same.
+
+  3. `Tempo.select/3` with workdays selects the weekdays; holidays come off with `Tempo.difference/2`. A base with no end selects to a stream, which no difference takes: the caller filters it with `Tempo.workday?(&1, :BR, except: holidays)`. The user chose the filter over a `:except` on `select/3` (2026-12-21).
+
+  4. `Tempo.Workdays` becomes engine (`@moduledoc false`); its struct is internal, and `Tempo.Workdays.new/2` and `new!/2` leave the public API.
+
+  5. The change is breaking and ships in 2.12.0, not a 3.0.0: the user's call, as Tempo has very few users yet. The CHANGELOG opens 2.12.0 with `### Breaking changes`.
+
+  6. Downstream: tempo_holidays' NSW school terms (`lib/tempo/holidays/school_terms/nsw.ex`, the one `Tempo.workdays(:AU, except: public_holidays)`) and its user guide give the holidays where they step; Agenda only selects with `Tempo.workdays(:AU)` and is unchanged. In Tempo, `guides/holidays.md`, `guides/workdays-and-weekends.md`, `guides/selection.md`, `guides/enumeration-semantics.md` and `guides/migration.md` change with it.
+
+* **State.** Built (2.12.0). A selection over a span with no end no longer stops where days off with no end begin, as the struct's did; a filtered stream walks on, so a caller bounds it.

@@ -16,7 +16,6 @@ defmodule TempoTest do
   doctest Tempo.Explain
   doctest Tempo.Clock
   doctest Tempo.Clock.Test
-  doctest Tempo.Workdays
   doctest Tempo.Territory
   doctest Tempo.Sigils
   doctest Tempo.Allen

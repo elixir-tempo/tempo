@@ -102,12 +102,12 @@ Tempo.certainty(:before, hearth, wall)        #=> :certain
 ### "Five working days after the contract is signed" — Workdays
 
 ```elixir
-{:ok, working} = Tempo.workdays(:US, except: ~o"2026-07-03")
-Tempo.add_workdays(~o"2026-07-02", 1, working)   #=> {:ok, ~o"2026Y7M6D"}
-Tempo.count_workdays(~o"2026-06", :US)           #=> {:ok, 22}
+Tempo.add_workdays(~o"2026-07-02", 1, :US, except: ~o"2026-07-03")   #=> {:ok, ~o"2026Y7M6D"}
+Tempo.count_workdays(~o"2026-06", :US)                               #=> {:ok, 22}
+Tempo.workdays(:US)                                                  #=> {:ok, ~o"{1..5}K"}
 ```
 
-> *"The **workdays** of the United States, **except** the Friday holiday: one workday after Thursday the second is Monday the sixth."* A territory gives the weekend; `:except` takes the days off, as a date, a set or a recurrence.
+> *"The **workdays** of the United States, **except** the Friday holiday: one workday after Thursday the second is Monday the sixth."* A territory gives the weekend; `:except` takes the days off, as a date, a set or a recurrence. The working week and the holidays are two values: `Tempo.workdays/1` is the days of the week alone.
 
 ---
 

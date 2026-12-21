@@ -177,7 +177,7 @@ iex> Tempo.IntervalSet.map(new_years, &Tempo.nearest_workday(&1, :US))
 
 > *"New Year's Day is the 1st of January, **observed on the nearest workday**: 2028's is a Saturday, and is observed on Friday the 31st of December 2027."*
 
-`Tempo.next_workday/2`, `Tempo.previous_workday/2` and `Tempo.add_workdays/3` are the "next Monday" and "N workdays later" variants, and `Tempo.roll_to_workday/3` the conventions that name a side (`roll: :following`, `:preceding` and the modified ones); all take a territory, or the workdays `Tempo.workdays/2` makes with `:except`, so the weekend and the holidays are the right ones.
+`Tempo.next_workday/3`, `Tempo.previous_workday/3` and `Tempo.add_workdays/4` are the "next Monday" and "N workdays later" variants, and `Tempo.roll_to_workday/3` the conventions that name a side (`roll: :following`, `:preceding` and the modified ones); all take a territory and the holidays as `:except`, so the weekend and the holidays are the right ones.
 
 An observed day that is always on one side can be the rule itself, with a window: the Friday before a New Year's Day that is a Saturday.
 

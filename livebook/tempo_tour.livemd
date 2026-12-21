@@ -152,9 +152,9 @@ Two free intervals: 09:00-12:00 and 13:00-17:00.
 
 ## Selecting — `Tempo.select/3`
 
-`Tempo.select/3` picks, from a base, the values a **selector** names, and answers a set of them. A selector is the workdays or the weekend of a territory (`Tempo.workdays/2`, `Tempo.weekends/1`), whole numbers for days of the month, or a value with no year: a date, a weekday, a time of day.
+`Tempo.select/3` picks, from a base, the values a **selector** names, and answers a set of them. A selector is the workdays or the weekend of a territory (`Tempo.workdays/1`, `Tempo.weekends/1`), whole numbers for days of the month, or a value with no year: a date, a weekday, a time of day.
 
-A selector that depends on a territory is made by `Tempo.workdays/2` or `Tempo.weekends/1` and given to `select/3`, which itself asks nothing of the locale.
+A selector that depends on a territory is made by `Tempo.workdays/1` or `Tempo.weekends/1` and given to `select/3`, which itself asks nothing of the locale.
 
 ### Workdays of a month
 
@@ -196,7 +196,7 @@ Tempo.IntervalSet.map(holidays, &{Tempo.month(&1), Tempo.day(&1)})
 }
 ```
 
-> The US weekend is Sat+Sun, the Saudi weekend is Fri+Sat. `Tempo.weekends/1` and `Tempo.workdays/2` take a territory atom, a territory string, a locale string (`"ar-SA"`), or a `%Localize.LanguageTag{}`. With no argument they use `Application.get_env(:ex_tempo, :default_territory)` → `Localize.get_locale()`.
+> The US weekend is Sat+Sun, the Saudi weekend is Fri+Sat. `Tempo.weekends/1` and `Tempo.workdays/1` take a territory atom, a territory string, a locale string (`"ar-SA"`), or a `%Localize.LanguageTag{}`. With no argument they use `Application.get_env(:ex_tempo, :default_territory)` → `Localize.get_locale()`.
 
 ### Compose with set operations
 

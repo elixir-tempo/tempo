@@ -439,7 +439,7 @@ iex> Tempo.IntervalSet.map(sa_weekend, &Tempo.day/1)
 
 > *"Saudi Arabia's **weekend** is **Friday and Saturday**."*
 
-`Tempo.weekends/1` and `Tempo.workdays/2` take a territory atom (`:SA`), a territory string (`"SA"`), a locale string (`"ar-SA"`) or a `%Localize.LanguageTag{}`. With no argument they use the application's `:default_territory`, and then the territory of `Localize.get_locale/0`. Pass a full locale when you have one rather than the territory:
+`Tempo.weekends/1` and `Tempo.workdays/1` take a territory atom (`:SA`), a territory string (`"SA"`), a locale string (`"ar-SA"`) or a `%Localize.LanguageTag{}`. With no argument they use the application's `:default_territory`, and then the territory of `Localize.get_locale/0`. Pass a full locale when you have one rather than the territory:
 
 ```elixir
 iex> {:ok, sa_weekend} = Tempo.select(~o"2026-02", Tempo.weekends("ar-SA"))

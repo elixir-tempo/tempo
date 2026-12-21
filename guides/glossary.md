@@ -134,9 +134,9 @@ A function that can fail returns `{:error, exception}`, and its `!` form, a pred
 
 | Term | Meaning | Where |
 |---|---|---|
-| workday | A day that is not of the weekend, nor a day off. | `Tempo.workday?/2`, `Tempo.workdays/2` |
+| workday | A day that is not of the weekend, nor a day off. | `Tempo.workday?/3`, `Tempo.workdays/1` |
 | weekend | The days a territory rests on each week. | `Tempo.weekend?/2`, `Tempo.weekends/1` |
-| days off | The days left out of the workdays beside the weekend: holidays. | `:except` of `Tempo.workdays/2` |
+| days off | The days left out of the workdays beside the weekend: holidays. | `:except` of the workday functions |
 
 ## Notations
 

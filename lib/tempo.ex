@@ -4720,9 +4720,9 @@ defmodule Tempo do
   * `selector` is one of: a `t:t/0` with no year, whose units are the parts
     selected (`~o"12M25D"`, `~o"5K"`, `~o"T02"`, `~o"L1K1IN"`); a span with
     no year, placed in each period it begins in (`~o"T22/T02"`); a
-    recurrence, whose occurrences within each period are selected; a
-    `t:Tempo.Workdays.t/0` from `workdays/2`, or `weekends/1`; a list or a
-    range of integers, the days of the month; a list of selectors, each
+    recurrence, whose occurrences within each period are selected, among
+    them the days of the week `workdays/1` and `weekends/1` answer; a list
+    or a range of integers, the days of the month; a list of selectors, each
     applied; or a function given each period that answers with a selector
     for it, or `{:error, reason}`.
 
@@ -4804,7 +4804,7 @@ defmodule Tempo do
     end
   end
 
-  # A selector may be given as the `{:ok, _}` that `workdays/2` and `weekends/1` return.
+  # A selector may be given as the `{:ok, _}` that `workdays/1` and `weekends/1` return.
   defp selector({:ok, selector}) do
     {:ok, selector}
   end
@@ -4852,76 +4852,68 @@ defmodule Tempo do
   # ── Workdays ──────────────────────────────────────────────────────────
 
   @doc """
-  The workdays of a territory, less any days off: a selector for `select/3`
-  and the calendar the workday functions step through.
+  The workdays of a territory as a selector: the days of the week it works,
+  numbered from Monday as `~o"1K"` is Monday.
+
+  The days off are not part of it. Take them out of what it selects with
+  `difference/2`, or give them to the workday functions as `:except`, so
+  that the working week and the holidays stay two expressions (decision
+  125).
 
   ### Arguments
 
-  * `territory` is a territory code (`:US`, `:SA`, `:IN`), whose weekdays
-    and weekend come from CLDR through Localize; `nil` is the configured
-    `:default_territory`, or the world's when none is configured.
-
-  * `options` is a keyword list of options.
-
-  ### Options
-
-  * `:except` is a `t:t/0` with spans, the days off: a set of dates, a
-    recurrence, a holiday set.
+  * `territory` is a territory code (`:US`, `:SA`, `:IN`), a locale or
+    `nil`, resolved by `Tempo.Territory.resolve/1`: the weekdays and the
+    weekend come from CLDR through Localize, and `nil` is the configured
+    `:default_territory`, then the current locale's.
 
   ### Returns
 
-  * `{:ok, %Tempo.Workdays{}}`.
+  * `{:ok, selector}`, a `t:t/0` naming the days of the week.
 
-  * `{:error, %ArgumentError{}}` for a territory Localize does not know, an
-    option this function does not take, or days off that are not a `t:t/0`.
+  * `{:error, exception}` for a territory Localize does not know.
 
   ### Examples
 
-      iex> {:ok, workdays} = Tempo.workdays(:SA)
-      iex> workdays.weekend
-      [5, 6]
+      iex> Tempo.workdays(:BR)
+      {:ok, ~o"{1..5}K"}
 
-      iex> {:ok, school_days} = Tempo.workdays(:AU, except: ~o"{2026-01-26,2026-04-25}")
-      iex> Tempo.count_workdays(~o"2026-01-19/2026-02-01", school_days)
-      {:ok, 9}
+      iex> Tempo.workdays(:SA)
+      {:ok, ~o"{1..4,7}K"}
+
+      iex> {:ok, weekdays} = Tempo.select(~o"2026-02", Tempo.workdays(:BR))
+      iex> {:ok, business_days} = Tempo.difference(weekdays, ~o"{2026-02-16,2026-02-17}")
+      iex> Tempo.IntervalSet.count(business_days)
+      18
 
   """
-  @spec workdays(term(), keyword()) :: {:ok, Workdays.t()} | {:error, error()}
-  def workdays(territory \\ nil, options \\ []) do
-    Workdays.new(territory, options)
+  @spec workdays(term()) :: {:ok, t()} | {:error, error()}
+  def workdays(territory \\ nil) do
+    Workdays.selector(territory, :weekdays)
   end
 
   @doc """
-  `workdays/2`, returning the workdays or raising: for a territory written
+  `workdays/1`, returning the workdays or raising: for a territory written
   in the code, as in a module attribute.
 
   ### Arguments
 
-  * The arguments are those of `workdays/2`.
-
-  ### Options
-
-  * The options of `workdays/2`.
+  * The argument is that of `workdays/1`.
 
   ### Returns
 
-  * What `workdays/2` returns as `{:ok, answer}`, the answer alone. The
+  * What `workdays/1` returns as `{:ok, answer}`, the answer alone. The
     error it returns as `{:error, exception}` is raised.
 
   ### Examples
 
-      iex> saudi_arabia = Tempo.workdays!(:SA)
-      iex> Tempo.workday?(~o"2026-06-19", saudi_arabia)
-      false
-
-      iex> observed = Tempo.workdays!(:US, except: ~o"2026-07-03")
-      iex> Tempo.workday?(~o"2026-07-03", observed)
-      false
+      iex> Tempo.workdays!(:IN)
+      ~o"{1..6}K"
 
   """
-  @spec workdays!(term(), keyword()) :: Workdays.t()
-  def workdays!(territory \\ nil, options \\ []) do
-    case workdays(territory, options) do
+  @spec workdays!(term()) :: t()
+  def workdays!(territory \\ nil) do
+    case workdays(territory) do
       {:ok, workdays} -> workdays
       {:error, exception} -> raise exception
     end
@@ -4933,7 +4925,8 @@ defmodule Tempo do
 
   ### Arguments
 
-  * `territory` is a territory code or `nil`, as for `workdays/2`.
+  * `territory` is a territory code, a locale or `nil`, as for
+    `workdays/1`.
 
   ### Returns
 
@@ -4943,6 +4936,9 @@ defmodule Tempo do
 
   ### Examples
 
+      iex> Tempo.weekends(:SA)
+      {:ok, ~o"{5,6}K"}
+
       iex> {:ok, weekends} = Tempo.weekends(:US)
       iex> {:ok, days} = Tempo.select(~o"2026-06-15/2026-06-21", weekends)
       iex> Tempo.IntervalSet.map(days, &Tempo.day/1)
@@ -4951,55 +4947,104 @@ defmodule Tempo do
   """
   @spec weekends(term()) :: {:ok, t()} | {:error, error()}
   def weekends(territory \\ nil) do
-    with {:ok, %Workdays{weekend: weekend}} <- Workdays.new(territory),
-         do: {:ok, %__MODULE__{form: {:value, [day_of_week: weekend]}}}
+    Workdays.selector(territory, :weekend)
   end
 
-  for {name, phrase} <- [
-        {:workday?, "falls on a workday of a territory: a weekday that is not a day off"},
-        {:weekend?, "falls on the weekend of a territory"}
-      ] do
-    @doc """
-    Whether a value, a day or finer, #{phrase}.
+  @doc """
+  Whether a value, a day or finer, falls on a workday: a day of the working
+  week that is not a day off.
 
-    ### Arguments
+  ### Arguments
 
-    * `value` is a `t:t/0` within one day.
+  * `value` is a `t:t/0` within one day.
 
-    * `territory` is a territory code, a `t:Tempo.Workdays.t/0` or `nil`,
-      as for `workdays/2`.
+  * `workdays` is the working week: a territory code, a locale or `nil`, as
+    for `workdays/1`, or the days of the week as a selector, one
+    `workdays/1` answers or one written (`~o"{1..4}K"`).
 
-    ### Returns
+  * `options` is a keyword list of options.
 
-    * `true` or `false`.
+  ### Options
 
-    * Raises a `Tempo.ConversionError` for a value that names several days
-      and the error `workdays/2` returns for a territory Localize does not
-      know, as a predicate raises rather than answers an error that
-      `Enum.filter/2` would read as true.
+  * `:except` is a `t:t/0` with spans, the days off: a set of dates, a
+    recurrence, a holiday set.
 
-    ### Examples
+  ### Returns
 
-        iex> Tempo.#{name}(~o"2026-06-13", :US)
-        #{name == :weekend?}
+  * `true` or `false`.
 
-        iex> Tempo.#{name}(~o"2026-06-15", :US)
-        #{name == :workday?}
+  * Raises a `Tempo.ConversionError` for a value that names several days,
+    and the `ArgumentError` for a working week of no known shape or an
+    option this function does not take, as a predicate raises rather than
+    answers an error that `Enum.filter/2` would read as true.
 
-    """
-    @spec unquote(name)(t(), term()) :: boolean()
-    def unquote(name)(value, territory \\ nil)
+  ### Examples
 
-    def unquote(name)(value, territory) when is_expression(value) do
-      case Workdays.new(territory) do
-        {:ok, workdays} -> answered(Workdays.unquote(name)(value, workdays))
-        {:error, exception} -> raise exception
-      end
+      iex> Tempo.workday?(~o"2026-06-15", :US)
+      true
+
+      iex> Tempo.workday?(~o"2026-06-19", :US, except: ~o"2026-06-19")
+      false
+
+      iex> Tempo.workday?(~o"2026-06-19", ~o"{1..4}K")
+      false
+
+  """
+  @spec workday?(t(), term(), keyword()) :: boolean()
+  def workday?(value, workdays \\ nil, options \\ [])
+
+  def workday?(value, workdays, options) when is_expression(value) do
+    case workdays_with(workdays, options, "Tempo.workday?/3") do
+      {:ok, workdays} -> answered(Workdays.workday?(value, workdays))
+      {:error, exception} -> raise exception
     end
+  end
 
-    def unquote(name)(other, _territory) do
-      not_an_expression!(other)
+  def workday?(other, _workdays, _options) do
+    not_an_expression!(other)
+  end
+
+  @doc """
+  Whether a value, a day or finer, falls on the weekend: a day of the week
+  outside the working week.
+
+  ### Arguments
+
+  * `value` is a `t:t/0` within one day.
+
+  * `workdays` is the working week, as for `workday?/3`: the weekend is the
+    days of the week it leaves out.
+
+  ### Returns
+
+  * `true` or `false`.
+
+  * Raises a `Tempo.ConversionError` for a value that names several days,
+    and the `ArgumentError` for a working week of no known shape, as a
+    predicate raises rather than answers an error that `Enum.filter/2`
+    would read as true.
+
+  ### Examples
+
+      iex> Tempo.weekend?(~o"2026-06-13", :US)
+      true
+
+      iex> Tempo.weekend?(~o"2026-06-19", :SA)
+      true
+
+  """
+  @spec weekend?(t(), term()) :: boolean()
+  def weekend?(value, workdays \\ nil)
+
+  def weekend?(value, workdays) when is_expression(value) do
+    case Workdays.new(workdays) do
+      {:ok, workdays} -> answered(Workdays.weekend?(value, workdays))
+      {:error, exception} -> raise exception
     end
+  end
+
+  def weekend?(other, _workdays) do
+    not_an_expression!(other)
   end
 
   @doc """
@@ -5012,8 +5057,14 @@ defmodule Tempo do
 
   * `count` is the number of workdays to move, an integer.
 
-  * `territory` is a territory code, a `t:Tempo.Workdays.t/0` or `nil`,
-    as for `workdays/2`.
+  * `workdays` is the working week, as for `workday?/3`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:except` is a `t:t/0` with spans, the days off stepped over: a set of
+    dates, a recurrence, a holiday set.
 
   ### Returns
 
@@ -5021,7 +5072,8 @@ defmodule Tempo do
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` when the days off
     never end in the direction moved, and `{:error, exception}` for a value
-    that names several days or a territory Localize does not know.
+    that names several days, a working week of no known shape or an option
+    this function does not take.
 
   ### Examples
 
@@ -5031,16 +5083,20 @@ defmodule Tempo do
       iex> Tempo.add_workdays(~o"2026-06-15", -1, :US)
       {:ok, ~o"2026-06-12"}
 
-  """
-  @spec add_workdays(t(), integer(), term()) ::
-          {:ok, t()} | {:error, error()}
-  def add_workdays(value, count, territory \\ nil)
+      iex> Tempo.add_workdays(~o"2026-07-02", 1, :US, except: ~o"2026-07-03")
+      {:ok, ~o"2026-07-06"}
 
-  def add_workdays(value, count, territory) when is_expression(value) do
-    with {:ok, workdays} <- Workdays.new(territory), do: Workdays.add(value, count, workdays)
+  """
+  @spec add_workdays(t(), integer(), term(), keyword()) ::
+          {:ok, t()} | {:error, error()}
+  def add_workdays(value, count, workdays \\ nil, options \\ [])
+
+  def add_workdays(value, count, workdays, options) when is_expression(value) do
+    with {:ok, workdays} <- workdays_with(workdays, options, "Tempo.add_workdays/4"),
+         do: Workdays.add(value, count, workdays)
   end
 
-  def add_workdays(other, _count, _territory) do
+  def add_workdays(other, _count, _workdays, _options) do
     not_an_expression(other)
   end
 
@@ -5051,31 +5107,42 @@ defmodule Tempo do
 
   * `value` is a `t:t/0` within one day.
 
-  * `territory` is a territory code, a `t:Tempo.Workdays.t/0` or `nil`,
-    as for `workdays/2`.
+  * `workdays` is the working week, as for `workday?/3`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:except` is a `t:t/0` with spans, the days off stepped over: a set of
+    dates, a recurrence, a holiday set.
 
   ### Returns
 
   * `{:ok, workday}`, a `t:t/0`.
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` when the days off
-    never end after the value, and `{:error, exception}` for a value
-    that names several days or a territory Localize does not know.
+    never end after the value, and `{:error, exception}` for a value that
+    names several days, a working week of no known shape or an option this
+    function does not take.
 
   ### Examples
 
       iex> Tempo.next_workday(~o"2026-06-12", :US)
       {:ok, ~o"2026-06-15"}
 
-  """
-  @spec next_workday(t(), term()) :: {:ok, t()} | {:error, error()}
-  def next_workday(value, territory \\ nil)
+      iex> Tempo.next_workday(~o"2026-06-12", :US, except: ~o"2026-06-15")
+      {:ok, ~o"2026-06-16"}
 
-  def next_workday(value, territory) when is_expression(value) do
-    with {:ok, workdays} <- Workdays.new(territory), do: Workdays.step(value, 1, workdays)
+  """
+  @spec next_workday(t(), term(), keyword()) :: {:ok, t()} | {:error, error()}
+  def next_workday(value, workdays \\ nil, options \\ [])
+
+  def next_workday(value, workdays, options) when is_expression(value) do
+    with {:ok, workdays} <- workdays_with(workdays, options, "Tempo.next_workday/3"),
+         do: Workdays.step(value, 1, workdays)
   end
 
-  def next_workday(other, _territory) do
+  def next_workday(other, _workdays, _options) do
     not_an_expression(other)
   end
 
@@ -5086,31 +5153,39 @@ defmodule Tempo do
 
   * `value` is a `t:t/0` within one day.
 
-  * `territory` is a territory code, a `t:Tempo.Workdays.t/0` or `nil`,
-    as for `workdays/2`.
+  * `workdays` is the working week, as for `workday?/3`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:except` is a `t:t/0` with spans, the days off stepped over: a set of
+    dates, a recurrence, a holiday set.
 
   ### Returns
 
   * `{:ok, workday}`, a `t:t/0`.
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` when the days off
-    never end before the value, and `{:error, exception}` for a value
-    that names several days or a territory Localize does not know.
+    never end before the value, and `{:error, exception}` for a value that
+    names several days, a working week of no known shape or an option this
+    function does not take.
 
-  ### Examples
+  ### Example
 
       iex> Tempo.previous_workday(~o"2026-06-15", :US)
       {:ok, ~o"2026-06-12"}
 
   """
-  @spec previous_workday(t(), term()) :: {:ok, t()} | {:error, error()}
-  def previous_workday(value, territory \\ nil)
+  @spec previous_workday(t(), term(), keyword()) :: {:ok, t()} | {:error, error()}
+  def previous_workday(value, workdays \\ nil, options \\ [])
 
-  def previous_workday(value, territory) when is_expression(value) do
-    with {:ok, workdays} <- Workdays.new(territory), do: Workdays.step(value, -1, workdays)
+  def previous_workday(value, workdays, options) when is_expression(value) do
+    with {:ok, workdays} <- workdays_with(workdays, options, "Tempo.previous_workday/3"),
+         do: Workdays.step(value, -1, workdays)
   end
 
-  def previous_workday(other, _territory) do
+  def previous_workday(other, _workdays, _options) do
     not_an_expression(other)
   end
 
@@ -5122,16 +5197,23 @@ defmodule Tempo do
 
   * `value` is a `t:t/0` within one day.
 
-  * `territory` is a territory code, a `t:Tempo.Workdays.t/0` or `nil`,
-    as for `workdays/2`.
+  * `workdays` is the working week, as for `workday?/3`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:except` is a `t:t/0` with spans, the days off stepped over: a set of
+    dates, a recurrence, a holiday set.
 
   ### Returns
 
   * `{:ok, workday}`, a `t:t/0`.
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` when the days off
-    never end either way from the value, and `{:error, exception}` for a value
-    that names several days or a territory Localize does not know.
+    never end either way from the value, and `{:error, exception}` for a
+    value that names several days, a working week of no known shape or an
+    option this function does not take.
 
   ### Examples
 
@@ -5142,14 +5224,15 @@ defmodule Tempo do
       {:ok, ~o"2026-06-15"}
 
   """
-  @spec nearest_workday(t(), term()) :: {:ok, t()} | {:error, error()}
-  def nearest_workday(value, territory \\ nil)
+  @spec nearest_workday(t(), term(), keyword()) :: {:ok, t()} | {:error, error()}
+  def nearest_workday(value, workdays \\ nil, options \\ [])
 
-  def nearest_workday(value, territory) when is_expression(value) do
-    with {:ok, workdays} <- Workdays.new(territory), do: Workdays.nearest(value, workdays)
+  def nearest_workday(value, workdays, options) when is_expression(value) do
+    with {:ok, workdays} <- workdays_with(workdays, options, "Tempo.nearest_workday/3"),
+         do: Workdays.nearest(value, workdays)
   end
 
-  def nearest_workday(other, _territory) do
+  def nearest_workday(other, _workdays, _options) do
     not_an_expression(other)
   end
 
@@ -5161,7 +5244,7 @@ defmodule Tempo do
 
   * `value` is a `t:t/0` within one day.
 
-  * `territory` is as for `workdays/2`.
+  * `workdays` is the working week, as for `workday?/3`.
 
   * `options` is a keyword list of options.
 
@@ -5172,6 +5255,9 @@ defmodule Tempo do
     `:modified_following`, `:modified_preceding` and `:modified_nearest`;
     the modified conventions turn back when the roll would leave the month.
 
+  * `:except` is a `t:t/0` with spans, the days off rolled over: a set of
+    dates, a recurrence, a holiday set.
+
   ### Returns
 
   * `{:ok, workday}`, a `t:t/0`.
@@ -5179,8 +5265,8 @@ defmodule Tempo do
   * `{:error, %ArgumentError{}}` for a convention or an option this
     function does not take, `{:error, %Tempo.ConversionError{reason:
     :open}}` when the days off never end the way the value is rolled, and
-    `{:error, exception}` for a value that names several days or a
-    territory Localize does not know.
+    `{:error, exception}` for a value that names several days or a working
+    week of no known shape.
 
   ### Examples
 
@@ -5193,12 +5279,15 @@ defmodule Tempo do
       iex> Tempo.roll_to_workday(~o"2026-11-01", :US, roll: :modified_preceding)
       {:ok, ~o"2026-11-02"}
 
+      iex> Tempo.roll_to_workday(~o"2026-07-04", :US, roll: :nearest, except: ~o"2026-07-03")
+      {:ok, ~o"2026-07-06"}
+
   """
   @spec roll_to_workday(t(), term(), keyword()) ::
           {:ok, t()} | {:error, error()}
-  def roll_to_workday(value, territory \\ nil, options \\ []) do
-    with :ok <- Options.check(options, [:roll], "Tempo.roll_to_workday/3"),
-         {:ok, workdays} <- Workdays.new(territory),
+  def roll_to_workday(value, workdays \\ nil, options \\ []) do
+    with :ok <- Options.check(options, [:roll, :except], "Tempo.roll_to_workday/3"),
+         {:ok, workdays} <- Workdays.new(workdays, Keyword.get(options, :except)),
          do: Workdays.roll(value, workdays, Keyword.get(options, :roll, :following))
   end
 
@@ -5209,33 +5298,50 @@ defmodule Tempo do
 
   * `expression` is a `t:t/0` with an end: a value, an interval, a set.
 
-  * `territory` is a territory code, a `t:Tempo.Workdays.t/0` or `nil`,
-    as for `workdays/2`.
+  * `workdays` is the working week, as for `workday?/3`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:except` is a `t:t/0` with spans, the days off stepped over: a set of
+    dates, a recurrence, a holiday set.
 
   ### Returns
 
   * `{:ok, count}`, a non-negative integer.
 
   * `{:error, %Tempo.ConversionError{reason: :unbounded}}` for an
-    expression with no end, and `{:error, exception}` for a territory
-    Localize does not know.
+    expression with no end, and `{:error, exception}` for a working week
+    of no known shape or an option this function does not take.
 
   ### Examples
 
       iex> Tempo.count_workdays(~o"2026-06", :US)
       {:ok, 22}
 
-  """
-  @spec count_workdays(t(), term()) ::
-          {:ok, non_neg_integer()} | {:error, error()}
-  def count_workdays(expression, territory \\ nil)
+      iex> Tempo.count_workdays(~o"2026-06", :US, except: ~o"2026-06-19")
+      {:ok, 21}
 
-  def count_workdays(expression, territory) when is_expression(expression) do
-    with {:ok, workdays} <- Workdays.new(territory), do: Workdays.count(expression, workdays)
+  """
+  @spec count_workdays(t(), term(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, error()}
+  def count_workdays(expression, workdays \\ nil, options \\ [])
+
+  def count_workdays(expression, workdays, options) when is_expression(expression) do
+    with {:ok, workdays} <- workdays_with(workdays, options, "Tempo.count_workdays/3"),
+         do: Workdays.count(expression, workdays)
   end
 
-  def count_workdays(other, _territory) do
+  def count_workdays(other, _workdays, _options) do
     not_an_expression(other)
+  end
+
+  # A working week and the days off a workday function is given as `:except`.
+  defp workdays_with(workdays, options, function) do
+    with :ok <- Options.check(options, [:except], function) do
+      Workdays.new(workdays, Keyword.get(options, :except))
+    end
   end
 
   # ── Elixir's dates and times ──────────────────────────────────────────

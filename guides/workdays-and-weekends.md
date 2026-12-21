@@ -1,6 +1,6 @@
 # Working with workdays and weekends
 
-Business-day queries are the most common reason developers reach for a date library beyond the standard library. "How many workdays until the deadline?" "What's five business days from today?" "When does this invoice age out?" Tempo answers these directly with territory-aware, calendar-correct functions — `add_workdays/3`, `next_workday/2`, `previous_workday/2`, `nearest_workday/2`, `roll_to_workday/3`, `count_workdays/2`, and the `workday?/2` and `weekend?/2` predicates.
+Business-day queries are the most common reason developers reach for a date library beyond the standard library. "How many workdays until the deadline?" "What's five business days from today?" "When does this invoice age out?" Tempo answers these directly with territory-aware, calendar-correct functions — `add_workdays/4`, `next_workday/3`, `previous_workday/3`, `nearest_workday/3`, `roll_to_workday/3`, `count_workdays/3`, and the `workday?/3` and `weekend?/2` predicates.
 
 This guide starts with those functions, then shows the `Tempo.select/3` selectors they build on — `Tempo.workdays/1` and `Tempo.weekends/1`, useful when you need to weave workday-awareness into a larger set-operation query — and finishes with how to extend them with a real holiday calendar.
 
@@ -52,7 +52,7 @@ iex> Tempo.count_workdays(~o"2026-06", :US)
 
 The territory argument resolves through `Tempo.Territory.resolve/1` — an atom (`:US`), a string (`"US"`), a locale (`"en-GB"`), or `nil` for the configured `:default_territory` and then the current locale's. `add_workdays/3` preserves the time of day, calendar, and zone, and `0` is a no-op. Each of these returns `{:ok, answer}`, and `{:error, exception}` for a value that names no one day or a territory that cannot be resolved; the two predicates answer `true` or `false`.
 
-Given a territory, these functions know its weekend; given the workdays `Tempo.workdays/2` makes with `:except`, they step over holidays too — see [Holidays](#holidays) at the end of this guide. The rest of the guide shows the `Tempo.select/3` selectors the built-ins compose with — reach for them when a workday filter is one step inside a larger query.
+Given a territory, these functions know its weekend; given the holidays as `:except`, they step over those too — see [Holidays](#holidays) at the end of this guide. The rest of the guide shows the `Tempo.select/3` selectors the built-ins compose with — reach for them when a workday filter is one step inside a larger query.
 
 ## The three primitives
 
@@ -175,19 +175,21 @@ Weekend conventions vary by territory. `Tempo.workdays/1` and `Tempo.weekends/1`
 
 ```elixir
 # United States: Mon–Fri workdays, Sat–Sun weekend.
-iex> Tempo.workdays!(:US).weekend
-[6, 7]
+iex> Tempo.weekends(:US)
+{:ok, ~o"{6,7}K"}
 
 # Saudi Arabia: Sun–Thu workdays, Fri–Sat weekend.
-iex> Tempo.workdays!(:SA).weekend
-[5, 6]
+iex> Tempo.workdays(:SA)
+{:ok, ~o"{1..4,7}K"}
 
 # Iran: Sat–Thu workdays, a Friday weekend.
-iex> Tempo.workdays!(:IR).weekend
-[5]
+iex> Tempo.weekends(:IR)
+{:ok, ~o"{5}K"}
 ```
 
-`Tempo.workdays/1` and `Tempo.weekends/1` accept a territory atom (`:US`), a territory string (`"US"`, `"sa"`), a locale string (`"en-GB"`, `"ar-SA"`), or a `%Localize.LanguageTag{}`. Passing `nil` (or calling with no arguments) walks the resolution chain: `Application.get_env(:ex_tempo, :default_territory)`, then the ambient `Localize.get_locale()`. See `Tempo.Territory.resolve/1`. Both return `{:ok, selector}`, which `Tempo.select/3` and the workday functions take as it is; `workdays!/1` and `weekends!/1` return the selector or raise.
+Each is a plain value naming days of the week, numbered from Monday as `~o"1K"` is Monday. The workday functions take one written by hand as readily as a territory: `Tempo.workday?(~o"2026-06-19", ~o"{1..4}K")` asks of a four-day week, whose weekend is the days it leaves out.
+
+`Tempo.workdays/1` and `Tempo.weekends/1` accept a territory atom (`:US`), a territory string (`"US"`, `"sa"`), a locale string (`"en-GB"`, `"ar-SA"`), or a `%Localize.LanguageTag{}`. Passing `nil` (or calling with no arguments) walks the resolution chain: `Application.get_env(:ex_tempo, :default_territory)`, then the ambient `Localize.get_locale()`. See `Tempo.Territory.resolve/1`. Both return `{:ok, selector}`, which `Tempo.select/3` and the workday functions take as it is; `workdays!/1` returns the selector or raises.
 
 ## `Tempo.select/3` is pure
 
@@ -233,19 +235,18 @@ See the [set operations guide](./set-operations.md) for the distinction between 
 
 ## Holidays
 
-Which days are holidays is your application's to say: which territory's, which year's, whether a fiscal quarter-end counts. Tempo's part is to leave them out. `Tempo.workdays/2` with `:except` makes the workdays less a set of holidays, and `Tempo.select/3` and every workday function take that in place of a territory:
+Which days are holidays is your application's to say: which territory's, which year's, whether a fiscal quarter-end counts. Tempo's part is to leave them out. The working week and the holidays are two values: every workday function takes the holidays as `:except`, and the days a selection picks lose them by `Tempo.difference/2`.
 
 ```elixir
 # Independence Day, and Friday 3 July 2026, the day it is observed.
 iex> holidays = Tempo.RecurrenceSet.new!([~o"R/../P1Y/FL7M4DN", ~o"2026-07-03"])
-iex> business_days = Tempo.workdays!(:US, except: holidays)
-iex> Tempo.add_workdays(~o"2026-06-30", 5, business_days)
+iex> Tempo.add_workdays(~o"2026-06-30", 5, :US, except: holidays)
 {:ok, ~o"2026Y7M8D"}
 
-iex> Tempo.workday?(~o"2026-07-03", business_days)
+iex> Tempo.workday?(~o"2026-07-03", :US, except: holidays)
 false
 
-iex> Tempo.count_workdays(~o"2026-07", business_days)
+iex> Tempo.count_workdays(~o"2026-07", :US, except: holidays)
 {:ok, 22}
 ```
 
@@ -253,13 +254,18 @@ iex> Tempo.count_workdays(~o"2026-07", business_days)
 
 The holidays are any expression with spans: a set of recurring holidays (built with `Tempo.RecurrenceSet`, as the `tempo_holidays` package returns), a set read from an ICS feed (see the [Holidays guide](./holidays.md)), or a single day. A recurring set needs no window of its own: the holidays are converted around the days a question asks about.
 
-The same value folds a business-day filter into a larger `Tempo.select/3` pipeline, as the weekday selector does:
+The days themselves are the workdays a selection picks, less the holidays:
 
 ```elixir
-iex> {:ok, open_days} = Tempo.select(~o"2026-07", business_days)
+iex> {:ok, weekdays} = Tempo.select(~o"2026-07", Tempo.workdays(:US))
+iex> {:ok, open_days} = Tempo.difference(weekdays, holidays)
 iex> Tempo.IntervalSet.count(open_days)
 22
 ```
+
+> *"July's **business days** are its US **workdays**, **less** the holidays."*
+
+A span with no end selects to a stream, which no set operation takes; filter it with the predicate instead, `Stream.filter(weekdays, &Tempo.workday?(&1, :US, except: holidays))`.
 
 ## Related reading
 

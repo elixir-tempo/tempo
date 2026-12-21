@@ -242,11 +242,11 @@ defmodule Tempo.SelectTest do
 
   describe "workdays" do
     test "step over the weekend and the days off" do
-      {:ok, holidays} = Tempo.workdays(:US, except: ~o"{2026-07-03}")
-      assert Tempo.next_workday(~o"2026-07-02", holidays) == {:ok, ~o"2026-07-06"}
-      assert Tempo.add_workdays(~o"2026-07-01", 2, holidays) == {:ok, ~o"2026-07-06"}
-      assert Tempo.workday?(~o"2026-07-03", holidays) == false
-      assert Tempo.count_workdays(~o"2026-07", holidays) == {:ok, 22}
+      holidays = [except: ~o"{2026-07-03}"]
+      assert Tempo.next_workday(~o"2026-07-02", :US, holidays) == {:ok, ~o"2026-07-06"}
+      assert Tempo.add_workdays(~o"2026-07-01", 2, :US, holidays) == {:ok, ~o"2026-07-06"}
+      assert Tempo.workday?(~o"2026-07-03", :US, holidays) == false
+      assert Tempo.count_workdays(~o"2026-07", :US, holidays) == {:ok, 22}
     end
 
     test "take a territory's weekend from CLDR" do

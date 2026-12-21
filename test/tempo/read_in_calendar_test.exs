@@ -65,7 +65,7 @@ defmodule Tempo.ReadInCalendarTest do
 
       # Thursday 19 March 2026; Friday and Saturday are the weekend in Saudi
       # Arabia, and Eid falls on the Friday.
-      assert Tempo.next_workday(~o"2026-03-19", Tempo.workdays!(:SA, except: holidays)) ==
+      assert Tempo.next_workday(~o"2026-03-19", :SA, except: holidays) ==
                {:ok, ~o"2026-03-22"}
     end
   end
