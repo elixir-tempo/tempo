@@ -25,6 +25,13 @@ defmodule Tempo.EndlessOperandsTest do
     Enum.map(members, &Tempo.to_iso8601!/1)
   end
 
+  # Members compared by the time each covers, one by one: a member an
+  # operation leaves whole is the value as written (decision 126).
+  defp same_spans?(members, expected) do
+    length(members) == length(expected) and
+      Enum.all?(Enum.zip(members, expected), fn {member, other} -> Tempo.equal?(member, other) end)
+  end
+
   describe "an answer that lies within the bounded operand" do
     test "is bounded: an intersection, in either order" do
       # Each week is a member, and a result ends where its member does.
@@ -34,7 +41,8 @@ defmodule Tempo.EndlessOperandsTest do
       assert Tempo.intersection(@busy, @weeks) ==
                {:ok, ~o"{2026-06-10/2026-06-14,2026-06-15/2026-06-20}"}
 
-      assert Tempo.intersection(fifteenths(), @busy) == {:ok, ~o"{2026-06-15/2026-06-15}"}
+      {:ok, fifteenth} = Tempo.intersection(fifteenths(), @busy)
+      assert Tempo.equal?(fifteenth, ~o"2026-06-15")
     end
 
     test "is bounded: a difference from the bounded operand" do
@@ -97,15 +105,11 @@ defmodule Tempo.EndlessOperandsTest do
     test "is the same for a set read from a stream" do
       {:ok, kept} = Tempo.difference(fifteenths(), ~o"2026-07")
       refute Tempo.bounded?(kept)
-      assert Enum.take(kept, 2) == [~o"2026-06-15/2026-06-15", ~o"2026-08-15/2026-08-15"]
+      assert same_spans?(Enum.take(kept, 2), [~o"2026-06-15", ~o"2026-08-15"])
 
       {:ok, both} = Tempo.union(fifteenths(), ~o"2026-07-01")
 
-      assert Enum.take(both, 3) == [
-               ~o"2026-06-15/2026-06-15",
-               ~o"2026-07-01/2026-07-01",
-               ~o"2026-07-15/2026-07-15"
-             ]
+      assert same_spans?(Enum.take(both, 3), [~o"2026-06-15", ~o"2026-07-01", ~o"2026-07-15"])
     end
 
     # A window takes each occurrence that begins in it whole, so the two are

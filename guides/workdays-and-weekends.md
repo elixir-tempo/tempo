@@ -189,7 +189,7 @@ iex> Tempo.weekends(:IR)
 
 Each is a plain value naming days of the week, numbered from Monday as `~o"1K"` is Monday. The workday functions take one written by hand as readily as a territory: `Tempo.workday?(~o"2026-06-19", ~o"{1..4}K")` asks of a four-day week, whose weekend is the days it leaves out.
 
-`Tempo.workdays/1` and `Tempo.weekends/1` accept a territory atom (`:US`), a territory string (`"US"`, `"sa"`), a locale string (`"en-GB"`, `"ar-SA"`), or a `%Localize.LanguageTag{}`. Passing `nil` (or calling with no arguments) walks the resolution chain: `Application.get_env(:ex_tempo, :default_territory)`, then the ambient `Localize.get_locale()`. See `Tempo.Territory.resolve/1`. Both return `{:ok, selector}`, which `Tempo.select/3` and the workday functions take as it is; `workdays!/1` returns the selector or raises.
+`Tempo.workdays/1` and `Tempo.weekends/1` accept a territory atom (`:US`), a territory string (`"US"`, `"sa"`), a locale string (`"en-GB"`, `"ar-SA"`), or a `%Localize.LanguageTag{}`. Passing `nil` (or calling with no arguments) walks the resolution chain: `Application.get_env(:ex_tempo, :default_territory)`, then the ambient `Localize.get_locale()`. See `Tempo.Territory.resolve/1`. Both return `{:ok, selector}`, which `Tempo.select/3` and the workday functions take as it is; `workdays!/1` and `weekends!/1` return the selector or raise, for a pipeline or an argument.
 
 ## `Tempo.select/3` is pure
 

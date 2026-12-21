@@ -13,12 +13,23 @@ defmodule Tempo.SetOperationOperandsTest do
 
   # The members of a set as written, sorted, to compare two sets whatever
   # order their members come in.
+  # A member left whole by an operation is the value as written (decision
+  # 126), so answers are compared by their spans.
   defp in_order(set) do
     {:ok, members} = Tempo.members(set, within: ~o"2026")
 
     members
-    |> Enum.map(&Tempo.to_iso8601!/1)
+    |> Enum.map(&Tempo.to_iso8601!(Tempo.to_interval!(&1)))
     |> Enum.sort()
+  end
+
+  defp spanned({:ok, set}) do
+    {:ok, members} = Tempo.members(set)
+    Enum.map(members, &Tempo.to_interval!/1)
+  end
+
+  defp spanned(error) do
+    error
   end
 
   test "a list is taken one operand after another" do
@@ -90,8 +101,8 @@ defmodule Tempo.SetOperationOperandsTest do
       assert Tempo.difference(fortnight, ~o"{6,7}K", within: fortnight) ==
                {:ok, ~o"{2026Y6M1D/5D,2026Y6M8D/12D}"}
 
-      assert Tempo.intersection(years, ~o"12M25D", within: years) ==
-               {:ok, ~o"{2026Y12M25D/2026Y12M25D,2027Y12M25D/2027Y12M25D}"}
+      {:ok, christmases} = Tempo.intersection(years, ~o"12M25D", within: years)
+      assert Tempo.equal?(christmases, ~o"{2026-12-25,2027-12-25}")
 
       assert Tempo.intersection(hours, ~o"T09/T17", within: hours) ==
                {:ok, ~o"{2026Y6M1DT9H/T17H,2026Y6M2DT9H/T17H}"}
@@ -102,7 +113,8 @@ defmodule Tempo.SetOperationOperandsTest do
       # it, none of which is in June.
       june = ~o"2026-06"
 
-      assert Tempo.union(june, ~o"12M/2M", within: june) == {:ok, ~o"{2026Y6M/2026Y6M}"}
+      {:ok, united} = Tempo.union(june, ~o"12M/2M", within: june)
+      assert Tempo.equal?(united, june)
       assert Tempo.difference(~o"12M/2M", june, within: june) == {:ok, ~o"{}"}
     end
 
@@ -278,12 +290,12 @@ defmodule Tempo.SetOperationOperandsTest do
       for window <- windows, operand <- operands, operation <- operations do
         {:ok, placed} = Tempo.to_interval(operand, within: window)
 
-        assert apply(Tempo, operation, [window, operand, [within: window]]) ==
-                 apply(Tempo, operation, [window, placed]),
+        assert spanned(apply(Tempo, operation, [window, operand, [within: window]])) ==
+                 spanned(apply(Tempo, operation, [window, placed])),
                "#{operation} of #{inspect(window)} and #{inspect(operand)}"
 
-        assert apply(Tempo, operation, [operand, window, [within: window]]) ==
-                 apply(Tempo, operation, [placed, window]),
+        assert spanned(apply(Tempo, operation, [operand, window, [within: window]])) ==
+                 spanned(apply(Tempo, operation, [placed, window])),
                "#{operation} of #{inspect(operand)} and #{inspect(window)}"
       end
     end

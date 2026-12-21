@@ -49,6 +49,7 @@ defmodule Tempo do
   alias Tempo.Options
   alias Tempo.Order
   alias Tempo.Parts
+  alias Tempo.Placed
   alias Tempo.Reader
   alias Tempo.Scale
   alias Tempo.Season
@@ -1513,13 +1514,13 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.union(~o"2026-01", ~o"2026-03")
-      {:ok, ~o"{2026-01/2026-01,2026-03/2026-03}"}
+      {:ok, ~o"{2026-01,2026-03}"}
 
       iex> {:ok, every_week_and_a_day} = Tempo.union(~o"R/2026-06-01/P1W", ~o"2026-06-10")
       iex> Tempo.bounded?(every_week_and_a_day)
       false
       iex> Tempo.members(every_week_and_a_day, within: ~o"2026-06-01/2026-06-14")
-      {:ok, [~o"2026-06-01/2026-06-07", ~o"2026-06-08/2026-06-14", ~o"2026-06-10/2026-06-10"]}
+      {:ok, [~o"2026-06-01/2026-06-07", ~o"2026-06-08/2026-06-14", ~o"2026-06-10"]}
 
       iex> {:ok, both} = Tempo.union(~o"2026-01", ~o"2026-02")
       iex> Tempo.IntervalSet.count(both)
@@ -1560,7 +1561,7 @@ defmodule Tempo do
     members =
       in_a
       |> Algebra.merged(in_b)
-      |> Stream.map(&Algebra.brought!(&1.span, frame))
+      |> Stream.map(&Algebra.brought!(Placed.member(&1), frame))
 
     {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
   end
@@ -1592,7 +1593,9 @@ defmodule Tempo do
   The intersection of two expressions: every instant in both, as spans
   trimmed to the overlap, each carrying the first operand's metadata. A
   span ends where the member it comes from ends, so two members that meet
-  are two spans; `Tempo.IntervalSet.coalesce/1` joins them.
+  are two spans; `Tempo.IntervalSet.coalesce/1` joins them. A member that
+  lies whole in the answer is the member as it was written: a day stays a
+  day.
 
   ### Arguments
 
@@ -1621,7 +1624,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.intersection(~o"2026", ~o"2026-06-15")
-      {:ok, ~o"{2026-06-15/2026-06-15}"}
+      {:ok, ~o"{2026-06-15}"}
 
       iex> Tempo.intersection(~o"2026-06-15T09/2026-06-15T17", ~o"2026-06-15T12/2026-06-15T13")
       {:ok, ~o"{2026-06-15T12/2026-06-15T13}"}
@@ -1647,7 +1650,9 @@ defmodule Tempo do
   @doc """
   The difference of two expressions: every instant in the first and not the
   second, as spans trimmed to what is left, each carrying the first
-  operand's metadata. A span ends where the member it comes from ends.
+  operand's metadata. A span ends where the member it comes from ends. A
+  member nothing is taken from is the member as it was written: a day
+  stays a day.
 
   ### Arguments
 
@@ -1722,7 +1727,8 @@ defmodule Tempo do
 
   @doc """
   The symmetric difference of two expressions: every instant in exactly one
-  of them, as spans, each ending where the member it comes from ends.
+  of them, as spans, each ending where the member it comes from ends. A
+  member that lies whole in the answer is the member as it was written.
 
   ### Arguments
 
@@ -1831,7 +1837,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.members_overlapping(~o"{2026-01,2026-03}", ~o"2026-03-15")
-      {:ok, ~o"{2026-03/2026-03}"}
+      {:ok, ~o"{2026-03}"}
 
   """
   @spec members_overlapping(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
@@ -1863,7 +1869,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.members_outside(~o"{2026-01,2026-03}", ~o"2026-03-15")
-      {:ok, ~o"{2026-01/2026-01}"}
+      {:ok, ~o"{2026-01}"}
 
   """
   @spec members_outside(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
@@ -1898,12 +1904,12 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.members_within(~o"{2026-01,2026-03}", ~o"2026-03/2026-06")
-      {:ok, ~o"{2026-03/2026-03}"}
+      {:ok, ~o"{2026-03}"}
 
       iex> free = ~o"{2027-04-01/2027-04-24,2027-04-26/2027-04-30}"
       iex> {:ok, weeks} = Tempo.select(~o"2027-04", ~o"{1..-1}W")
       iex> Tempo.members_within(weeks, free)
-      {:ok, ~o"{2027Y4M2W/2027Y4M2W,2027Y4M3W/2027Y4M3W}"}
+      {:ok, ~o"{2027Y4M2W,2027Y4M3W}"}
 
   """
   @spec members_within(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
@@ -1934,7 +1940,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.members_in_exactly_one(~o"2020", ~o"2022")
-      {:ok, ~o"{2020/2020,2022/2022}"}
+      {:ok, ~o"{2020,2022}"}
 
       iex> Tempo.members_in_exactly_one(~o"2026-01/2026-06", ~o"2026-04/2026-09")
       {:ok, ~o"{}"}
@@ -1949,7 +1955,7 @@ defmodule Tempo do
         (Algebra.members_outside(pa, pb) ++ Algebra.members_outside(pb, pa))
         |> Algebra.whole()
         |> Enum.sort_by(&{&1.start, &1.stop})
-        |> Enum.map(&in_frame(&1.span, frame))
+        |> Enum.map(&in_frame(Placed.member(&1), frame))
 
       {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
     end
@@ -2009,7 +2015,7 @@ defmodule Tempo do
         pa
         |> filter.(pb)
         |> Algebra.whole()
-        |> Enum.map(&in_frame(&1.span, frame))
+        |> Enum.map(&in_frame(Placed.member(&1), frame))
 
       {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
     end
@@ -4894,7 +4900,7 @@ defmodule Tempo do
 
   @doc """
   `workdays/1`, returning the workdays or raising: for a territory written
-  in the code, as in a module attribute.
+  in the code, in a pipeline, as an argument or in a module attribute.
 
   ### Arguments
 
@@ -4910,10 +4916,82 @@ defmodule Tempo do
       iex> Tempo.workdays!(:IN)
       ~o"{1..6}K"
 
+      iex> ~o"2026-02"
+      ...> |> Tempo.select!(Tempo.workdays!(:BR))
+      ...> |> Tempo.IntervalSet.count()
+      20
+
   """
   @spec workdays!(term()) :: t()
   def workdays!(territory \\ nil) do
     case workdays(territory) do
+      {:ok, workdays} -> workdays
+      {:error, exception} -> raise exception
+    end
+  end
+
+  @doc """
+  The workdays of a territory held with its days off, as 2.11 and before
+  made them: a value the workday functions and `select/3` take in place of
+  a territory.
+
+  Deprecated: the working week and the holidays are two expressions
+  (decision 125). Use `workdays/1` for the working week, give the holidays
+  to the workday functions as `:except`, and take them off a selection
+  with `difference/3`. Kept so that code written for 2.11 runs (decision
+  127).
+
+  ### Arguments
+
+  * `territory` is a territory code, a locale or `nil`, as for
+    `workdays/1`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:except` is a `t:t/0` with spans, the days off.
+
+  ### Returns
+
+  * `{:ok, workdays}`, a value the workday functions and `select/3` take
+    in place of a territory.
+
+  * `{:error, %ArgumentError{}}` for a territory Localize does not know, an
+    option this function does not take, or days off that are not a
+    `t:t/0`.
+
+  """
+  @deprecated "Use Tempo.workdays/1, and give the holidays as except: to the workday functions"
+  @spec workdays(term(), keyword()) :: {:ok, struct()} | {:error, error()}
+  def workdays(territory, options) do
+    with :ok <- Options.check(options, [:except], "Tempo.workdays/2"),
+         do: Workdays.new(territory, Keyword.get(options, :except))
+  end
+
+  @doc """
+  The deprecated `workdays/2`, returning the workdays or raising.
+
+  ### Arguments
+
+  * The arguments are those of `workdays/2`.
+
+  ### Options
+
+  * The options of `workdays/2`.
+
+  ### Returns
+
+  * What `workdays/2` returns as `{:ok, answer}`, the answer alone. The
+    error it returns as `{:error, exception}` is raised.
+
+  """
+  @deprecated "Use Tempo.workdays!/1, and give the holidays as except: to the workday functions"
+  @spec workdays!(term(), keyword()) :: struct()
+  def workdays!(territory, options) do
+    Options.check!(options, [:except], "Tempo.workdays!/2")
+
+    case Workdays.new(territory, Keyword.get(options, :except)) do
       {:ok, workdays} -> workdays
       {:error, exception} -> raise exception
     end
@@ -6182,17 +6260,17 @@ defmodule Tempo do
         {:members_overlapping, [quote(do: t()), quote(do: t()), quote(do: keyword())],
          quote(do: t()),
          ~s|Tempo.members_overlapping!(~o"{2026-06-15,2026-06-17}", ~o"2026-06-17T10")|,
-         ~s|~o"{2026-06-17/2026-06-17}"|, []},
+         ~s|~o"{2026-06-17}"|, []},
         {:members_outside, [quote(do: t()), quote(do: t()), quote(do: keyword())], quote(do: t()),
          ~s|Tempo.members_outside!(~o"{2026-06-15,2026-06-17}", ~o"2026-06-17T10")|,
-         ~s|~o"{2026-06-15/2026-06-15}"|, []},
+         ~s|~o"{2026-06-15}"|, []},
         {:members_within, [quote(do: t()), quote(do: t()), quote(do: keyword())], quote(do: t()),
          ~s|Tempo.members_within!(~o"{2026-06-15,2026-06-17}", ~o"2026-06-15/2026-06-16")|,
-         ~s|~o"{2026-06-15/2026-06-15}"|, []},
+         ~s|~o"{2026-06-15}"|, []},
         {:members_in_exactly_one, [quote(do: t()), quote(do: t()), quote(do: keyword())],
          quote(do: t()),
          ~s|Tempo.members_in_exactly_one!(~o"{2026-06-15,2026-06-17}", ~o"{2026-06-17,2026-06-19}")|,
-         ~s|~o"{2026-06-15/2026-06-15,2026-06-19/2026-06-19}"|, []},
+         ~s|~o"{2026-06-15,2026-06-19}"|, []},
         {:members, [quote(do: t() | Duration.t()), quote(do: keyword())], quote(do: [t()]),
          ~s|Tempo.members!(~o"{2026-06-15,2026-06-17}")|, ~s|[~o"2026-06-15", ~o"2026-06-17"]|,
          []},

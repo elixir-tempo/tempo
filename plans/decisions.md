@@ -1305,3 +1305,23 @@ Each entry has the same parts: the question, the context it arose in (with what 
   6. Downstream: tempo_holidays' NSW school terms (`lib/tempo/holidays/school_terms/nsw.ex`, the one `Tempo.workdays(:AU, except: public_holidays)`) and its user guide give the holidays where they step; Agenda only selects with `Tempo.workdays(:AU)` and is unchanged. In Tempo, `guides/holidays.md`, `guides/workdays-and-weekends.md`, `guides/selection.md`, `guides/enumeration-semantics.md` and `guides/migration.md` change with it.
 
 * **State.** Built (2.12.0). A selection over a span with no end no longer stops where days off with no end begin, as the struct's did; a filtered stream walks on, so a caller bounds it.
+
+## 126. A member a set operation leaves whole is as written
+
+* **Question.** Every set operation answered a member it did not cut as that member's span: `Tempo.difference/2` of a selection's days less a holiday gave one-day spans, which `inspect/1` shows as days (decision 115) but which are not `==` to the days and write as `2027Y1M25D/2027Y1M25D`. The member-preserving companions (`union/3`, `members_outside/3` and the rest) did the same. How does a set operation answer a member it leaves whole? Found by tempo_holidays porting to decision 125, 2026-12-21: NSW development days came back as spans where 0.6.0 gave days.
+
+* **Context.** The engine placed every value as an anonymous span (`Tempo.Placed`) and lost the value. Decision 105 already keeps a member no exclusion touches as written. The options were (1) every set operation hands back a member it leaves whole as written, only a member it cuts becoming spans; (2) only the member-preserving operations do, the instant-level ones answering spans; (3) as it was, callers converting with `Tempo.to_date/1`, which tempo_holidays declined as a helper around a library gap.
+
+* **Decision (2026-12-21, the user's).** Option (1). Tests that assert what time an operation answers compare by time (`Tempo.equal?/2`, member by member where members matter); tests of this decision compare literally, as doctests do.
+
+* **State.** Built. `Tempo.Placed` carries `written`, the value a span is the whole of, set by `Tempo.Spans.as_placed/1` and kept through `Placed.update_span/2`; `Tempo.Algebra.written/3` gives a result opened at a value's start and closed at its end, on the result's own calendar and zone, as that value with the result's metadata; the member-preserving operations and `union/3` give `Placed.member/1`. A written span left whole stays a span. `test/tempo/set_operations_test.exs` holds it, and fails with either path switched off.
+
+## 127. The holidays-in-workdays call is deprecated, not removed
+
+* **Question.** Decision 125 removed `Tempo.workdays/2`. Published tempo_holidays 0.6.0 requires `ex_tempo ~> 2.10` and calls `Tempo.workdays(:AU, except: holidays)`, and hex will not take a tempo_holidays that requires `~> 2.12` until Tempo 2.12 is published, so a fresh install would break in between. How does 2.12.0 treat the old call?
+
+* **Context.** The options were (1) keep `workdays/2` and `workdays!/2` deprecated, answering the old struct, which the workday functions and `select/3` still take; (2) remove them and retire 0.6.0; (3) call the release 3.0.0.
+
+* **Decision (2026-12-21, the user's).** Option (1), replacing point 4 and the breaking part of point 5 of decision 125: 2.12.0 breaks nothing.
+
+* **State.** Built. `Tempo.workdays/2` and `workdays!/2` carry `@deprecated`, answer `%Tempo.Workdays{}`, and check their options; `Tempo.Select` keeps the struct as a selector, its days off taken out and an endless selection ended where days off with no end begin (`Tempo.Workdays.off_from/1`). `test/tempo/workdays_test.exs` holds what 2.11 wrote. Removal waits for a major release.

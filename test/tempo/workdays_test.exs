@@ -43,6 +43,7 @@ defmodule Tempo.WorkdaysTest do
       assert Tempo.weekends(:AU) == {:ok, ~o"{6,7}K"}
       assert Tempo.weekends(:SA) == {:ok, ~o"{5,6}K"}
       assert Tempo.workdays!(:BR) == ~o"{1..5}K"
+      assert Tempo.weekends!(:BR) == ~o"{6,7}K"
     end
 
     test "a territory that names none is an error" do
@@ -52,6 +53,7 @@ defmodule Tempo.WorkdaysTest do
       end
 
       assert_raise ArgumentError, fn -> Tempo.workdays!("not a territory") end
+      assert_raise ArgumentError, fn -> Tempo.weekends!("not a territory") end
     end
   end
 
@@ -228,5 +230,37 @@ defmodule Tempo.WorkdaysTest do
       assert {:error, %Tempo.ConversionError{reason: :open}} =
                Tempo.next_workday(~o"2026-12-24", :US, except: ~o"R/2026-12-25/P1Y")
     end
+  end
+
+  # Decision 127: what 2.11 wrote still runs. Called through `deprecated/2`,
+  # so the deprecation warning stays out of this build.
+  describe "the deprecated workdays/2" do
+    test "holds the days off, and goes where a territory does" do
+      {:ok, workdays} = deprecated(:workdays, [:AU, [except: holidays()]])
+
+      assert Tempo.next_workday(~o"2027-04-23", workdays) == {:ok, ~o"2027-04-27"}
+      refute Tempo.workday?(~o"2027-04-26", workdays)
+      assert Tempo.count_workdays(~o"2027-04-27/2027-07-02", workdays) == {:ok, 49}
+
+      {:ok, set} = Tempo.select(~o"2027-04-19/2027-04-30", workdays)
+      refute ~o"2027-04-26" in IntervalSet.members(set)
+      assert ~o"2027-04-27" in IntervalSet.members(set)
+    end
+
+    test "an open-ended selection ends where days off with no end begin" do
+      endless = deprecated(:workdays!, [:AU, [except: ~o"2027-04-28/.."]])
+      {:ok, set} = Tempo.select(~o"2027-04-23/..", endless)
+
+      assert Enum.take(set, 6) == weekdays(~D[2027-04-23], ~D[2027-04-27])
+    end
+
+    test "an option it does not take is an error" do
+      assert {:error, %ArgumentError{}} = deprecated(:workdays, [:AU, [holidays: []]])
+      assert_raise ArgumentError, fn -> deprecated(:workdays!, [:AU, [holidays: []]]) end
+    end
+  end
+
+  defp deprecated(function, arguments) do
+    apply(Tempo, function, arguments)
   end
 end

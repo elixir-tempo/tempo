@@ -1060,8 +1060,9 @@ defmodule Tempo.Select do
   @doc """
   The values a selector picks in each span of a base expression, in order:
   a value with no year names its parts, a span with no year is placed in
-  each period it fits, a recurrence gives its occurrences within, a list
-  of integers the days of the month, a list of selectors each of them, and a function is
+  each period it fits, a recurrence gives its occurrences within, a
+  `Tempo.Workdays` its weekdays less its days off, a list of integers the
+  days of the month, a list of selectors each of them, and a function is
   given each period and answers with a selector for it.
   """
   @spec select(Tempo.t(), term(), keyword()) :: {:ok, [Tempo.t()]} | {:error, Exception.t()}
@@ -1080,10 +1081,12 @@ defmodule Tempo.Select do
           qualifications: nil
       }
 
+      ends = ends_at(selector)
+
       picked =
         first
         |> Stream.iterate(&next_of_unit(&1, unit))
-        |> Stream.take_while(&(not is_nil(&1)))
+        |> Stream.take_while(&(not is_nil(&1) and before_end?(&1, ends)))
         |> Stream.flat_map(&picked_in(selector, %{&1 | metadata: base.metadata}, options))
         |> Stream.filter(&(Spans.start_position(&1) >= start))
 
@@ -1115,6 +1118,25 @@ defmodule Tempo.Select do
       {:ok, picked} -> picked
       {:error, exception} -> raise exception
     end
+  end
+
+  # Where a selector picks nothing more, for ever: workdays from days off
+  # with no end, as the deprecated `Tempo.workdays/2` makes them (decision
+  # 127). Nil for one that may pick in any period.
+  defp ends_at(%Workdays{} = workdays) do
+    Workdays.off_from(workdays)
+  end
+
+  defp ends_at(_selector) do
+    nil
+  end
+
+  defp before_end?(_period, nil) do
+    true
+  end
+
+  defp before_end?(period, ends) do
+    Spans.start_position(period) < ends
   end
 
   # The period an endless base is taken in, one at a time: the unit the selector counts in.
@@ -1205,6 +1227,19 @@ defmodule Tempo.Select do
 
   defp apply_selector(%Tempo{form: {kind, members}}, period, options) when kind in [:all, :one] do
     apply_selector(members, period, options)
+  end
+
+  # The workdays the deprecated `Tempo.workdays/2` makes, its days off
+  # among them (decision 127). CLDR numbers a territory's weekdays from
+  # Monday; the period's calendar numbers its days of the week from the day
+  # its weeks begin on.
+  defp apply_selector(%Tempo.Workdays{weekdays: weekdays, except: except}, period, options) do
+    numbered = Enum.map(weekdays, &Tempo.Calendar.day_of_week_from_iso(period.calendar, &1))
+
+    with {:ok, days} <- in_period(period, [day_of_week: numbered], options),
+         {:ok, off} <- days_off(except, period, options) do
+      {:ok, Enum.reject(days, &overlaps_any?(&1, off))}
+    end
   end
 
   # A list answers as a set does, in the order of time and each span once,
@@ -1477,10 +1512,33 @@ defmodule Tempo.Select do
     calendar
   end
 
+  defp days_off(nil, _period, _options) do
+    {:ok, []}
+  end
+
+  defp days_off(except, period, options) do
+    with {:ok, spans} <- Spans.placed(except, Keyword.put(options, :within, period)),
+         {:ok, spans} <- Limit.take(spans, except),
+         do: {:ok, Enum.map(spans, &{:ok, Placed.extent(&1)})}
+  end
+
+  defp overlaps_any?(value, off) do
+    case Spans.extent(value) do
+      {:ok, {start, stop}} ->
+        Enum.any?(off, fn
+          {:ok, {s, e}} when is_integer(s) and is_integer(e) -> s < stop and start < e
+          _ -> false
+        end)
+
+      _ ->
+        false
+    end
+  end
+
   defp not_a_selector(selector) do
     ArgumentError.exception(
       "Tempo.select/3 does not recognise selector #{inspect(selector)}: a selector is a value " <>
-        "with no year, a span or recurrence, a list of days or of selectors, " <>
+        "with no year, a span or recurrence, a Tempo.Workdays, a list of days or of selectors, " <>
         "or a function of the period"
     )
   end

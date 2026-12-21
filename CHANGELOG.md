@@ -2,15 +2,17 @@
 
 ## [v2.12.0] — Unreleased
 
-### Breaking changes
-
-* `Tempo.workdays/1` answers a territory's working week as a day-of-week selector (`~o"{1..5}K"`), with no `:except`; the workday functions take the holidays as `except:` (decision 125).
-
-* `Tempo.Workdays` is no longer public: holidays come off a selection by `Tempo.difference/2`, and any day-of-week selector is a working week.
-
 ### Changed
 
+* `Tempo.workdays/1` answers a territory's working week as a day-of-week selector (`~o"{1..5}K"`); the workday functions take the holidays as `except:` and accept any such selector (decision 125).
+
+* A set operation hands back a member it leaves whole as it was written, so a selection's days less a holiday are still days; only a member it cuts becomes spans (decision 126).
+
 * `Tempo.to_date/1`, `to_time/1`, `to_naive_datetime/1` and `to_datetime/1` take a span of exactly one period, such as a day a recurrence falls on, as the value `inspect/1` shows it as (decision 124).
+
+### Deprecated
+
+* `Tempo.workdays/2` and `workdays!/2` with `:except`: use `Tempo.workdays/1` and give the holidays as `except:` where they are used (decision 127).
 
 ## [v2.11.0] — 2026-12-19
 

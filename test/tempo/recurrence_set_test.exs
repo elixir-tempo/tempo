@@ -30,7 +30,16 @@ defmodule Tempo.RecurrenceSetTest do
   end
 
   defp days(set) do
-    IntervalSet.map(set, &Tempo.to_iso8601!(Interval.from(&1)))
+    IntervalSet.map(set, &day/1)
+  end
+
+  # A member an operation leaves whole is the value as written (decision 126).
+  defp day(%Tempo{form: {:value, _}} = value) do
+    Tempo.to_iso8601!(value)
+  end
+
+  defp day(span) do
+    Tempo.to_iso8601!(Interval.from(span))
   end
 
   defp years({:ok, set}) do

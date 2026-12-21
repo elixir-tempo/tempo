@@ -274,6 +274,22 @@ defmodule Tempo.Workdays do
     stop <= to
   end
 
+  @doc false
+  # Where the days off leave no workday after them, or nil: the earliest
+  # start of days off with no end. A selection by the workdays the
+  # deprecated `Tempo.workdays/2` makes ends there (decision 127).
+  @spec off_from(t()) :: integer() | nil
+  def off_from(%__MODULE__{except: nil}) do
+    nil
+  end
+
+  def off_from(%__MODULE__{except: except}) do
+    except
+    |> endless(1)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.min(fn -> nil end)
+  end
+
   # The extents of the days off that never end in a direction: a span
   # written with an open end; a recurrence with no rule and no end, whose
   # repetitions follow one another (ISO 8601-1 §3.1.1.11) and so leave no

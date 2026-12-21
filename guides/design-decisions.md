@@ -45,7 +45,7 @@ iex> {:ok, with_a_wednesday} = Tempo.union(mondays, ~o"2026-06-10")
 iex> with_a_wednesday
 ...> |> Enum.take(3)
 ...> |> Enum.map(&Tempo.to_iso8601!/1)
-["2026Y6M1D/2026Y6M1D", "2026Y6M8D/2026Y6M8D", "2026Y6M10D/2026Y6M10D"]
+["2026Y6M1D/2026Y6M1D", "2026Y6M8D/2026Y6M8D", "2026Y6M10D"]
 iex> {:error, %Tempo.ConversionError{reason: :unbounded}} =
 ...>   Tempo.intersection(mondays, ~o"R/2026-06-02/P1W/FL2KN")
 ```
@@ -202,7 +202,23 @@ iex> Tempo.add_workdays(~o"2026-07-02", 1, :US, except: ~o"2026-07-03")
 {:ok, ~o"2026Y7M6D"}
 ```
 
-**Why.** Which days of the week are worked and which dates are not are two facts, and Tempo already combines two expressions by set algebra. Every value is then one Tempo prints and reads, and the working week can be any selector a caller writes, a four-day week `~o"{1..4}K"` among them. A span with no end selects to a stream, which no set operation takes, so its holidays are filtered with `Tempo.workday?/3`. The change breaks callers of `workdays/2` and ships in 2.12.0 rather than a major release, as Tempo has very few users yet.
+**Why.** Which days of the week are worked and which dates are not are two facts, and Tempo already combines two expressions by set algebra. Every value is then one Tempo prints and reads, and the working week can be any selector a caller writes, a four-day week `~o"{1..4}K"` among them. A span with no end selects to a stream, which no set operation takes, so its holidays are filtered with `Tempo.workday?/3`. The older call, `workdays/2` with `:except`, is deprecated rather than removed, so code written for 2.11 runs (decision 127).
+
+### A member a set operation leaves whole is as written (decision 126)
+
+**The question.** A selection's days less a holiday came back from `Tempo.difference/2` as one-day spans: shown as days, but not equal to them and written `2027Y1M25D/2027Y1M25D`. How does a set operation answer a member it does not cut?
+
+**The alternatives.** Every operation handing back such a member as written; only the member-preserving ones (`union/3`, `members_outside/3` and the rest) doing so; or spans throughout, converted by the caller.
+
+**Tempo's choice.** The first. A member an operation leaves whole is the member as it was written, with the metadata the operation gives it; a member it cuts is spans.
+
+```elixir
+iex> {:ok, weekdays} = Tempo.select(~o"2027-01-25/2027-01-29", Tempo.workdays(:AU))
+iex> Tempo.difference(weekdays, ~o"2027-01-26")
+{:ok, ~o"{2027Y1M25D,2027Y1M27D,2027Y1M28D,2027Y1M29D}"}
+```
+
+**Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
 
 ### The first day of the week from a locale (decision 119)
 

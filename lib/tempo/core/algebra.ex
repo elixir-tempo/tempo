@@ -23,15 +23,24 @@ defmodule Tempo.Algebra do
   alias Tempo.Scale
   alias Tempo.Spans
 
-  @typedoc "A span placed on a frame: its two positions and the written span they came from."
-  @type positioned :: %{start: integer(), stop: integer(), span: Tempo.t(), side: :a | :b}
+  @typedoc """
+  A span placed on a frame: its two positions, the written span they came
+  from, and the value it is the whole of as written, or nil (decision 126).
+  """
+  @type positioned :: %{
+          start: integer(),
+          stop: integer(),
+          span: Tempo.t(),
+          written: Tempo.t() | nil,
+          side: :a | :b
+        }
 
   @typedoc "A result of the sweep: its positions, the operand ends it opened and closed at, and the members covering it."
   @type result :: %{
           start: integer(),
           stop: integer(),
-          opened: {Tempo.t(), :from | :to},
-          closed: {Tempo.t(), :from | :to},
+          opened: {Tempo.t(), :from | :to, Tempo.t() | nil},
+          closed: {Tempo.t(), :from | :to, Tempo.t() | nil},
           a: Tempo.t() | nil,
           b: Tempo.t() | nil
         }
@@ -134,8 +143,8 @@ defmodule Tempo.Algebra do
     |> in_order()
   end
 
-  defp positioned_at(%Placed{start: start, stop: stop, span: span}, side) do
-    %{start: start, stop: stop, span: span, side: side}
+  defp positioned_at(%Placed{start: start, stop: stop, span: span, written: written}, side) do
+    %{start: start, stop: stop, span: span, written: written, side: side}
   end
 
   defp in_order({:ok, reversed}) do
@@ -733,12 +742,12 @@ defmodule Tempo.Algebra do
   end
 
   defp distinct_at_one_position([only]) do
-    [only.span]
+    [Placed.member(only)]
   end
 
   defp distinct_at_one_position(several) do
     several
-    |> Enum.map(& &1.span)
+    |> Enum.map(&Placed.member/1)
     |> Enum.uniq()
   end
 
@@ -1083,7 +1092,7 @@ defmodule Tempo.Algebra do
   # opens there, else a member's end; the reverse for a result's end.
   defp edge_model(edges, preferred) do
     {_, kind, _, p} = Enum.find(edges, hd(edges), fn {_, kind, _, _} -> kind == preferred end)
-    {p.span, end_kind(kind)}
+    {p.span, end_kind(kind), Map.get(p, :written)}
   end
 
   # An operand's edges, on the side its argument stands.
@@ -1135,11 +1144,36 @@ defmodule Tempo.Algebra do
   member covering the result; `:second`; `:merge`; or a function of the two).
   """
   @spec written(result(), frame(), keyword()) :: Tempo.t()
-  def written(
-        %{start: start, stop: stop, opened: opened, closed: closed} = result,
-        frame,
-        options
-      ) do
+  def written(%{opened: opened, closed: closed} = result, frame, options) do
+    metadata = metadata(result, Keyword.get(options, :metadata, :first))
+    as_written(whole_member(opened, closed, frame), result, frame, metadata)
+  end
+
+  # A result that is one value's whole span, opened at its start and closed
+  # at its end on the result's own frame, is that value as it was written
+  # (decision 126); any other is written as a span.
+  defp whole_member(
+         {span, :from, %Tempo{calendar: calendar, zone: zone} = value},
+         {span, :to, value},
+         %{calendar: calendar, zone: zone}
+       ) do
+    value
+  end
+
+  defp whole_member(_opened, _closed, _frame) do
+    nil
+  end
+
+  defp as_written(%Tempo{} = value, _result, _frame, metadata) do
+    %{value | metadata: metadata}
+  end
+
+  defp as_written(
+         nil,
+         %{start: start, stop: stop, opened: opened, closed: closed},
+         frame,
+         metadata
+       ) do
     from = Spans.at_position(start, model(opened), :start, frame.calendar, frame.zone)
     to = Spans.at_position(stop, model(closed), :end, frame.calendar, frame.zone)
 
@@ -1147,12 +1181,12 @@ defmodule Tempo.Algebra do
       form: {:span, from, to},
       calendar: frame.calendar,
       zone: frame.zone,
-      metadata: metadata(result, Keyword.get(options, :metadata, :first))
+      metadata: metadata
     }
   end
 
   # The operand end at a position: a span's from or to, itself a value.
-  defp model({%Tempo{form: {:span, from, to}}, which}) do
+  defp model({%Tempo{form: {:span, from, to}}, which, _written}) do
     case {which, from, to} do
       {:from, %Tempo{} = value, _} -> value
       {:to, _, %Tempo{} = value} -> value
@@ -1161,7 +1195,7 @@ defmodule Tempo.Algebra do
     end
   end
 
-  defp model({%Tempo{form: {:value, _}} = value, _which}) do
+  defp model({%Tempo{form: {:value, _}} = value, _which, _written}) do
     value
   end
 

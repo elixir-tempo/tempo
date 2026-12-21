@@ -283,4 +283,88 @@ defmodule Tempo.SetOperationsTest do
                ~s(~o"{12M20D/1M5D}")
     end
   end
+
+  # Decision 126: a member an operation leaves whole is handed back as it
+  # was written, so these compare literally; a member it cuts is spans.
+  describe "a member left whole" do
+    setup do
+      {:ok, weekdays} = Tempo.select(~o"2027-01-25/2027-01-29", ~o"{1..5}K")
+      %{weekdays: weekdays}
+    end
+
+    test "is the member as written, by every operation", %{weekdays: weekdays} do
+      monday = ~o"2027-01-25"
+      tuesday = ~o"2027-01-26"
+
+      for {operation, b} <- [
+            difference: tuesday,
+            members_outside: tuesday,
+            intersection: ~o"2027-01",
+            members_overlapping: ~o"2027-01-25T10",
+            members_within: ~o"2027-01-25/2027-01-27",
+            union: ~o"2027-02-01",
+            symmetric_difference: tuesday,
+            members_in_exactly_one: tuesday
+          ] do
+        {:ok, answer} = apply(Tempo, operation, [weekdays, b])
+        [first | _] = IntervalSet.members(answer)
+
+        assert first == monday, "#{operation}: #{inspect(first)}"
+      end
+    end
+
+    test "writes and reads back as it is shown", %{weekdays: weekdays} do
+      {:ok, business_days} = Tempo.difference(weekdays, ~o"2027-01-26")
+
+      assert Tempo.to_iso8601(business_days) ==
+               {:ok, "{2027Y1M25D,2027Y1M27D,2027Y1M28D,2027Y1M29D}"}
+
+      assert Tempo.from_iso8601!(Tempo.to_iso8601!(business_days)) == business_days
+    end
+
+    test "keeps its metadata, and takes the one the option names" do
+      day = Tempo.put_metadata(~o"2027-01-25", %{term: 1})
+      {:ok, set} = IntervalSet.new([day])
+
+      assert Tempo.difference(set, ~o"2027-02") ==
+               {:ok, ~o"{2027-01-25}" |> with_member_metadata(%{term: 1})}
+
+      {:ok, merged} =
+        Tempo.intersection(set, Tempo.put_metadata(~o"2027-01", %{month: 1}), metadata: :merge)
+
+      assert IntervalSet.members(merged) ==
+               [Tempo.put_metadata(~o"2027-01-25", %{term: 1, month: 1})]
+    end
+
+    test "a value of the second operand left whole is as written too" do
+      assert Tempo.intersection(~o"2026", ~o"2026-06-15") == {:ok, ~o"{2026-06-15}"}
+      assert Tempo.union(~o"2026-01", ~o"2026-03") == {:ok, ~o"{2026-01,2026-03}"}
+    end
+
+    test "a member cut is spans" do
+      {:ok, cut} = Tempo.difference(~o"2026-01", ~o"2026-01-15")
+
+      assert Tempo.equal?(cut, ~o"{2026-01-01/2026-01-14,2026-01-16/2026-01-31}")
+      assert Enum.all?(IntervalSet.members(cut), &match?(%Tempo{form: {:span, _, _}}, &1))
+
+      {:ok, trimmed} = Tempo.intersection(~o"2026-06", ~o"2026-06-10/2026-07-10")
+      assert Tempo.equal?(trimmed, ~o"2026-06-10/2026-06-30")
+    end
+
+    test "a written span left whole stays a span" do
+      assert Tempo.difference(~o"2026-06-15/2026-06-15", ~o"2026-07") ==
+               {:ok, ~o"{2026-06-15/2026-06-15}"}
+    end
+
+    test "is the member as written in a stream with no end" do
+      {:ok, fifteenths} = Tempo.select(~o"2026-06-01/..", ~o"15D")
+      {:ok, kept} = Tempo.difference(fifteenths, ~o"2026-07")
+
+      assert Enum.take(kept, 2) == [~o"2026-06-15", ~o"2026-08-15"]
+    end
+  end
+
+  defp with_member_metadata(%Tempo{form: {:all, [member]}} = set, metadata) do
+    %{set | form: {:all, [Tempo.put_metadata(member, metadata)]}}
+  end
 end

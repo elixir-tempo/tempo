@@ -1405,7 +1405,7 @@ defmodule Tempo.Spans do
   @spec as_placed(Tempo.t()) :: {:ok, Placed.t()} | {:error, Exception.t()}
   def as_placed(%Tempo{form: {:value, _units}} = value) do
     with {:ok, {start, stop}} <- extent(value),
-         do: {:ok, Placed.new(span_of(value, stop), {start, stop})}
+         do: {:ok, Placed.of_value(span_of(value, stop), value, {start, stop})}
   end
 
   # The span a value names carries its metadata; its ends are points, and

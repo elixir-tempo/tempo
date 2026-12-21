@@ -11,6 +11,11 @@ defmodule Tempo.Placed do
   # span again. The written span alone crosses to the public layer, through
   # `Tempo.Spans.spans/2`.
   #
+  # `written` is the value the span is the whole of, as it was written,
+  # where the span is a value's one span; a set operation hands back a
+  # member it leaves whole as that value (decision 126). It is nil for any
+  # other span: a written span, an occurrence, a piece of a cut.
+  #
   # An end that is open has no position, `nil`. The positions are what
   # `Tempo.Spans.extent/1` gives the span: a step that builds a span from
   # positions it holds makes the pair from them, and any other asks the
@@ -20,12 +25,13 @@ defmodule Tempo.Placed do
   alias Tempo.Spans
 
   @enforce_keys [:start, :stop, :span]
-  defstruct [:start, :stop, :span]
+  defstruct [:start, :stop, :span, written: nil]
 
   @type t :: %__MODULE__{
           start: Scale.position() | nil,
           stop: Scale.position() | nil,
-          span: Tempo.t()
+          span: Tempo.t(),
+          written: Tempo.t() | nil
         }
 
   @doc "A span at the positions it was built from."
@@ -52,10 +58,30 @@ defmodule Tempo.Placed do
     is_integer(start) and is_integer(stop)
   end
 
-  @doc "The written span, with its metadata changed by a function."
+  @doc "A value's one span at its positions, with the value as it was written."
+  @spec of_value(Tempo.t(), Tempo.t(), Spans.extent()) :: t()
+  def of_value(%Tempo{} = span, %Tempo{} = value, {start, stop}) do
+    %__MODULE__{start: start, stop: stop, span: span, written: value}
+  end
+
+  @doc "The written span, and the value it is the whole of, with its metadata changed by a function."
   @spec update_span(t(), (Tempo.t() -> Tempo.t())) :: t()
-  def update_span(%__MODULE__{span: span} = placed, fun) do
+  def update_span(%__MODULE__{span: span, written: nil} = placed, fun) do
     %{placed | span: fun.(span)}
+  end
+
+  def update_span(%__MODULE__{span: span, written: written} = placed, fun) do
+    %{placed | span: fun.(span), written: fun.(written)}
+  end
+
+  @doc "What a placed span is as a member: the value it is the whole of, else the span."
+  @spec member(t() | map()) :: Tempo.t()
+  def member(%{written: %Tempo{} = written}) do
+    written
+  end
+
+  def member(%{span: span}) do
+    span
   end
 
   @doc "The written spans of placed ones: a list for a list, a stream for a stream."
