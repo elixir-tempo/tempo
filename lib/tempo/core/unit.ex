@@ -480,4 +480,36 @@ defmodule Tempo.Unit do
   def clock_units(units) do
     Enum.filter(units, fn {unit, _} -> clock?(unit) end)
   end
+
+  @doc """
+  A list of whole numbers as a unit's list holds them: each run of three
+  or more in a row as a range, the rest as they are (`[1, 2, 3, 4, 7]` is
+  `[1..4, 7]`).
+  """
+  @spec runs([integer()]) :: [integer() | Range.t()]
+  def runs(numbers) do
+    numbers
+    |> Enum.chunk_while([], &run_on/2, &{:cont, Enum.reverse(&1), []})
+    |> Enum.flat_map(&written_run/1)
+  end
+
+  defp run_on(number, [last | _] = run) when number == last + 1 do
+    {:cont, [number | run]}
+  end
+
+  defp run_on(number, []) do
+    {:cont, [number]}
+  end
+
+  defp run_on(number, run) do
+    {:cont, Enum.reverse(run), [number]}
+  end
+
+  defp written_run([first, _, _ | _] = run) do
+    [first..List.last(run)]
+  end
+
+  defp written_run(run) do
+    run
+  end
 end

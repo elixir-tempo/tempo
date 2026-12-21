@@ -1553,7 +1553,9 @@ defmodule Tempo do
         |> Enum.sort_by(&{&1.start, &1.stop})
         |> Algebra.distinct()
 
-      Algebra.gathered(members, calendar: frame.calendar, zone: frame.zone, metadata: a.metadata)
+      members
+      |> Algebra.gathered(calendar: frame.calendar, zone: frame.zone, metadata: a.metadata)
+      |> narrowed(a, b)
     end
   end
 
@@ -1595,7 +1597,8 @@ defmodule Tempo do
   span ends where the member it comes from ends, so two members that meet
   are two spans; `Tempo.IntervalSet.coalesce/1` joins them. A member that
   lies whole in the answer is the member as it was written: a day stays a
-  day.
+  day. An answer that keeps some entries of one value with a list
+  is that value with its list narrowed (`{1..4,7}K`).
 
   ### Arguments
 
@@ -1652,7 +1655,8 @@ defmodule Tempo do
   second, as spans trimmed to what is left, each carrying the first
   operand's metadata. A span ends where the member it comes from ends. A
   member nothing is taken from is the member as it was written: a day
-  stays a day.
+  stays a day. An answer that keeps some entries of one value with a list
+  is that value with its list narrowed (`{1..4,7}K`).
 
   ### Arguments
 
@@ -1957,7 +1961,7 @@ defmodule Tempo do
         |> Enum.sort_by(&{&1.start, &1.stop})
         |> Enum.map(&in_frame(Placed.member(&1), frame))
 
-      {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
+      narrowed({:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}, a, b)
     end
   end
 
@@ -1978,7 +1982,7 @@ defmodule Tempo do
         |> sweep(pa, pb, frame)
         |> Enum.map(&Algebra.written(&1, frame, options))
 
-      {:ok, set_of(spans, %{a | calendar: frame.calendar, zone: frame.zone})}
+      narrowed({:ok, set_of(spans, %{a | calendar: frame.calendar, zone: frame.zone})}, a, b)
     end
   end
 
@@ -2017,8 +2021,24 @@ defmodule Tempo do
         |> Algebra.whole()
         |> Enum.map(&in_frame(Placed.member(&1), frame))
 
-      {:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}
+      narrowed({:ok, set_of(members, %{a | calendar: frame.calendar, zone: frame.zone})}, a, b)
     end
+  end
+
+  # A bounded answer whose members are each a whole entry of one operand's
+  # value with a list is that value with its list narrowed (decision 129).
+  defp narrowed({:ok, %__MODULE__{form: {:all, [_ | _] = members}}} = answer, a, b) do
+    value = Algebra.narrowed(members, [a, b])
+
+    if is_nil(value) do
+      answer
+    else
+      {:ok, value}
+    end
+  end
+
+  defp narrowed(answer, _a, _b) do
+    answer
   end
 
   # ── Relations and predicates ──────────────────────────────────────────

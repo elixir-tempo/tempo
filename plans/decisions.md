@@ -1335,3 +1335,15 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-21, the user's request; the form Claude's).** Option (1): `Tempo.RecurrenceSet.drop_when(~o"…", falls_on: ~o"…", matching: [:substitute])`, `Tempo.to_calendar!(~o"…", Calendrical.Hebrew)`, and a set holding one as `Tempo.RecurrenceSet.new!([…], except: […])`. Evaluated, each is the value shown. Metadata is not shown, as for every `~o` value. A set made unwritable another way, by hand, is still its struct.
 
 * **State.** Built in `lib/tempo/protocol/inspect.ex`; `test/tempo/inspect_test.exs` holds each form and reads it back.
+
+## 129. A value with a list, cut by a set operation, is that value narrowed
+
+* **Question.** `Tempo.difference(~o"{1..7}K", ~o"{5,6}K")` gave five values, `~o"{1K,2K,3K,4K,7K}"`, where `Tempo.workdays(:SA)` gives one, `~o"{1..4,7}K"`: equal in time, not `==`. A set operation reads a value with a list as its entries, and decision 126 hands each back whole. What does an operation answer when it keeps some entries of one such value?
+
+* **Context.** A span an operation cuts is handed back with its ends moved. The options were (1) the value with its list narrowed to the entries kept, when every member of the answer is a whole entry of one operand's value with a list; (2) the entries one by one, as before.
+
+* **Decision (2026-12-21, the user's).** Option (1), for every bounded set operation and either operand. Every entry kept is the value as written; some kept are written with runs of three or more as a range, as `workdays/1` writes its days (`Tempo.Unit.runs/1`, now shared). An answer holding a piece of an entry, or a member of no one such value, is a set as before, and so is one whose members carry different metadata.
+
+* **Found with it.** A result opened by two members at one position, the year and January in `intersection(~o"2026", ~o"2026Y{1,3}M")`, was judged whole by one edge only and written `2026Y/1M`; every edge opening and closing a result is now kept (`openers`, `closers`), so January is January (decision 126 made whole).
+
+* **State.** Built: `Tempo.Algebra.narrowed/2`, applied to each bounded answer in `Tempo`. `test/tempo/set_operations_test.exs` holds it, and fails with either change taken out.

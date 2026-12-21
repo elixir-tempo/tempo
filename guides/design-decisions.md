@@ -220,6 +220,23 @@ iex> Tempo.difference(weekdays, ~o"2027-01-26")
 
 **Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
 
+### A value with a list, cut by a set operation, is that value narrowed (decision 129)
+
+**The question.** A set operation reads `~o"{1..7}K"` as seven days. What does it answer when it takes some of them away?
+
+**The alternatives.** The value with its list narrowed to what is kept, or the days kept one by one.
+
+**Tempo's choice.** The value narrowed, when every member of the answer is a whole entry of one operand's value with a list. A cut span is handed back with its ends moved; a cut list is handed back with entries taken out.
+
+```elixir
+iex> Tempo.difference(~o"{1..7}K", ~o"{5,6}K")
+{:ok, ~o"{1..4,7}K"}
+iex> Tempo.difference!(~o"{1..7}K", Tempo.weekends!(:SA)) == Tempo.workdays!(:SA)
+true
+```
+
+**Why.** Composition: the working week is the week less the weekend, and the algebra gives exactly the value `Tempo.workdays/1` gives.
+
 ### A conditional member is shown as the call that builds it (decision 128)
 
 **The question.** A member kept, moved or dropped by the other members of its set has no ISO 8601 text. How does `inspect/1` show it, and a set holding it?

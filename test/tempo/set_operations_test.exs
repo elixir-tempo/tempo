@@ -373,8 +373,8 @@ defmodule Tempo.SetOperationsTest do
   # cycle's end, Sunday's and Monday's, stay two.
   describe "on a cycle" do
     test "the days of a week less some of them are the days left" do
-      assert Tempo.difference(~o"{1..7}K", ~o"{5,6}K") == {:ok, ~o"{1K,2K,3K,4K,7K}"}
-      assert Tempo.difference(~o"{1..7}K", ~o"{3}K") == {:ok, ~o"{1K,2K,4K,5K,6K,7K}"}
+      assert Tempo.difference(~o"{1..7}K", ~o"{5,6}K") == {:ok, ~o"{1..4,7}K"}
+      assert Tempo.difference(~o"{1..7}K", ~o"{3}K") == {:ok, ~o"{1,2,4..7}K"}
       assert Tempo.union(~o"7K", ~o"1K") == {:ok, ~o"{1K,7K}"}
     end
 
@@ -382,6 +382,39 @@ defmodule Tempo.SetOperationsTest do
       assert Tempo.union(~o"12M/2M", ~o"6M") == {:ok, ~o"{6M,12M/2M}"}
       assert Tempo.intersection(~o"12M/2M", ~o"11M/1M") == {:ok, ~o"{12M/1M}"}
       assert Tempo.union(~o"T22H/T2H", ~o"T1H/T3H") == {:ok, ~o"{T1H/T3H,T22H/T2H}"}
+    end
+  end
+
+  # Decision 129: a result whose members are each a whole entry of one
+  # operand's value with a list is that value with its list narrowed, as a
+  # span cut is the span with its ends moved.
+  describe "a value with a list" do
+    test "less some of its entries is the value with the rest" do
+      assert Tempo.difference(~o"2026Y{1..12}M", ~o"2026Y{6,7}M") ==
+               {:ok, ~o"2026Y{1..5,8..12}M"}
+
+      assert Tempo.members_outside(~o"2026Y{1..4}M", ~o"2026-02-10") == {:ok, ~o"2026Y{1,3,4}M"}
+    end
+
+    test "is the working week, less the weekend" do
+      assert Tempo.difference!(~o"{1..7}K", Tempo.weekends!(:SA)) == Tempo.workdays!(:SA)
+      assert Tempo.difference!(~o"{1..7}K", Tempo.weekends!(:AU)) == Tempo.workdays!(:AU)
+    end
+
+    test "is the value of either operand whose entries the answer holds" do
+      assert Tempo.intersection(~o"2026", ~o"2026Y{1,3}M") == {:ok, ~o"2026Y{1,3}M"}
+      assert Tempo.union(~o"{1..3}K", ~o"2K") == {:ok, ~o"{1..3}K"}
+    end
+
+    test "keeps its written list when every entry is kept" do
+      assert Tempo.union(~o"{1,2,3}K", ~o"2K") == {:ok, ~o"{1,2,3}K"}
+    end
+
+    test "is a set where the answer holds a member of no one such value, or a piece of one" do
+      assert Tempo.union(~o"{1..3}K", ~o"5K") == {:ok, ~o"{1K,2K,3K,5K}"}
+
+      {:ok, cut} = Tempo.difference(~o"2026Y{1..3}M", ~o"2026-02-10")
+      assert [_, _, _, _] = IntervalSet.members(cut)
     end
   end
 end

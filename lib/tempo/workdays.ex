@@ -8,7 +8,7 @@ defmodule Tempo.Workdays do
   # used, so this struct is never handed back (decision 125).
 
   alias Tempo.Children
-  alias Tempo.{ConversionError, Duration, Select, Shift, Spans, Territory}
+  alias Tempo.{ConversionError, Duration, Select, Shift, Spans, Territory, Unit}
 
   @conventions [
     :following,
@@ -91,36 +91,10 @@ defmodule Tempo.Workdays do
         workdays
         |> Map.fetch!(which)
         |> Enum.sort()
-        |> runs()
+        |> Unit.runs()
 
       {:ok, %Tempo{form: {:value, [day_of_week: days]}}}
     end
-  end
-
-  defp runs(days) do
-    days
-    |> Enum.chunk_while([], &run_on/2, &{:cont, Enum.reverse(&1), []})
-    |> Enum.flat_map(&written_run/1)
-  end
-
-  defp run_on(day, [last | _] = run) when day == last + 1 do
-    {:cont, [day | run]}
-  end
-
-  defp run_on(day, []) do
-    {:cont, [day]}
-  end
-
-  defp run_on(day, run) do
-    {:cont, Enum.reverse(run), [day]}
-  end
-
-  defp written_run([first, _, _ | _] = run) do
-    [first..List.last(run)]
-  end
-
-  defp written_run(run) do
-    run
   end
 
   # The days a selector of the days of the week names, numbered from Monday:

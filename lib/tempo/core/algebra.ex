@@ -22,6 +22,7 @@ defmodule Tempo.Algebra do
   alias Tempo.Placed
   alias Tempo.Scale
   alias Tempo.Spans
+  alias Tempo.Unit
 
   @typedoc """
   A span placed on a frame: its two positions, the written span they came
@@ -840,6 +841,7 @@ defmodule Tempo.Algebra do
           opened = %{
             start: position,
             opened: edge_model(edges, :open),
+            openers: edge_models(edges, :open),
             opened_at_cut: at_cut?(edges, :open),
             a: List.first(covering.a),
             b: List.first(covering.b)
@@ -851,6 +853,7 @@ defmodule Tempo.Algebra do
           closed = %{
             stop: position,
             closed: edge_model(edges, :close),
+            closers: edge_models(edges, :close),
             closed_at_cut: at_cut?(edges, :close)
           }
 
@@ -873,11 +876,17 @@ defmodule Tempo.Algebra do
   # and the rest credited to the members covering it now.
   defp recredited(out, open, covering, position, edges) do
     if member_ended?(open, covering) do
-      closed = Map.merge(open, %{stop: position, closed: edge_model(edges, :close)})
+      closed =
+        Map.merge(open, %{
+          stop: position,
+          closed: edge_model(edges, :close),
+          closers: edge_models(edges, :close)
+        })
 
       reopened = %{
         start: position,
         opened: edge_model(edges, :open),
+        openers: edge_models(edges, :open),
         a: List.first(covering.a),
         b: List.first(covering.b)
       }
@@ -1029,6 +1038,7 @@ defmodule Tempo.Algebra do
     opened = %{
       start: position,
       opened: edge_model(edges, :open),
+      openers: edge_models(edges, :open),
       a: List.first(state.covering.a),
       b: List.first(state.covering.b)
     }
@@ -1043,7 +1053,13 @@ defmodule Tempo.Algebra do
   end
 
   defp turned(%{open: %{} = open} = state, false, position, edges) do
-    result = Map.merge(open, %{stop: position, closed: edge_model(edges, :close)})
+    result =
+      Map.merge(open, %{
+        stop: position,
+        closed: edge_model(edges, :close),
+        closers: edge_models(edges, :close)
+      })
+
     {[result], %{state | open: nil}}
   end
 
@@ -1101,6 +1117,14 @@ defmodule Tempo.Algebra do
     {p.span, end_kind(kind), Map.get(p, :written)}
   end
 
+  # The models of every edge of a kind at a position: a result opened or
+  # closed there by several members is the whole of any one of them.
+  defp edge_models(edges, kind) do
+    for {_, ^kind, _, p} <- edges do
+      {p.span, end_kind(kind), Map.get(p, :written)}
+    end
+  end
+
   # An operand's edges, on the side its argument stands.
   defp edges(positioned, side) do
     Enum.flat_map(positioned, fn p ->
@@ -1148,11 +1172,115 @@ defmodule Tempo.Algebra do
 
     case {first, last} do
       {%{} = first, %{} = last} when first != last ->
-        wrapped = %{last | stop: first.stop + length, closed: first.closed}
+        wrapped = %{
+          last
+          | stop: first.stop + length,
+            closed: first.closed,
+            closers: Map.get(first, :closers, [])
+        }
+
         (results -- [first, last]) ++ [wrapped]
 
       _ ->
         results
+    end
+  end
+
+  # ── A value with a list, narrowed ─────────────────────────────────────
+
+  @doc """
+  A result whose members are each a whole entry of one operand's value with
+  a list, as that value with its list narrowed to them: the week less Friday
+  and Saturday is `{1..4,7}K`, not five days (decision 129). Nil when the
+  members are not all entries of one such value.
+  """
+  @spec narrowed([Tempo.t()], [Tempo.t()]) :: Tempo.t() | nil
+  def narrowed([_ | _] = members, operands) do
+    Enum.find_value(operands, &narrowed_to(members, &1))
+  end
+
+  def narrowed(_members, _operands) do
+    nil
+  end
+
+  defp narrowed_to(members, %Tempo{form: {:value, units}} = value) do
+    case listed_unit(units) do
+      {:ok, unit, entries} -> narrowed_entries(members, value, unit, entries)
+      :none -> nil
+    end
+  end
+
+  defp narrowed_to(_members, _operand) do
+    nil
+  end
+
+  # The one unit of a value held as a list, and its entries; none for a
+  # value with no list, or a list in more than one unit.
+  defp listed_unit(units) do
+    case Enum.filter(units, fn {_unit, held} -> is_list(held) end) do
+      [{unit, held}] -> entries_of(unit, held)
+      _none_or_several -> :none
+    end
+  end
+
+  defp entries_of(unit, held) do
+    entries = Enum.flat_map(held, &entry_numbers/1)
+
+    if Enum.all?(entries, &is_integer/1) do
+      {:ok, unit, entries}
+    else
+      :none
+    end
+  end
+
+  defp entry_numbers(%Range{} = range) do
+    Enum.to_list(range)
+  end
+
+  defp entry_numbers(entry) do
+    [entry]
+  end
+
+  defp narrowed_entries(members, value, unit, entries) do
+    numbers = Enum.map(members, &entry_number(&1, value, unit))
+    metadata = Enum.uniq(Enum.map(members, & &1.metadata))
+
+    case {Enum.all?(numbers, &(&1 in entries)), metadata} do
+      {true, [metadata]} -> narrowed_value(value, unit, entries, numbers, metadata)
+      _not_entries -> nil
+    end
+  end
+
+  # The number a member holds where the value holds its list, when it is
+  # the value at that one number; nil otherwise.
+  defp entry_number(%Tempo{form: {:value, member_units}} = member, value, unit) do
+    held = Keyword.get(member_units, unit)
+
+    if is_integer(held) and alike?(member, value) and
+         Keyword.delete(member_units, unit) == Keyword.delete(elem(value.form, 1), unit) do
+      held
+    end
+  end
+
+  defp entry_number(_member, _value, _unit) do
+    nil
+  end
+
+  defp alike?(member, value) do
+    {member.calendar, member.zone, member.shift, member.qualifications} ==
+      {value.calendar, value.zone, value.shift, value.qualifications}
+  end
+
+  # Every entry kept is the value as written.
+  defp narrowed_value(value, unit, entries, numbers, metadata) do
+    kept = Enum.filter(entries, &(&1 in numbers))
+
+    if kept == entries do
+      %{value | metadata: metadata}
+    else
+      {:value, units} = value.form
+      units = List.keyreplace(units, unit, 0, {unit, Unit.runs(kept)})
+      %{value | form: {:value, units}, metadata: metadata}
     end
   end
 
@@ -1167,13 +1295,22 @@ defmodule Tempo.Algebra do
   @spec written(result(), frame(), keyword()) :: Tempo.t()
   def written(%{opened: opened, closed: closed} = result, frame, options) do
     metadata = metadata(result, Keyword.get(options, :metadata, :first))
-    as_written(whole_member(opened, closed, frame), result, frame, metadata)
+    openers = Map.get(result, :openers, [opened])
+    closers = Map.get(result, :closers, [closed])
+    as_written(whole_member(openers, closers, frame), result, frame, metadata)
   end
 
   # A result that is one value's whole span, opened at its start and closed
   # at its end on the result's own frame, is that value as it was written
-  # (decision 126); any other is written as a span.
-  defp whole_member(
+  # (decision 126); any other is written as a span. Where several members
+  # open or close a result, any one opened and closed there is it.
+  defp whole_member(openers, closers, frame) do
+    Enum.find_value(openers, fn opener ->
+      Enum.find_value(closers, &whole_of(opener, &1, frame))
+    end)
+  end
+
+  defp whole_of(
          {span, :from, %Tempo{calendar: calendar, zone: zone} = value},
          {span, :to, value},
          %{calendar: calendar, zone: zone}
@@ -1181,7 +1318,7 @@ defmodule Tempo.Algebra do
     value
   end
 
-  defp whole_member(_opened, _closed, _frame) do
+  defp whole_of(_opener, _closer, _frame) do
     nil
   end
 

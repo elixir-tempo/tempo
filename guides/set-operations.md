@@ -87,7 +87,7 @@ iex> Tempo.IntervalSet.count(set)
 1
 ```
 
-The result's ends are written to the day: each end of a result is written at the resolution of the operand end that stands there. A member an operation leaves whole is handed back as it was written, so the day here is `~o"2022Y6M15D"` itself and a selection's days less a holiday are still days; only a member the operation cuts becomes spans (decision 126).
+The result's ends are written to the day: each end of a result is written at the resolution of the operand end that stands there. A member an operation leaves whole is handed back as it was written, so the day here is `~o"2022Y6M15D"` itself and a selection's days less a holiday are still days; only a member the operation cuts becomes spans (decision 126). A value with a list is read as its entries, and an answer that keeps some of them is that value with its list narrowed: `Tempo.difference(~o"{1..7}K", ~o"{5,6}K")` is `{:ok, ~o"{1..4,7}K"}` (decision 129).
 
 ### 1.2. Timezone — compare on the one time line, inherit the first operand's zone
 

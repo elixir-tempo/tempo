@@ -6,11 +6,15 @@
 
 * `inspect/1` shows a conditional member, and a set holding one, as the call that builds it (`Tempo.RecurrenceSet.drop_when(~o"…", …)`) where it showed the struct; it reads back as the value (decision 128).
 
+* A set operation that keeps some entries of one value with a list answers that value narrowed: the week less Friday and Saturday is `~o"{1..4,7}K"`, `==` to `Tempo.workdays!(:SA)` (decision 129).
+
 ### Fixed
 
 * `Tempo.select/2` by a span of days of the week (`~o"2K/4K"`, `~o"7K/1K"`) selected nothing; it is placed in each week, running on into the next where it wraps, its ends written as week dates.
 
-* A set operation over a cycle joined two results that only met at the cycle's end into one span: the week less Friday and Saturday gave `~o"{2K,3K,4K,7K/1K}"`, now `~o"{1K,2K,3K,4K,7K}"`.
+* A set operation over a cycle joined two results that only met at the cycle's end into one span: the week less Friday and Saturday gave `~o"{2K,3K,4K,7K/1K}"`.
+
+* A member opened at the same position as another, January in `Tempo.intersection(~o"2026", ~o"2026Y{1,3}M")`, was written as a span (`2026Y/1M`) rather than as written.
 
 ## [v2.12.0] — 2026-12-21
 
