@@ -1,6 +1,6 @@
 # Changelog
 
-## [v2.12.0] — Unreleased
+## [v2.12.0] — 2026-12-21
 
 ### Changed
 
@@ -12,7 +12,7 @@
 
 ### Deprecated
 
-* `Tempo.workdays/2` and `workdays!/2` with `:except`: use `Tempo.workdays/1` and give the holidays as `except:` where they are used (decision 127).
+* `Tempo.workdays/2` and `workdays!/2` with `:except`: use `Tempo.workdays/1` and give the holidays as `except:` where they are used (decision 127). The `Tempo.Workdays` struct they return is no longer documented.
 
 ## [v2.11.0] — 2026-12-19
 
