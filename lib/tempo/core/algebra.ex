@@ -1191,12 +1191,14 @@ defmodule Tempo.Algebra do
   @doc """
   A result whose members are each a whole entry of one operand's value with
   a list, as that value with its list narrowed to them: the week less Friday
-  and Saturday is `{1..4,7}K`, not five days (decision 129). Nil when the
-  members are not all entries of one such value.
+  and Saturday is `{1..4,7}K`, not five days (decision 129). Where no
+  operand holds them so, members that are values alike in all but one unit
+  are one value with a list in it: June and August of 2026 are `2026Y{6,8}M`
+  (decision 134). Nil when the members are neither.
   """
   @spec narrowed([Tempo.t()], [Tempo.t()]) :: Tempo.t() | nil
   def narrowed([_ | _] = members, operands) do
-    Enum.find_value(operands, &narrowed_to(members, &1))
+    Enum.find_value(operands, &narrowed_to(members, &1)) || gathered(members)
   end
 
   def narrowed(_members, _operands) do
@@ -1269,6 +1271,71 @@ defmodule Tempo.Algebra do
   defp alike?(member, value) do
     {member.calendar, member.zone, member.shift, member.qualifications} ==
       {value.calendar, value.zone, value.shift, value.qualifications}
+  end
+
+  # Two or more plain values, alike in their units, calendar, zone, shift,
+  # qualifications and metadata, that differ in one unit whose numbers rise
+  # in the members' order, are the first with that unit's list.
+  defp gathered([%Tempo{form: {:value, units}} = first, _ | _] = members) do
+    keys = Keyword.keys(units)
+
+    if Enum.all?(members, &like?(&1, first, keys)) do
+      gathered_in(members, first, differing(members, keys))
+    end
+  end
+
+  defp gathered(_members) do
+    nil
+  end
+
+  defp like?(%Tempo{form: {:value, units}} = member, first, keys) do
+    Keyword.keys(units) == keys and Unit.plain?(units) and Unit.concrete?(units) and
+      alike?(member, first) and member.metadata == first.metadata
+  end
+
+  defp like?(_member, _first, _keys) do
+    false
+  end
+
+  defp differing(members, keys) do
+    Enum.filter(keys, &varies?(members, &1))
+  end
+
+  defp varies?(members, key) do
+    members
+    |> Enum.map(&unit_of(&1, key))
+    |> Enum.uniq()
+    |> several?()
+  end
+
+  defp several?([_, _ | _]) do
+    true
+  end
+
+  defp several?(_one) do
+    false
+  end
+
+  defp gathered_in(members, %Tempo{form: {:value, units}} = first, [unit]) do
+    numbers = Enum.map(members, &unit_of(&1, unit))
+
+    if is_integer(hd(numbers)) and rising?(numbers) do
+      %{first | form: {:value, List.keyreplace(units, unit, 0, {unit, Unit.runs(numbers)})}}
+    end
+  end
+
+  defp gathered_in(_members, _first, _differing) do
+    nil
+  end
+
+  defp unit_of(%Tempo{form: {:value, units}}, unit) do
+    Keyword.fetch!(units, unit)
+  end
+
+  defp rising?(numbers) do
+    numbers
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.all?(fn [a, b] -> a < b end)
   end
 
   # Every entry kept is the value as written.

@@ -1472,6 +1472,8 @@ defmodule Tempo do
   own metadata, in order of start. A member both hold, the same in its span,
   its form and its metadata, is one member; two members that cover one time
   otherwise stay two, and `Tempo.IntervalSet.coalesce/1` merges them.
+  Members that are values alike in all but one unit are one value with a
+  list in it: January and March of 2026 are `~o"2026Y{1,3}M"`.
 
   ### Arguments
 
@@ -1516,6 +1518,10 @@ defmodule Tempo do
   * `{:ok, set}`, a `t:t/0` of the `:all` form, with no last member where
     the answer has no end.
 
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
+
   * `{:error, %Tempo.FrameError{}}` when the operands share no frame: one
     zoned and one not, one with a year and one without and no window where
     the operation needs one, two with no year on different cycles.
@@ -1528,7 +1534,7 @@ defmodule Tempo do
   ### Examples
 
       iex> Tempo.union(~o"2026-01", ~o"2026-03")
-      {:ok, ~o"{2026-01,2026-03}"}
+      {:ok, ~o"2026Y{1,3}M"}
 
       iex> {:ok, every_week_and_a_day} = Tempo.union(~o"R/2026-06-01/P1W", ~o"2026-06-10")
       iex> Tempo.bounded?(every_week_and_a_day)
@@ -1612,7 +1618,9 @@ defmodule Tempo do
   are two spans; `Tempo.IntervalSet.coalesce/1` joins them. A member that
   lies whole in the answer is the member as it was written: a day stays a
   day. An answer that keeps some entries of one value with a list
-  is that value with its list narrowed (`{1..4,7}K`). A cut span has its
+  is that value with its list narrowed (`{1..4,7}K`), and one whose
+  members are values alike in all but one unit is one value with a list
+  in it (`2026Y{1,3}M`). A cut span has its
   two ends written to one resolution: the 1st through the 14th.
 
   ### Arguments
@@ -1636,6 +1644,10 @@ defmodule Tempo do
   ### Returns
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form, empty when nothing is shared.
+
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
 
   * `{:error, exception}` as for `union/3`.
 
@@ -1671,7 +1683,9 @@ defmodule Tempo do
   operand's metadata. A span ends where the member it comes from ends. A
   member nothing is taken from is the member as it was written: a day
   stays a day. An answer that keeps some entries of one value with a list
-  is that value with its list narrowed (`{1..4,7}K`). A cut span has its
+  is that value with its list narrowed (`{1..4,7}K`), and one whose
+  members are values alike in all but one unit is one value with a list
+  in it (`2026Y{1,3}M`). A cut span has its
   two ends written to one resolution: the 1st through the 14th.
 
   ### Arguments
@@ -1695,6 +1709,10 @@ defmodule Tempo do
   ### Returns
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
+
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
 
   * `{:error, exception}` as for `union/3`.
 
@@ -1769,6 +1787,10 @@ defmodule Tempo do
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
 
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
+
   * `{:error, exception}` as for `union/3`.
 
   ### Examples
@@ -1803,6 +1825,10 @@ defmodule Tempo do
   ### Returns
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
+
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
 
   * `{:error, exception}` as for `union/3`, and a `Tempo.ConversionError`
     with `:unbounded` when no window is given.
@@ -1852,6 +1878,10 @@ defmodule Tempo do
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
 
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
+
   * `{:error, exception}` as for `union/3`.
 
   ### Examples
@@ -1883,6 +1913,10 @@ defmodule Tempo do
   ### Returns
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
+
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
 
   * `{:error, exception}` as for `union/3`.
 
@@ -1919,6 +1953,10 @@ defmodule Tempo do
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
 
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
+
   * `{:error, exception}` as for `union/3`.
 
   ### Examples
@@ -1929,7 +1967,7 @@ defmodule Tempo do
       iex> free = ~o"{2027-04-01/2027-04-24,2027-04-26/2027-04-30}"
       iex> {:ok, weeks} = Tempo.select(~o"2027-04", ~o"{1..-1}W")
       iex> Tempo.members_within(weeks, free)
-      {:ok, ~o"{2027Y4M2W,2027Y4M3W}"}
+      {:ok, ~o"2027Y4M{2,3}W"}
 
   """
   @spec members_within(t(), t(), keyword()) :: {:ok, t()} | {:error, error()}
@@ -1955,12 +1993,16 @@ defmodule Tempo do
 
   * `{:ok, set}`, a `t:t/0` of the `:all` form.
 
+  * `{:ok, value}`, one value with a list where every member of the answer
+    is a value alike in all but one unit (`~o"2026Y{1,3}M"`), or is a whole
+    entry of an operand's value with a list (decisions 129 and 134).
+
   * `{:error, exception}` as for `union/3`.
 
   ### Examples
 
       iex> Tempo.members_in_exactly_one(~o"2020", ~o"2022")
-      {:ok, ~o"{2020,2022}"}
+      {:ok, ~o"{2020,2022}Y"}
 
       iex> Tempo.members_in_exactly_one(~o"2026-01/2026-06", ~o"2026-04/2026-09")
       {:ok, ~o"{}"}
@@ -2042,7 +2084,9 @@ defmodule Tempo do
   end
 
   # A bounded answer whose members are each a whole entry of one operand's
-  # value with a list is that value with its list narrowed (decision 129).
+  # value with a list is that value with its list narrowed (decision 129);
+  # one whose members are values alike in all but one unit is one value
+  # with a list in it (decision 134).
   defp narrowed({:ok, %__MODULE__{form: {:all, [_ | _] = members}}} = answer, a, b) do
     value = Algebra.narrowed(members, [a, b])
 
@@ -6321,7 +6365,7 @@ defmodule Tempo do
         {:members_in_exactly_one, [quote(do: t()), quote(do: t()), quote(do: keyword())],
          quote(do: t()),
          ~s|Tempo.members_in_exactly_one!(~o"{2026-06-15,2026-06-17}", ~o"{2026-06-17,2026-06-19}")|,
-         ~s|~o"{2026-06-15,2026-06-19}"|, []},
+         ~s|~o"2026Y6M{15,19}D"|, []},
         {:members, [quote(do: t() | Duration.t()), quote(do: keyword())], quote(do: [t()]),
          ~s|Tempo.members!(~o"{2026-06-15,2026-06-17}")|, ~s|[~o"2026-06-15", ~o"2026-06-17"]|,
          []},

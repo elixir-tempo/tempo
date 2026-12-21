@@ -317,7 +317,7 @@ defmodule Tempo.SetOperationsTest do
       {:ok, business_days} = Tempo.difference(weekdays, ~o"2027-01-26")
 
       assert Tempo.to_iso8601(business_days) ==
-               {:ok, "{2027Y1M25D,2027Y1M27D,2027Y1M28D,2027Y1M29D}"}
+               {:ok, "2027Y1M{25,27..29}D"}
 
       assert Tempo.from_iso8601!(Tempo.to_iso8601!(business_days)) == business_days
     end
@@ -338,7 +338,7 @@ defmodule Tempo.SetOperationsTest do
 
     test "a value of the second operand left whole is as written too" do
       assert Tempo.intersection(~o"2026", ~o"2026-06-15") == {:ok, ~o"{2026-06-15}"}
-      assert Tempo.union(~o"2026-01", ~o"2026-03") == {:ok, ~o"{2026-01,2026-03}"}
+      assert Tempo.union(~o"2026-01", ~o"2026-03") == {:ok, ~o"2026Y{1,3}M"}
     end
 
     test "a member cut is spans" do
@@ -375,7 +375,7 @@ defmodule Tempo.SetOperationsTest do
     test "the days of a week less some of them are the days left" do
       assert Tempo.difference(~o"{1..7}K", ~o"{5,6}K") == {:ok, ~o"{1..4,7}K"}
       assert Tempo.difference(~o"{1..7}K", ~o"{3}K") == {:ok, ~o"{1,2,4..7}K"}
-      assert Tempo.union(~o"7K", ~o"1K") == {:ok, ~o"{1K,7K}"}
+      assert Tempo.union(~o"7K", ~o"1K") == {:ok, ~o"{1,7}K"}
     end
 
     test "a span through the cycle's end is still one span" do
@@ -410,11 +410,69 @@ defmodule Tempo.SetOperationsTest do
       assert Tempo.union(~o"{1,2,3}K", ~o"2K") == {:ok, ~o"{1,2,3}K"}
     end
 
-    test "is a set where the answer holds a member of no one such value, or a piece of one" do
-      assert Tempo.union(~o"{1..3}K", ~o"5K") == {:ok, ~o"{1K,2K,3K,5K}"}
+    test "is a set where the answer holds a member unlike the others, or a piece of one" do
+      assert Tempo.union(~o"{1..3}K", ~o"5KT9H") == {:ok, ~o"{1K,2K,3K,5KT9H}"}
+      assert Tempo.union(~o"{1..3}K", ~o"6K/7K") == {:ok, ~o"{1K,2K,3K,6K/7K}"}
 
       {:ok, cut} = Tempo.difference(~o"2026Y{1..3}M", ~o"2026-02-10")
       assert [_, _, _, _] = IntervalSet.members(cut)
+    end
+  end
+
+  # Decision 134: an answer whose members are values alike in all but one
+  # unit is one value with a list in that unit.
+  describe "values alike in all but one unit" do
+    test "are one value with a list in it" do
+      assert Tempo.union(~o"2026-06", ~o"2026-08") == {:ok, ~o"2026Y{6,8}M"}
+      assert Tempo.union(~o"2026", ~o"2028") == {:ok, ~o"{2026,2028}Y"}
+      assert Tempo.union(~o"2026-06", ~o"2027-06") == {:ok, ~o"{2026,2027}Y6M"}
+      assert Tempo.union(~o"T09", ~o"T17") == {:ok, ~o"T{9,17}H"}
+
+      assert Tempo.union(~o"2026-06[Europe/Paris]", ~o"2026-08[Europe/Paris]") ==
+               {:ok, ~o"2026Y{6,8}M[Europe/Paris]"}
+    end
+
+    test "write a run of three or more as a range" do
+      assert Tempo.union(~o"{2026-06-15,2026-06-17}", ~o"2026-06-16") ==
+               {:ok, ~o"2026Y6M{15..17}D"}
+
+      assert Tempo.union(~o"{1K,2K,3K}", ~o"{4K,5K}") == {:ok, Tempo.workdays!(:AU)}
+    end
+
+    test "are so for every set operation" do
+      months = ~o"{2026-06,2026-08,2026-10}"
+
+      assert Tempo.intersection(months, ~o"2026") == {:ok, ~o"2026Y{6,8,10}M"}
+      assert Tempo.difference(months, ~o"2026-08") == {:ok, ~o"2026Y{6,10}M"}
+      assert Tempo.symmetric_difference(~o"{1..3}K", ~o"{2..5}K") == {:ok, ~o"{1,4,5}K"}
+      assert Tempo.complement(~o"{2,4,6}K", within: ~o"{1..7}K") == {:ok, ~o"{1,3,5,7}K"}
+
+      assert Tempo.members_overlapping(months, ~o"2026-07/2026-12") ==
+               {:ok, ~o"2026Y{8,10}M"}
+    end
+
+    test "cover the time the set did" do
+      {:ok, gathered} = Tempo.union(~o"2026-06", ~o"2026-08")
+
+      assert Tempo.equal?(gathered, ~o"{2026-06,2026-08}")
+      assert Tempo.members(gathered) == {:ok, [~o"2026-06", ~o"2026-08"]}
+    end
+
+    test "stay a set when they differ in more than one unit, in form or in metadata" do
+      assert Tempo.union(~o"2026-06-15", ~o"2026-08-20") ==
+               {:ok, ~o"{2026-06-15,2026-08-20}"}
+
+      assert Tempo.union(~o"2026-06", ~o"2026-06-20") == {:ok, ~o"{2026-06,2026-06-20}"}
+
+      june = Tempo.put_metadata(~o"2026-06", %{name: "June"})
+      august = Tempo.put_metadata(~o"2026-08", %{name: "August"})
+      {:ok, set} = Tempo.union(june, august)
+
+      assert IntervalSet.members(set) == [june, august]
+    end
+
+    test "are not gathered in a set the caller builds" do
+      assert IntervalSet.new!([~o"2026-06", ~o"2026-08"]) == ~o"{2026-06,2026-08}"
     end
   end
 

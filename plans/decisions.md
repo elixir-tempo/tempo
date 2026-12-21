@@ -1386,3 +1386,13 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built: `cyclic_list/3` and `listed_entries/1` in `Tempo.Format`, against Localize on a path dependency until 1.14.4 is released. `test/tempo/format_test.exs` holds it.
 
+## 134. Values alike in all but one unit, answered by a set operation, are one value
+
+* **Question.** A set operation answered members that differ in one unit as a set of values: the union of January and March of 2026 was `~o"{2026Y1M,2026Y3M}"`, equal in time to `~o"2026Y{1,3}M"` but not `==` to it. Decision 129 kept the list form only where an operand held it.
+
+* **Context.** Proposal 2 of the expressiveness review (2026-12-21). The options were (1) one value with a list in the unit they differ in, for the set operations; (2) the same for `Tempo.IntervalSet.new/2` too; (3) sets, as before.
+
+* **Decision (2026-12-21, the user's: "build proposal 2 for set operations").** Option 1, for every set operation that narrows (decision 129): the union, the intersection, the difference, the symmetric difference, the complement and the four `members_*` functions. Two or more plain values, alike in their units' keys, calendar, zone, shift, qualifications and metadata, differing in one unit whose numbers rise in the members' order, are the first with that unit's list, runs of three or more as ranges (`Tempo.Unit.runs/1`). Anything else stays a set; a set the caller builds is as built. Decision 126's example, a selection's weekdays less a holiday, is now `~o"2027Y1M{25,27..29}D"`.
+
+* **State.** Built: `gathered/1` in `Tempo.Algebra.narrowed/2`. `test/tempo/set_operations_test.exs` holds it.
+

@@ -87,7 +87,7 @@ iex> Tempo.IntervalSet.count(set)
 1
 ```
 
-The result's ends are written to the day. The two ends of a span an operation cuts are written to one resolution, the coarser of the operand ends standing there where both read back in it and else the finer: January less the 15th is `~o"{2026Y1M1D/14D,2026Y1M16D/31D}"`, the 1st through the 14th and the 16th through the 31st (decision 130). A member an operation leaves whole is handed back as it was written, so the day here is `~o"2022Y6M15D"` itself and a selection's days less a holiday are still days; only a member the operation cuts becomes spans (decision 126). A value with a list is read as its entries, and an answer that keeps some of them is that value with its list narrowed: `Tempo.difference(~o"{1..7}K", ~o"{5,6}K")` is `{:ok, ~o"{1..4,7}K"}` (decision 129).
+The result's ends are written to the day. The two ends of a span an operation cuts are written to one resolution, the coarser of the operand ends standing there where both read back in it and else the finer: January less the 15th is `~o"{2026Y1M1D/14D,2026Y1M16D/31D}"`, the 1st through the 14th and the 16th through the 31st (decision 130). A member an operation leaves whole is handed back as it was written, so the day here is `~o"2022Y6M15D"` itself and a selection's days less a holiday are still days; only a member the operation cuts becomes spans (decision 126). A value with a list is read as its entries, and an answer that keeps some of them is that value with its list narrowed: `Tempo.difference(~o"{1..7}K", ~o"{5,6}K")` is `{:ok, ~o"{1..4,7}K"}` (decision 129). An answer whose members are values alike in all but one unit is one value with a list in it: the union of January and March of 2026 is `~o"2026Y{1,3}M"` (decision 134).
 
 ### 1.2. Timezone — compare on the one time line, inherit the first operand's zone
 
@@ -254,7 +254,7 @@ To keep only the A members that lie wholly within B, use `members_within/3`. Mem
 iex> free = ~o"{2027-04-01/2027-04-24,2027-04-26/2027-04-30}"
 iex> {:ok, weeks} = Tempo.select(~o"2027-04", ~o"{1..-1}W")
 iex> Tempo.members_within(weeks, free)
-{:ok, ~o"{2027Y4M2W,2027Y4M3W}"}
+{:ok, ~o"2027Y4M{2,3}W"}
 ```
 
 > *"The weeks of April **within** the free time are those with no holiday in them: the second and the third."*
@@ -363,7 +363,7 @@ Once you hold a result set, three different "how much" questions each have their
 ```elixir
 iex> {:ok, free} = Tempo.union(~o"2026Y1M", ~o"2026Y3M")
 iex> free
-~o"{2026Y1M,2026Y3M}"
+~o"2026Y{1,3}M"
 
 iex> Tempo.IntervalSet.count(free)
 2                                    # two windows: January and March

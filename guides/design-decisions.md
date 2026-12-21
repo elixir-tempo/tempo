@@ -215,10 +215,27 @@ iex> Tempo.add_workdays(~o"2026-07-02", 1, :US, except: ~o"2026-07-03")
 ```elixir
 iex> {:ok, weekdays} = Tempo.select(~o"2027-01-25/2027-01-29", Tempo.workdays(:AU))
 iex> Tempo.difference(weekdays, ~o"2027-01-26")
-{:ok, ~o"{2027Y1M25D,2027Y1M27D,2027Y1M28D,2027Y1M29D}"}
+{:ok, ~o"2027Y1M{25,27..29}D"}
 ```
 
 **Why.** Composition: what a selection gives, an operation gives back in the same form, so a result takes the next step (a conversion, an equality, a write and a read) as its operands would. The engine kept the spans' positions already; it now keeps the value each was made from beside them.
+
+### Values alike in all but one unit are one value (decision 134)
+
+**The question.** The union of January and March of 2026 was `~o"{2026Y1M,2026Y3M}"`: equal in time to `~o"2026Y{1,3}M"`, but not `==` to it. How does a set operation answer members that differ in one unit?
+
+**The alternatives.** As a set of values, as before; or as one value with a list in the unit they differ in, runs of three or more as ranges.
+
+**Tempo's choice.** One value, for every set operation, where the members are values alike in their other units, their calendar, zone and metadata, and their numbers rise in the order of time. Members that differ in more than one unit, or are spans, stay a set. A set built with `Tempo.IntervalSet.new/2` is as the caller built it.
+
+```elixir
+iex> Tempo.union(~o"2026-01", ~o"2026-03")
+{:ok, ~o"2026Y{1,3}M"}
+iex> Tempo.union!(~o"{1K,2K,3K}", ~o"{4K,5K}") == Tempo.workdays!(:AU)
+true
+```
+
+**Why.** Composition: the working days built one by one are the value `Tempo.workdays/1` gives, as decision 129 made the week less its weekend that value. An answer reads as it would be written.
 
 ### A selector with no year is the list of its days (decision 133)
 
