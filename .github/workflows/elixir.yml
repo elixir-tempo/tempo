@@ -39,15 +39,15 @@ jobs:
           - elixir: "1.19.7-otp-27"
             otp: "27.3.4.21"
           - elixir: "1.19.7-otp-28"
-            otp: "28.5.0.10"
+            otp: "28.5.0.11"
 
           # Elixir 1.20 — on OTP 27–29
           - elixir: "1.20.5-otp-27"
             otp: "27.3.4.21"
           - elixir: "1.20.5-otp-28"
-            otp: "28.5.0.10"
+            otp: "28.5.0.11"
           - elixir: "1.20.5-otp-29"
-            otp: "29.2"
+            otp: "29.2.1"
             lint: true
 
     steps:
@@ -180,7 +180,7 @@ jobs:
       matrix:
         include:
           - elixir: "1.21.0-rc.0-otp-29"
-            otp: "29.2"
+            otp: "29.2.1"
 
     steps:
       - name: Checkout
@@ -235,6 +235,12 @@ jobs:
           build: "false"
           test: "false"
           use-github-cache: "false"
+
+      # A build restored from an older mix.lock holds Tempo's consolidated
+      # protocols, and Elixir 1.21 warns of each implementation compiled
+      # beside them. They are made again at the end of the compile.
+      - name: Remove the restored build's consolidated protocols
+        run: rm -rf _build/laws/lib/ex_tempo/consolidated
 
       - name: Compile (warnings as errors)
         run: mix compile --warnings-as-errors

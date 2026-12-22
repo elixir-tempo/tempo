@@ -152,7 +152,7 @@ Copied from Localize, where it is settled:
 
 * **A `lean-toolchain` file** at the root, naming the Lean version Lynx 0.4.0 is built with.
 
-* **A `laws` CI job** on one toolchain, Elixir 1.21.0-rc.0 on OTP 29.2 until 1.21 is released and becomes the lint toolchain, installing Elan with `leanprover/lean-action` and caching `deps` and `_build`; it runs `MIX_ENV=laws mix test`.
+* **A `laws` CI job** on one toolchain, Elixir 1.21.0-rc.0 on OTP 29.2.1 until 1.21 is released and becomes the lint toolchain, installing Elan with `leanprover/lean-action` and caching `deps` and `_build`; it runs `MIX_ENV=laws mix test`.
 
 * **Shared predicates** — `count/2`, `in?/2` and the input shapes in one module both the laws and the ExUnit model tests call. Localize keeps its in `lib` with `@doc false` (`Localize.Locale.Resolution.Invariants`).
 
