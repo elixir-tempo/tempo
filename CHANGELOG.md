@@ -34,6 +34,8 @@
 
 * `Tempo.month/1`, `day/1`, `week/1`, `hour/1` and `days_in_month/1`, and `to_date/1` and the other conversions, read a unit counted in a quarter or a group as the calendar's own: `~o"2026Y34M1M15D"` is `~D[2026-04-15]`, where it was January (decision 138).
 
+* `Tempo.RRule.to_string/1` writes an `UNTIL` as RFC 5545 has it: the Gregorian date the end is, however it was written (`~o"2026-06"` is `20260630`, where it was `202606`), and a time where the start has one (decision 139).
+
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).
 
 * `Tempo.to_string/2` of an interval in a format that asks for a finer field (`~o"2026-06/2026-08"` in `:yMMMd`) returned an error; it is the finer units it covers, as for a value.

@@ -26,7 +26,7 @@ defmodule Tempo.RRule do
 
   alias Tempo.Build
   alias Tempo.Calendar, as: Calendars
-  alias Tempo.{ConversionError, Duration, Options, Validate}
+  alias Tempo.{ConversionError, Duration, Options, Scale, Spans, Unit, Validate, Walk}
 
   @skips %{"OMIT" => :omit, "BACKWARD" => :backward, "FORWARD" => :forward}
   @weekdays %{"MO" => 1, "TU" => 2, "WE" => 3, "TH" => 4, "FR" => 5, "SA" => 6, "SU" => 7}
@@ -45,6 +45,13 @@ defmodule Tempo.RRule do
   # What a calendar counts in its own way: a cadence of these, or a part of
   # those, is of the recurrence's calendar and no other.
   @calendar_cadences [:year, :month]
+
+  @day Scale.ticks_per_day()
+  @second 1_000_000
+
+  # The moments a date of RFC 5545 has the digits for: the years 0000 to 9999.
+  @written_moments 0..(Date.to_gregorian_days(~D[9999-12-31]) * @day + @day - 1)
+
   @calendar_parts [:year, :month, :traditional_month, :week, :day, :day_of_year]
   @by_parts %{
     "BYMONTH" => :bymonth,
@@ -912,7 +919,14 @@ defmodule Tempo.RRule do
     recurrence RFC 5545 would read as another: one of a calendar other than
     the Gregorian that counts in months, years or their days (`{:calendar,
     module}`), and one with no rule that steps by months from the 29th, 30th
-    or 31st, or by years from the 29th of February (`:month_end`).
+    or 31st, or by years from the 29th of February (`:month_end`). One that
+    ends in a year of more than four digits, or before the year 0, is
+    `{:until, until}`.
+
+  An `UNTIL` is a date where the recurrence starts on a date, and a date with
+  a time where it starts at one, in UTC where the start is in a zone or at a
+  shift. It is the last moment an occurrence may start in, in the Gregorian
+  calendar: a recurrence to `~o"2026-06"` runs through the 30th of June.
 
   An occurrence's length (the `:duration` of `parse/2`) is no part of an
   `RRULE` and is not written: iCalendar carries it beside the rule, as
@@ -929,6 +943,9 @@ defmodule Tempo.RRule do
       iex> Tempo.RRule.to_string(~o"R/2026-06-01/P2W")
       {:ok, "FREQ=WEEKLY;INTERVAL=2"}
 
+      iex> Tempo.RRule.to_string(~o"R/2026-06-01/P1D/2026-06")
+      {:ok, "FREQ=DAILY;UNTIL=20260630"}
+
   """
   @spec to_string(Tempo.t()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_string(%Tempo{form: {:every, %Tempo{form: {:span, from, cadence}}, bound, parts}} = r) do
@@ -938,7 +955,7 @@ defmodule Tempo.RRule do
          {:ok, scale} <- scale_part(counted_in(r.calendar, cadence, selected), skip, r),
          :ok <- in_every_period(from, cadence, parts, r),
          {:ok, frequency} <- frequency_part(cadence, r),
-         {:ok, bound} <- bound_part(bound, r),
+         {:ok, bound} <- bound_part(typed(bound, from, cadence, selected, r), r),
          {:ok, by_parts} <- by_parts(selected, r) do
       parts =
         [scale, frequency, bound] ++
@@ -1118,45 +1135,110 @@ defmodule Tempo.RRule do
     {:ok, ""}
   end
 
-  defp bound_part(%Tempo{} = until, r) do
-    with {:ok, text} <- until_text(%{until | zone: until.zone || r.zone}),
-         do: {:ok, "UNTIL=" <> text}
-  end
+  # RFC 5545 section 3.3.10: an `UNTIL` is of its `DTSTART`'s type, a date for
+  # a date and a date with a time for one with a time, and that is in UTC
+  # where the start is in a zone or at a shift. It is the last moment an
+  # occurrence may start in, as the recurrence is walked, written in the
+  # Gregorian calendar whatever the units or the calendar it was given in.
+  defp bound_part({%Tempo{} = until, type}, r) do
+    until = %{until | zone: until.zone || r.zone}
 
-  # RFC 5545 section 3.3.10: an `UNTIL` of a rule in a zone or at UTC is a
-  # date with UTC time; one of a floating rule is a local time, and a date
-  # is a date.
-  defp until_text(%Tempo{form: {:value, units}, zone: nil, shift: nil}) do
-    {:ok, Enum.map_join(units, &until_unit/1)}
-  end
-
-  defp until_text(%Tempo{form: {:value, units}} = until) do
-    if Keyword.has_key?(units, :hour) do
-      with {:ok, %Tempo{form: {:value, utc}}} <- Tempo.shift_zone(until, "Etc/UTC"),
-           do: {:ok, Enum.map_join(utc, &until_unit/1) <> "Z"}
-    else
-      {:ok, Enum.map_join(units, &until_unit/1)}
+    with {:ok, moment} <- last_moment(until) do
+      until_part(type, moment, until, r)
     end
   end
 
-  defp until_unit({:year, y}) do
-    padded(y, 4)
+  # An end written to a date is read through, and one with a time of day is
+  # the last reading an occurrence may start on.
+  defp last_moment(until) do
+    with :ok <- with_a_year(until),
+         {:ok, position} <- Spans.end_position(until) do
+      if Spans.clock_resolution?(until) do
+        {:ok, position}
+      else
+        {:ok, position - 1}
+      end
+    end
   end
 
-  defp until_unit({unit, n}) when unit in [:month, :day, :minute, :second] do
-    padded(n, 2)
+  defp with_a_year(until) do
+    if match?({:cycle, _coarsest}, Spans.frame(until)) do
+      {:error, ConversionError.exception(value: until, reason: :needs_a_year)}
+    else
+      :ok
+    end
   end
 
-  defp until_unit({:hour, h}) do
-    "T" <> padded(h, 2)
+  defp until_part(_type, moment, until, r) when moment not in @written_moments do
+    {:error, no_rrule(r, {:until, until})}
   end
 
-  defp until_unit(_other) do
+  defp until_part(:date, moment, until, _r) do
+    day =
+      moment
+      |> Walk.wall(Spans.frame_of(until))
+      |> Integer.floor_div(@day)
+      |> Date.from_gregorian_days()
+
+    {:ok, "UNTIL=" <> Calendar.strftime(day, "%Y%m%d")}
+  end
+
+  defp until_part(type, moment, _until, _r) do
+    time =
+      moment
+      |> Integer.floor_div(@second)
+      |> NaiveDateTime.from_gregorian_seconds()
+
+    {:ok, "UNTIL=" <> Calendar.strftime(time, "%Y%m%dT%H%M%S") <> utc_mark(type)}
+  end
+
+  defp utc_mark(:utc) do
+    "Z"
+  end
+
+  defp utc_mark(:local) do
     ""
   end
 
-  defp padded(n, width) do
-    String.pad_leading(Integer.to_string(n), width, "0")
+  # A bound beside the type its text is of, which is its start's. A rule with
+  # a time of day in its cadence or its parts starts at one (RFC 5545 allows
+  # neither beside a date), and one with no start has its end's type.
+  defp typed(%Tempo{} = until, from, cadence, parts, r) do
+    cond do
+      not timed?(until, from, cadence, parts) -> {until, :date}
+      Enum.any?([until, from, r], &on_a_clock?/1) -> {until, :utc}
+      true -> {until, :local}
+    end
+  end
+
+  defp typed(bound, _from, _cadence, _parts, _r) do
+    bound
+  end
+
+  defp timed?(until, from, %Duration{units: units}, parts) do
+    clocked?(units) or clocked?(picked(parts)) or start_timed?(from, until)
+  end
+
+  defp start_timed?(%Tempo{form: {:value, units}}, _until) do
+    clocked?(units)
+  end
+
+  defp start_timed?(_no_start, until) do
+    Spans.clock_resolution?(until)
+  end
+
+  defp clocked?(units) do
+    units
+    |> Keyword.keys()
+    |> Enum.any?(&Unit.clock?/1)
+  end
+
+  defp on_a_clock?(%Tempo{zone: zone, shift: shift}) do
+    not is_nil(zone) or not is_nil(shift)
+  end
+
+  defp on_a_clock?(_no_start) do
+    false
   end
 
   defp by_parts([selection: parts, window: %Duration{}], r) do

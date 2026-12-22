@@ -148,6 +148,10 @@ defmodule Tempo.ConversionError do
     "counts in #{inspect(calendar)}, where RFC 5545 would read its months and years as Gregorian"
   end
 
+  defp describe({:no_rrule, {:until, until}}) do
+    "ends at #{inspect(until)}, and an UNTIL has a year of four digits"
+  end
+
   defp describe({:no_rrule, :domain}) do
     "recurs in the periods of a domain, which RFC 5545 has no part for"
   end

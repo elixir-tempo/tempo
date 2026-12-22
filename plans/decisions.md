@@ -1445,3 +1445,17 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Not done.** `Tempo.new/1` refuses a week beside a group of months, as it does one beside a month, though both are read from text.
 
 * **State.** Built: `held/3`, `counted/3` and `counts?/2` in `Tempo.Parts`, which `Tempo.Interop` reads its clock units through as well as its dates. A group's size was also dropped as an annotation there, so a day in a group had no month. `test/tempo/parts_test.exs` and `interop_test.exs` hold it.
+
+## 139. An `UNTIL` is the last moment an occurrence may start in
+
+* **Question.** `Tempo.RRule.to_string/1` wrote an `UNTIL` from the end's units as they stood: a week date gave `UNTIL=2026`, `~o"2026-06"` `UNTIL=202606`, `~o"2026Y34M1M15D"` the 15th of January, a Hebrew end a date in the Gregorian year 5786, and `T09` no minutes or seconds.
+
+* **Context.** RFC 5545 §3.3.10 bounds a rule inclusively, and an `UNTIL` MUST be of its `DTSTART`'s type: a date, a date with local time, or one with UTC time where the start is in a zone or at UTC.
+
+* **Decision (2026-12-22, the user's to fix; the shape Claude's, for review).** The `UNTIL` is the position the recurrence's own walk ends at, written in the Gregorian calendar. A start that is a date has a date. A start with a time of day, or a rule with one in its cadence or its parts, has a date with a time to the second, in UTC where the start is in a zone or at a shift: an end written to a date is that day's last second.
+
+* **What no `UNTIL` can say is an error.** An end before the year 0 or past 9999 is `{:no_rrule, {:until, until}}`, one with no year `:needs_a_year`, and one that names several days the error its extent has.
+
+* **Found, not changed.** An end written to a date beside a start at a shift (`~o"R/2026-01-01T00:30:00+02:00/P1D/2026-01-05"`) is walked as a day of UTC, so it holds the 6th; an end of an interval takes its start's shift.
+
+* **State.** Built: `typed/5`, `last_moment/1` and `until_part/4` in `Tempo.RRule`. `test/tempo/rrule_test.exs` holds it.

@@ -43,7 +43,7 @@ iex> Tempo.to_iso8601(rule)
 | `FREQ` | ✓ | `SECONDLY`, `MINUTELY`, `HOURLY`, `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`. |
 | `INTERVAL` | ✓ | A positive whole number; 1 where none is written. |
 | `COUNT` | ✓ | Not beside `UNTIL`. Counts from the rule's start. |
-| `UNTIL` | ✓ | A date or a date and time; the last occurrence may begin on it. |
+| `UNTIL` | ✓ | A date or a date and time; the last occurrence may begin on it. Written as its start is: a date, or a time in UTC for a zoned start. |
 | `BYSECOND`, `BYMINUTE`, `BYHOUR` | ✓ | |
 | `BYDAY` | ✓ | Weekdays, numbered weekdays (`2MO`, `-1FR`, `1MO,3MO`), and numbered weekdays of several days (`2MO,2WE`, `1MO,-1FR`), read as a set of selections, `L{1K2I,3K2I}N`, one for each weekday. |
 | `BYMONTHDAY` | ✓ | From 1, or from -1 back from the end of the month. |

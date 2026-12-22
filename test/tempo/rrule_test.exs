@@ -368,6 +368,84 @@ defmodule Tempo.RRuleTest do
       end
     end
 
+    test "an UNTIL is the end's Gregorian date, however the end is written" do
+      for {until, date} <- [
+            {~o"2026-01-05", "20260105"},
+            {~o"2026-01", "20260131"},
+            {~o"2026", "20261231"},
+            {~o"2026Y6M-1D", "20260630"},
+            {~o"2026Y5O", "20260105"},
+            {~o"2026Y16W", "20260419"},
+            {~o"2026Y16W3K", "20260415"},
+            {~o"2026Y1q", "20260331"},
+            {~o"2026Y34M1M15D", "20260415"},
+            {~o"2026Y2G3MU50D", "20260520"}
+          ] do
+        rule = Tempo.every!(~o"P1D", from: ~o"2026-01-01", until: until)
+        assert {until, RRule.to_string(rule)} == {until, {:ok, "FREQ=DAILY;UNTIL=" <> date}}
+      end
+
+      hebrew = &Tempo.new!([{:calendar, Calendrical.Hebrew} | &1])
+
+      rule =
+        Tempo.every!(~o"P1M",
+          from: hebrew.(year: 5786, month: 1, day: 1),
+          until: hebrew.(year: 5786, month: 6, day: 5)
+        )
+
+      assert RRule.to_string(rule) == {:ok, "RSCALE=HEBREW;FREQ=MONTHLY;UNTIL=20260222"}
+    end
+
+    test "an UNTIL is of its start's type, and keeps the same occurrences" do
+      for {from, until, written} <- [
+            {~o"2026-06-01", ~o"2026-06-05T12", "20260605"},
+            {~o"2026-06-01T09", ~o"2026-06-05T09", "20260605T090000"},
+            {~o"2026-06-01T09:30", ~o"2026-06-05T09", "20260605T090000"},
+            {~o"2026-06-01T09", ~o"2026-06-05", "20260605T235959"},
+            {~o"2026-06-01T09Z", ~o"2026-06", "20260630T235959Z"},
+            {~o"2026-06-01T23:30[America/New_York]", ~o"2026-06", "20260701T035959Z"},
+            {~o"2026-06-01[Europe/Paris]", ~o"2026-06", "20260630"}
+          ] do
+        rule = Tempo.every!(~o"P1D", from: from, until: until)
+        text = RRule.to_string!(rule)
+        {:ok, own} = Tempo.members(rule)
+        {:ok, read} = Tempo.members(RRule.parse!(text, from: from))
+
+        assert {from, text} == {from, "FREQ=DAILY;UNTIL=" <> written}
+
+        # An RRULE carries no length, so it is where they start that is the same.
+        assert Enum.map(read, &starts_on/1) == Enum.map(own, &starts_on/1)
+      end
+
+      # A time of day in the rule is one of its start.
+      at_nine =
+        Tempo.every!(~o"P1D", from: ~o"2026-06-01", until: ~o"2026-06-05", select: [hour: 9])
+
+      assert RRule.to_string(at_nine) == {:ok, "FREQ=DAILY;UNTIL=20260605T235959;BYHOUR=9"}
+    end
+
+    defp starts_on(%Tempo{form: {:span, from, _to}} = span) do
+      %{from | zone: span.zone}
+    end
+
+    defp starts_on(value) do
+      value
+    end
+
+    test "an end no UNTIL can say is an error" do
+      ends_at = &Tempo.every!(~o"P1Y", from: ~o"2026-01-01", until: &1)
+
+      assert {:error, %Tempo.ConversionError{reason: {:no_rrule, {:until, _}}} = error} =
+               RRule.to_string(ends_at.(~o"Y12000"))
+
+      assert Exception.message(error) =~ "a year of four digits"
+
+      assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} =
+               RRule.to_string(ends_at.(~o"6M"))
+
+      assert {:error, %Tempo.ConversionError{}} = RRule.to_string(ends_at.(~o"2026Y1M{5,6}D"))
+    end
+
     test "a part RFC 5545 forbids a frequency is not written" do
       for text <- [
             "R/2026-01-01/P1W/FL15DN",
