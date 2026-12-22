@@ -10,6 +10,8 @@ defmodule Tempo.BuildTest do
   # that holds the parts never writes text to have it read back.
 
   @built [
+    {"R/2026-01-01T00:30+02:00/P1D/2026-01-05",
+     quote(do: Tempo.every(~o"P1D", from: ~o"2026-01-01T00:30+02:00", until: ~o"2026-01-05"))},
     {"2026Y34M1M5D", quote(do: Tempo.new(year: 2026, quarter: 2, month: 1, day: 5))},
     {"2026Y34M50D", quote(do: Tempo.new(year: 2026, quarter: 2, day: 50))},
     {"2026Y2G3MU1M", quote(do: Tempo.new(year: 2026, group: {2, [month: 3]}, month: 1))},

@@ -1456,6 +1456,18 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **What no `UNTIL` can say is an error.** An end before the year 0 or past 9999 is `{:no_rrule, {:until, until}}`, one with no year `:needs_a_year`, and one that names several days the error its extent has.
 
-* **Found, not changed.** An end written to a date beside a start at a shift (`~o"R/2026-01-01T00:30:00+02:00/P1D/2026-01-05"`) is walked as a day of UTC, so it holds the 6th; an end of an interval takes its start's shift.
+* **Found.** An end written to a date beside a start at a shift was walked as a day of UTC (decision 140).
 
 * **State.** Built: `typed/5`, `last_moment/1` and `until_part/4` in `Tempo.RRule`. `test/tempo/rrule_test.exs` holds it.
+
+## 140. A recurrence's end takes its start's time shift
+
+* **Question.** `~o"R/2026-01-01T00:30+02:00/P1D/2026-01-05"` held six days: its end had no shift, so the 5th was the 5th at UTC, which ends at 02:00 on the 6th where the recurrence starts. From 23:30 at `-05:00` it held four.
+
+* **Decision (2026-12-22, the user's).** An end written with no time shift takes its start's, as an interval's end does (ISO 8601-1 §5.5.1). It is so of an end read from text, of `Tempo.every/2`'s `:until` and of an `UNTIL` read from an RRULE. An end with its own shift keeps it, and in a named zone the zone gives each its offset. A domain's end takes the shift its members have.
+
+* **It is written.** The recurrence is written with the shift on its end (`R/2026Y1M1DT0H30MZ2H0M/P1D/2026Y1M5DZ2H0M`), as an interval is. Text stored without it reads as ending on the start's day.
+
+* **Not done.** A floating start with an end at a shift (`~o"R/2026-01-01T09/P1D/2026-01-05T09Z"`) is accepted, where an interval of the two is a `Tempo.FrameError`.
+
+* **State.** Built: `carried_bound/2` in `Tempo.Build`, used by the reader and by `bound_in_frame/2`. `test/tempo/recurrence_end_test.exs` holds it.

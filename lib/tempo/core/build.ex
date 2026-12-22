@@ -10,7 +10,7 @@ defmodule Tempo.Build do
   # and `Tempo.IntervalSet.new/2` build are the parts these take.
 
   alias Tempo.{ConversionError, Disambiguation, Duration, FrameError}
-  alias Tempo.{Options, Spans}
+  alias Tempo.{Options, Parts, Spans}
   alias Tempo.{Select, Unit, Validate, Workdays}
 
   # The units a selection names, coarsest first, as a rule's parts are held.
@@ -356,12 +356,16 @@ defmodule Tempo.Build do
   gives a suffix's calendar and zone to every value before it: an until of
   a calendar of the same days (the Gregorian, its weeks begun on another
   day) is in the first repeat's, and one with no zone is in its zone, a
-  value written at a shift the same instant read there. An until of another
-  calendar is refused, as an interval's two ends of two calendars are.
+  value written at a shift the same instant read there. With no zone it takes
+  its start's shift (`carried_bound/2`). An until of another calendar is
+  refused, as an interval's two ends of two calendars are.
   """
   @spec bound_in_frame(term(), Tempo.t()) :: {:ok, term()} | {:error, Exception.t()}
-  def bound_in_frame(%Tempo{} = until, %Tempo{calendar: calendar, zone: zone}) do
-    with {:ok, until} <- until_in(until, calendar), do: until_zoned(until, zone)
+  def bound_in_frame(%Tempo{} = until, %Tempo{calendar: calendar, zone: zone} = first) do
+    with {:ok, until} <- until_in(until, calendar),
+         {:ok, until} <- until_zoned(until, zone) do
+      {:ok, carried_bound(first, until)}
+    end
   end
 
   def bound_in_frame(bound, _first) do
@@ -385,6 +389,27 @@ defmodule Tempo.Build do
 
   def carried_shift(_from, to) do
     to
+  end
+
+  @doc """
+  A recurrence's until as its start makes it: written with no time shift it
+  takes its start's, as an interval's end does (`carried_shift/2`), so that
+  the 5th is the 5th where the recurrence starts and not at UTC. A domain's
+  members lie on one line, and its shift is theirs.
+  """
+  @spec carried_bound(Tempo.t(), term()) :: term()
+  def carried_bound(
+        %Tempo{form: {:span, %Tempo{} = from, _cadence}},
+        %Tempo{form: {:value, _}, zone: nil, shift: nil} = until
+      ) do
+    case Parts.clock(from) do
+      {nil, shift} -> %{until | shift: shift}
+      _in_a_zone -> until
+    end
+  end
+
+  def carried_bound(_first, bound) do
+    bound
   end
 
   defp until_in(%Tempo{calendar: calendar} = until, calendar) do

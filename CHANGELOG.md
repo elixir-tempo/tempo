@@ -36,6 +36,8 @@
 
 * `Tempo.RRule.to_string/1` writes an `UNTIL` as RFC 5545 has it: the Gregorian date the end is, however it was written (`~o"2026-06"` is `20260630`, where it was `202606`), and a time where the start has one (decision 139).
 
+* A recurrence's end written with no offset takes its start's, as an interval's does: `~o"R/2026-01-01T00:30+02:00/P1D/2026-01-05"` ends on the 5th, where the end was a day of UTC and it ran to the 6th (decision 140).
+
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).
 
 * `Tempo.to_string/2` of an interval in a format that asks for a finer field (`~o"2026-06/2026-08"` in `:yMMMd`) returned an error; it is the finer units it covers, as for a value.

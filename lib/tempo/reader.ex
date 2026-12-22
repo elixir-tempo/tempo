@@ -229,8 +229,12 @@ defmodule Tempo.Reader do
      Spans.next_day_from_end_of_day(framed_to)}
   end
 
+  # A recurrence's end takes its start's time shift, as an interval's does.
   defp framed_form({:every, first, bound, rule}, calendar, zone) do
-    {:every, framed(first, calendar, zone), framed_end(bound, calendar, zone), rule}
+    framed_first = framed(first, calendar, zone)
+    framed_bound = Build.carried_bound(framed_first, framed_end(bound, calendar, zone))
+
+    {:every, framed_first, framed_bound, rule}
   end
 
   defp framed_form({kind, members}, calendar, zone) when kind in [:all, :one] do

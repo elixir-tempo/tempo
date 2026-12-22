@@ -689,6 +689,22 @@ iex> Tempo.Duration.canonical(~o"PT1500M", largest: :hour)
 
 **Why.** Years, months, weeks and days are the calendar's and are counted by stepping the calendar from the start, as a shift steps it, so a day is a day however long its clock runs and a month on from 31 January is 28 February; hours, minutes and seconds are the elapsed time left. Weeks are counted only when asked for, as Temporal counts them. Truncating below the smallest is what Temporal and Jiff do for a difference by default; rounding one can be added with the words `Tempo.round/3` uses.
 
+### The end of a recurrence takes its start's time shift (decision 140)
+
+**The question.** A recurrence starts at 00:30 at `+02:00` and ends on the 5th. The end says no offset. Which 5th is it: the one where the recurrence starts, or the one at UTC, which ends two hours later?
+
+**What the standards say.** ISO 8601-1 §5.5.1 has the end of an interval take the time shift of its start where it is written with none. It bounds a repeating interval by a count alone, so of an end after the cadence, which is Tempo's extension, it says nothing.
+
+**Tempo's choice.** The one where the recurrence starts, as for an interval. An end with a shift of its own keeps it.
+
+```elixir
+iex> daily = ~o"R/2026-01-01T00:30+02:00/P1D/2026-01-05"
+iex> Tempo.IntervalSet.count(Tempo.to_interval!(daily))
+5
+```
+
+**Why.** "Every day until the 5th", said by someone at `+02:00`, is five days there, and their sixth is no part of it.
+
 ### A time shift that disagrees with its zone (decisions 33 and 108)
 
 **The question.** RFC 9557 §3.4 gives `2022-07-08T00:14:07+00:00[!Europe/London]` as its example: London was at +01:00 that day, so the offset and the zone disagree. With the critical flag `!` an application MUST act on that; without it, it MAY. `Z` in place of the offset asserts no local time, so `…Z[Europe/London]` never disagrees. What does Tempo do?
