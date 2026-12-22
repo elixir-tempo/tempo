@@ -3,20 +3,22 @@ defmodule Tempo.Format do
   # Words for an expression, in a locale, through Localize.
   #
   # An expression is shown as the time it covers. A value written to a year,
-  # a month or a day is that year, month or day; a quarter is shown from its
-  # first month to its last, a week or a season from its first day to its
-  # last, a decade or a century from its first year to its last, and a
-  # value written to a clock unit is its date and time. A format that asks
+  # a quarter, a month or a day is that year, quarter, month or day; a week
+  # or a season is shown from its first day to its last, a decade or a
+  # century from its first year to its last, and a value written to a clock
+  # unit is its date and time. A format that asks
   # for a finer field than a value has (a day of a month) shows the value
   # as the finer units it covers. A span is shown from its
   # first end to its last as the finer of the two is written, a date end
   # through (law 9) and a clock end as the reading it is. An expression that
   # names several spans is the list of them, and a one-of set its
   # alternatives. A value with no year is shown by the units it has, and one
-  # with a list by the locale's list of its entries, runs as ranges. A year
-  # before 1 is shown with its era unless a format is asked for.
+  # with a list by the locale's list of its entries, runs as ranges; a week
+  # or a day of the year with no year has no words. A year before 1 is shown
+  # with its era unless a format is asked for.
 
   alias Localize.DateTime.Relative
+  alias Localize.DateTimeIntervalFormatError
   alias Localize.DateTimeInvalidInputError
   alias Localize.Interval
   alias Tempo.{Calendar, ConversionError, Duration, Limit, Shift, Spans, Unit, Walk}
@@ -27,6 +29,8 @@ defmodule Tempo.Format do
   # Those a whole one of which may lie between two starts.
   @lying_between [:year, :month, :week, :day, :hour, :minute, :second]
   @day 86_400_000_000
+  # The units whose place in a year the locale has no words for without one.
+  @needs_year [:week, :day_of_year]
 
   @doc "A locale's words for an expression or a duration."
   @spec to_string(Tempo.t() | Duration.t(), keyword()) ::
@@ -139,10 +143,20 @@ defmodule Tempo.Format do
            ),
          {:ok, members} <- Limit.take(members, expression) do
       case members do
-        [one] -> __MODULE__.to_string(one, options)
-        many -> listed(many, &__MODULE__.to_string(&1, options), :standard, options)
+        [one] -> member(one, expression, options)
+        many -> listed(many, &member(&1, expression, options), :standard, options)
       end
     end
+  end
+
+  # An expression that is a member of itself has no words of its own to end
+  # on, and would be asked for them for ever.
+  defp member(%Tempo{form: form}, %Tempo{form: form} = expression, _options) do
+    {:error, ConversionError.exception(value: expression, reason: :several)}
+  end
+
+  defp member(member, _expression, options) do
+    __MODULE__.to_string(member, options)
   end
 
   defp listed(items, fun, style, options) do
@@ -183,8 +197,8 @@ defmodule Tempo.Format do
     with {:ok, [resolved]} <- one_span(span), do: span(resolved, options)
   end
 
-  # A year or a month shown in a format that asks for a finer field (a
-  # skeleton with a day) is shown as the months or the days it covers.
+  # A year, a quarter or a month shown in a format that asks for a finer
+  # field (a skeleton with a day) is shown as the months or the days it covers.
   defp or_finer(unit, render) do
     case render.(unit) do
       {:error, %DateTimeInvalidInputError{missing: [_ | _]}} = error ->
@@ -195,7 +209,7 @@ defmodule Tempo.Format do
     end
   end
 
-  defp finer_shown(:year, render, _error) do
+  defp finer_shown(unit, render, _error) when unit in [:year, :quarter] do
     or_finer(:month, render)
   end
 
@@ -219,7 +233,11 @@ defmodule Tempo.Format do
   end
 
   defp span(%Tempo{form: {:span, from, to}} = span, options) do
-    shown(span, shown_as(finer(resolution(from), resolution(to))), options)
+    from
+    |> resolution()
+    |> finer(resolution(to))
+    |> shown_as()
+    |> or_finer(&shown(span, &1, options))
   end
 
   defp shown_as(:microsecond) do
@@ -227,7 +245,7 @@ defmodule Tempo.Format do
   end
 
   defp shown_as(unit) do
-    if unit in [:year, :month, :day] or Unit.clock?(unit) do
+    if unit in [:year, :quarter, :month, :day] or Unit.clock?(unit) do
       unit
     else
       :day
@@ -235,11 +253,21 @@ defmodule Tempo.Format do
   end
 
   defp resolution(%Tempo{form: {:value, units}}) do
-    Unit.grain(Unit.resolution(units))
+    units
+    |> Unit.resolution()
+    |> end_unit()
   end
 
   defp resolution(_other) do
     :day
+  end
+
+  defp end_unit(:quarter) do
+    :quarter
+  end
+
+  defp end_unit(unit) do
+    Unit.grain(unit)
   end
 
   defp finer(a, b) do
@@ -247,7 +275,7 @@ defmodule Tempo.Format do
   end
 
   # The unit a value is shown at: itself where CLDR has words for it (a
-  # year, a month, a day, a clock unit), else the unit it is made of. A
+  # year, a quarter, a month, a day, a clock unit), else the unit it is made of. A
   # week and a season are their days: CLDR numbers weeks by the locale's
   # rules, which need not be the expression's, and a season starts on a
   # day of its own.
@@ -266,7 +294,7 @@ defmodule Tempo.Format do
   end
 
   defp unit_shown(:quarter) do
-    :month
+    :quarter
   end
 
   defp unit_shown(unit) when unit in [:week, :season] do
@@ -326,7 +354,7 @@ defmodule Tempo.Format do
     |> Map.put(:calendar, calendar)
   end
 
-  defp rendered(same, same, unit, options) when unit in [:year, :month, :day] do
+  defp rendered(same, same, unit, options) when unit in [:year, :quarter, :month, :day] do
     Localize.Date.to_string(same, options)
   end
 
@@ -361,7 +389,9 @@ defmodule Tempo.Format do
     :Gy
   end
 
-  defp era_format(:month) do
+  # CLDR has no format for a quarter and an era, so a quarter before the
+  # year 1 is asked for in months, and is shown as them.
+  defp era_format(unit) when unit in [:quarter, :month] do
     :GyMMM
   end
 
@@ -378,14 +408,21 @@ defmodule Tempo.Format do
   # A value with no year is the units it is written in; a span its two ends.
   # A value with a list in a date unit is the locale's list of its entries,
   # a run of three or more as a range ("Mon – Thu and Sun"); any other
-  # expression of several is the list of its members.
+  # expression of several is the list of its members. A value with a unit the
+  # locale has no words for without a year needs one: it is never said
+  # without that unit.
   defp cyclic(%Tempo{form: {:value, units}} = value, options) do
     units = Unit.cyclic(units)
 
-    if Unit.plain?(units) and Unit.concrete?(units) do
-      cyclic_text(locale_map(units, value.calendar), units, options)
-    else
-      cyclic_list(value, listed_entries(units), options)
+    cond do
+      not worded?(units) ->
+        {:error, ConversionError.exception(value: value, reason: :needs_a_year)}
+
+      said_whole?(units) ->
+        cyclic_text(locale_map(units, value.calendar), units, options)
+
+      true ->
+        cyclic_list(value, listed_entries(units), options)
     end
   end
 
@@ -393,12 +430,10 @@ defmodule Tempo.Format do
          %Tempo{form: {:span, %Tempo{form: {:value, a}} = from, %Tempo{form: {:value, b}}}} = span,
          options
        ) do
-    if Unit.plain?(a) and Unit.concrete?(a) and Unit.plain?(b) and Unit.concrete?(b) do
-      Interval.to_string(
-        locale_map(a, from.calendar),
-        locale_map(b, from.calendar),
-        options
-      )
+    if Enum.all?([a, b], &(worded?(&1) and said_whole?(&1))) do
+      locale_map(a, from.calendar)
+      |> Interval.to_string(locale_map(b, from.calendar), options)
+      |> cyclic_span(span)
     else
       {:error, ConversionError.exception(value: span, reason: :needs_a_year)}
     end
@@ -422,6 +457,32 @@ defmodule Tempo.Format do
     else
       plural(expression, nil, options)
     end
+  end
+
+  # Two ends of different units (a Monday and a February) are no span the
+  # locale has words for; they are placed by a year.
+  defp cyclic_span({:error, %DateTimeIntervalFormatError{reason: :mixed_endpoints}}, span) do
+    {:error, ConversionError.exception(value: span, reason: :needs_a_year)}
+  end
+
+  defp cyclic_span(words, _span) do
+    words
+  end
+
+  # A quarter with no year has words of its own ("Q1") but none beside
+  # another unit.
+  defp worded?(units) do
+    keys = Keyword.keys(units)
+
+    not Enum.any?(keys, &(&1 in @needs_year)) and (keys == [:quarter] or :quarter not in keys)
+  end
+
+  defp said_whole?(quarter: quarter) do
+    is_integer(quarter) and quarter > 0
+  end
+
+  defp said_whole?(units) do
+    Unit.plain?(units) and Unit.concrete?(units)
   end
 
   defp held_once?([]) do

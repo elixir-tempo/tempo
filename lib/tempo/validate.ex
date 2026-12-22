@@ -438,12 +438,63 @@ defmodule Tempo.Validate do
   end
 
   defp in_bounds(unit, held, units, calendar) do
-    case bounds(unit, held, units, calendar) do
+    case counted_bounds(unit, held, units, calendar) do
       nil -> :ok
       {:named, year} -> named_in(calendar, year, held)
       {:dates, year, month} -> within(held, {:dates, year, month}, calendar)
       {low, high} -> within(held, low, high)
     end
+  end
+
+  # A month, a week or a day after a quarter or a group is counted within it
+  # (ISO 8601-2 §5.4.2), so its bounds are what that quarter or group holds:
+  # `2018Y2G3MU50D` is a day, and `2018Y2G3MU92D` is none.
+  defp counted_bounds(unit, held, units, calendar) when unit in [:month, :week, :day] do
+    before = Enum.take_while(units, fn {key, _held} -> key != unit end)
+
+    if Keyword.has_key?(before, :quarter) or Keyword.has_key?(before, :group) do
+      counted_within(unit, held, before, units, calendar)
+    else
+      bounds(unit, held, units, calendar)
+    end
+  end
+
+  defp counted_bounds(unit, held, units, calendar) do
+    bounds(unit, held, units, calendar)
+  end
+
+  defp counted_within(unit, held, before, units, calendar) do
+    case held_by(before, unit, calendar) do
+      {:ok, [_ | _] = children} ->
+        {1,
+         children
+         |> Enum.map(&elem(&1, 0))
+         |> Enum.max()}
+
+      _unplaced ->
+        loose_bounds(unit, held, before, units, calendar)
+    end
+  end
+
+  defp held_by(before, unit, calendar) do
+    if Unit.anchored?(before) and Unit.concrete?(before) do
+      Expand.children(before, unit, %{calendar: calendar, zone: nil, shift: nil})
+    else
+      {:error, :needs_a_year}
+    end
+  end
+
+  # With no one year or quarter to count in, what any could hold.
+  defp loose_bounds(:day, held, before, units, calendar) do
+    if Keyword.has_key?(before, :month) do
+      bounds(:day, held, Keyword.delete(units, :year), calendar)
+    else
+      bounds(:day_of_year, held, units, calendar)
+    end
+  end
+
+  defp loose_bounds(unit, held, _before, units, calendar) do
+    bounds(unit, held, units, calendar)
   end
 
   defp bounds(unit, _held, _units, _calendar) when unit in [:century, :decade, :year] do

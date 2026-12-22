@@ -237,6 +237,26 @@ true
 
 **Why.** Composition: the working days built one by one are the value `Tempo.workdays/1` gives, as decision 129 made the week less its weekend that value. An answer reads as it would be written.
 
+### A quarter is said by its number, and a week needs its year (decision 135)
+
+**The question.** `Tempo.to_string(~o"2026Y1q")` was "Jan – Mar 2026", and `~o"1q"` an error. A week with no year was left out: `~o"6M2W"`, the second week of June, was "Jun". How are they said?
+
+**The alternatives.** For a quarter, its months, or CLDR's own words, "Q1" and "1st quarter". For a week or a day of the year with no year, a number in words, or an error asking for a year.
+
+**Tempo's choice.** A quarter is CLDR's words, with a year or without. A week and a day of the year need a year. An interval of quarters is said by its two ends, and a format that asks for months shows the months.
+
+```elixir
+iex> Tempo.to_string(~o"2026Y1q")
+{:ok, "Q1 2026"}
+iex> Tempo.to_string(~o"1q", format: :long)
+{:ok, "1st quarter"}
+iex> {:error, %Tempo.ConversionError{reason: reason}} = Tempo.to_string(~o"6M2W")
+iex> reason
+:needs_a_year
+```
+
+**Why.** A quarter written is a quarter, and is said as one (law 3). The days of a week with no year change with the year, and CLDR numbers weeks by the locale's rules, so its words could name another week.
+
 ### A selector with no year is the list of its days (decision 133)
 
 **The question.** How is a day-of-week selector, `~o"{1..4,7}K"`, said? It has no year, so it is no stretch of time.
@@ -260,7 +280,7 @@ iex> Tempo.to_string(~o"{6,8}M", format: :long)
 
 **The alternatives.** As the units below it, as before; or as itself, "Jun 2026" and "2026", where CLDR has words for the unit.
 
-**Tempo's choice.** As itself, for a year, a month and a day. A quarter is said as its months, a decade or a century as its years, and a week or a season as its days: a locale numbers its weeks by rules of its own, which need not be the expression's, and a season starts on a day of its own. A format that asks for a finer field than the value has, a month in `:yMMMd`, shows it as the finer units it covers.
+**Tempo's choice.** As itself, for a year, a month and a day. A quarter is said by its number (decision 135), a decade or a century as its years, and a week or a season as its days: a locale numbers its weeks by rules of its own, which need not be the expression's, and a season starts on a day of its own. A format that asks for a finer field than the value has, a month in `:yMMMd`, shows it as the finer units it covers.
 
 ```elixir
 iex> Tempo.to_string(~o"2026-06", format: :long)

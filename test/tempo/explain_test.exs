@@ -115,6 +115,7 @@ defmodule Tempo.ExplainTest do
 
     test "a value with no year names a place in a cycle" do
       assert Enum.at(lines(~o"6M15D"), 1) =~ "names a place in every year"
+      assert Enum.at(lines(~o"1q"), 1) =~ "names a place in every year"
       assert Enum.at(lines(~o"1K"), 1) =~ "names a place in every week"
       assert Enum.at(lines(~o"T10:30"), 1) =~ "names a place in every day"
     end

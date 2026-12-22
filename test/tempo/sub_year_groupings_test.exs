@@ -87,4 +87,79 @@ defmodule Tempo.SubYearGroupingsTest do
     assert {:error, %Tempo.ParseError{}} = Tempo.from_iso8601("2026Y3h")
     assert {:error, %Tempo.ParseError{}} = Tempo.from_iso8601("2026Y0q")
   end
+
+  # ISO 8601-2 section 5.3 makes `2018-34` the group `2018-2G3MU`, and
+  # section 5.4.2 counts what is written after a group within it.
+  describe "a unit after a quarter is counted within it" do
+    test "a month and a day are the quarter's, to its last and no further" do
+      for calendar <- [Calendar.ISO, Calendrical.Hebrew, Calendrical.Coptic, Calendrical.NRF],
+          year <- [2024, 2026],
+          quarter <- 1..4,
+          unit <- [:month, :day] do
+        parts = [year: year, quarter: quarter, calendar: calendar]
+        {:ok, walk} = Tempo.walk(Tempo.new!(parts), unit)
+        walked = Enum.to_list(walk)
+
+        for {value, number} <- Enum.with_index(walked, 1) do
+          counted = Tempo.new!([{unit, number} | parts])
+          assert {counted, true} == {counted, Tempo.equal?(counted, value)}
+        end
+
+        assert {:error, %Tempo.InvalidDateError{unit: ^unit}} =
+                 Tempo.new([{unit, length(walked) + 1} | parts])
+      end
+    end
+
+    test "a quarter and its group say the same" do
+      for {quarter, group, date} <- [
+            {~o"2026Y34M1M", ~o"2026Y2G3MU1M", ~o"2026-04"},
+            {~o"2026Y34M-1M", ~o"2026Y2G3MU-1M", ~o"2026-06"},
+            {~o"2026Y34M1M15D", ~o"2026Y2G3MU1M15D", ~o"2026-04-15"},
+            {~o"2026Y34M50D", ~o"2026Y2G3MU50D", ~o"2026-05-20"},
+            {~o"2026Y34M-1D", ~o"2026Y2G3MU-1D", ~o"2026-06-30"},
+            {~o"2026Y34M1W", ~o"2026Y2G3MU1W", ~o"2026-W15"},
+            {~o"2026Y34M1M2W", ~o"2026Y2G3MU1M2W", ~o"2026-W15"},
+            {~o"2026Y34M50DT9H", ~o"2026Y2G3MU50DT9H", ~o"2026-05-20T09"}
+          ] do
+        assert {quarter, true} == {quarter, Tempo.equal?(quarter, date)}
+        assert {group, true} == {group, Tempo.equal?(group, date)}
+        assert Tempo.to_string(quarter) == Tempo.to_string(date)
+      end
+    end
+
+    test "a reading of the clock is of each day of the quarter or the group" do
+      for value <- [~o"2026Y34MT9H", ~o"2026Y2G3MUT9H"] do
+        {:ok, members} = Tempo.members(value)
+        members = Enum.to_list(members)
+
+        assert Enum.count(members) == 91
+        assert Tempo.equal?(hd(members), ~o"2026-04-01T09")
+        assert Tempo.equal?(List.last(members), ~o"2026-06-30T09")
+      end
+    end
+
+    test "the value a quarter is extended to is its days, counted" do
+      assert Tempo.extend(~o"2026Y2q") == {:ok, ~o"2026Y34M{1..91}D"}
+      assert Tempo.extend(~o"2026Y2G3MU2M") == {:ok, ~o"2026Y2G3MU2M{1..31}D"}
+    end
+
+    test "an end written short is counted where its start is" do
+      assert Tempo.equal?(~o"2026Y34M1M/3M", ~o"2026-04/2026-06")
+      assert Tempo.equal?(~o"2026Y34M/6M", ~o"2026-04/2026-06")
+    end
+  end
+
+  test "the standard's own examples of a unit after a group" do
+    assert Tempo.equal?(~o"2018Y2G3MU50D", ~o"2018-05-20")
+    assert Tempo.equal?(~o"2018Y3G60DU6D", ~o"2018-05-06")
+    # Hours are counted from zero, as the clock's are.
+    assert Tempo.equal?(~o"2018Y20GT12HU3H", ~o"2018-01-10T15")
+    assert Tempo.equal?(~o"2018Y9M2DT3GT8HU0H30M", ~o"2018-09-02T16:30")
+  end
+
+  test "a day or a reading in a group of months with no year needs one" do
+    for value <- [~o"2G3MUT9H", ~o"2G3MU{1..3}D", ~o"2G3MU1M{1,2}D", ~o"2G3MU1MT9H"] do
+      assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.to_interval(value)
+    end
+  end
 end

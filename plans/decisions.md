@@ -1372,7 +1372,7 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **Context.** CLDR has formats for a year and for a year and month (`y`, `yMMM`, `yMMMM`), and Localize takes a date with no day. It numbers weeks by the locale's rules: en-US calls ISO week 53 of 2026 "week 1 of 2027". It numbers quarters by the month, which need not be the quarter of a calendar of thirteen months.
 
-* **Decision (2026-12-21, the user's; the units shown for a quarter, a week, a season, a decade and a century, and the finer-field fallback, Claude's, for the user's review).** A year, a month and a day are said as themselves. A quarter is its months ("Apr – Jun 2026"), a decade or a century its years, a week or a season its days. A format asking for a field the value lacks (`:yMMMd` for a month) shows the finer units it covers, as before; one asking for a field no date unit gives (`:Hm`) is Localize's error. `Tempo.explain/1` says a value through the same words.
+* **Decision (2026-12-21, the user's; the units shown for a quarter, a week, a season, a decade and a century, and the finer-field fallback, Claude's, for the user's review).** A year, a month and a day are said as themselves. A quarter is its months ("Apr – Jun 2026"; superseded by decision 135), a decade or a century its years, a week or a season its days. A format asking for a field the value lacks (`:yMMMd` for a month) shows the finer units it covers, as before; one asking for a field no date unit gives (`:Hm`) is Localize's error. `Tempo.explain/1` says a value through the same words.
 
 * **State.** Built: `shown_unit/1` and `or_finer/2` in `Tempo.Format`. `test/tempo/format_test.exs` and `test/tempo/words_test.exs` (in four locales and four formats) hold it.
 
@@ -1396,3 +1396,28 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **State.** Built: `gathered/1` in `Tempo.Algebra.narrowed/2`. `test/tempo/set_operations_test.exs` holds it.
 
+## 135. A quarter is said by its number, and a yearless week needs a year
+
+* **Question.** `Tempo.to_string(~o"1q")` was `:needs_a_year` and `Tempo.to_string(~o"1W")` Localize's own error; the user asked for both. The survey also found that the week was left out of `~o"6M2W"` ("Jun"), `~o"6M2W3K"` ("Wed, Jun") and `~o"1W3K"` ("Wed").
+
+* **Context.** Decision 132 said a quarter as its months because Localize worked a quarter out from a month. Localize now takes one held without a month (1.14.4, unreleased): "Q1", "1st quarter", "Q1 2026". CLDR has no interval formats for quarters, so two are "Q1 2026 – Q3 2026", and no format for a quarter with an era. It has no words for a week or a day of the year alone, and numbers weeks by the locale's rules.
+
+* **Decision (2026-12-22, the user's).** A quarter is its number, with a year or without, in place of decision 132's months. A value with no year holding a week or a day of the year is `:needs_a_year`, never Localize's error and never said without that unit.
+
+* **Claude's, for the user's review.** A span whose finer end is a quarter is said in quarters. A quarter before the year 1 is still its months. A quarter with no year beside another unit (`~o"33MT9H"`), and a yearless span whose ends are of different units (`~o"1K/2M"`), are `:needs_a_year`. A span in a format asking for a finer field shows the finer units, as a value does.
+
+* **State.** Built: `worded?/1`, `said_whole?/1` and `end_unit/1` in `Tempo.Format`, against Localize on a path dependency until 1.14.4 is released. `test/tempo/format_test.exs` holds it.
+
+## 136. A unit after a quarter is counted within it
+
+* **Question.** `Tempo.to_string(~o"2026Y33M2M")` never returned, `~o"2026Y34M1M"` was an empty set, and `~o"2026Y34M15D"` an error. What is a month, a week or a day written after a quarter?
+
+* **Context.** ISO 8601-2 settles it: §5.3 Example 4 makes `2018-34` equivalent to `2018-2G3MU`, and §5.4.2 counts the units after a group within it (Example 7, `2018Y2G3MU50D`, the 50th day of the second quarter). Tempo did so for a group but had a path of its own for a quarter, which took the calendar's numbers. The reader held a day in either to 31.
+
+* **Decision (2026-12-22, from the standard).** As its group: `~o"2026Y34M1M"` is April, `~o"2026Y34M50D"` the 20th of May, `~o"2026Y34M1W"` the first week whole in the quarter. A number the quarter or the group does not hold is refused as it is read or built.
+
+* **Claude's, for the user's review.** A clock time after a quarter, or after a group of days or longer, is that time on each of its days, as after a month (`~o"2026Y34MT9H"`); it was `:several` for a group. Hours in a group of hours count from zero, as the engine already held, so `~o"2018Y20GT12HU3H"` is 15:00. A month end after a start written to a quarter stays the year's (`~o"2026Y34M/6M"` ends in June), and after a month of the quarter is the quarter's (`~o"2026Y34M1M/3M"`).
+
+* **Not done.** A unit after a season (`~o"2026Y25M2D"`) is still a `:season` error, and a day after a group of years (`~o"201J2G5YU3DT10H0S"`, §5.4.2 Example 8) selects nothing.
+
+* **State.** Built: `within_group/3`, `weeks_of_quarter/2` and `gap/3` in `Tempo.Expand`, `counted_bounds/4` in `Tempo.Validate`, `ordered/1` and `inherited/2` in `Tempo.Unit`. `Tempo.Format` refuses an expression that is a member of itself, so none can loop. `test/tempo/sub_year_groupings_test.exs` holds it.

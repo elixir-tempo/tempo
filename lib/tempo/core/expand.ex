@@ -74,8 +74,9 @@ defmodule Tempo.Expand do
     parent == :week
   end
 
-  defp single?(:group, _held, child) do
-    child not in [:day_of_year]
+  # A reading of the clock is of every day in a group of days or longer.
+  defp single?(:group, {_nth, [{unit, _size}]}, child) do
+    child != :day_of_year and (Unit.clock?(unit) or not Unit.clock?(child))
   end
 
   defp single?(parent, _held, :day_of_year) do
@@ -106,8 +107,12 @@ defmodule Tempo.Expand do
 
   # A day of the year written after a month is a label of that month's
   # days: `3M80O` is the eightieth day of the year, if it is in March.
-  defp contains?(unit, _held, child) when unit in [:month, :traditional_month, :quarter] do
+  defp contains?(unit, _held, child) when unit in [:month, :traditional_month] do
     child in [:day, :week, :day_of_week, :day_of_year, :group]
+  end
+
+  defp contains?(:quarter, _held, child) do
+    child in [:month, :day, :week, :day_of_week, :day_of_year, :group]
   end
 
   defp contains?(:week, _held, child) do
@@ -142,7 +147,8 @@ defmodule Tempo.Expand do
   end
 
   defp contains?(:group, {_nth, [{unit, _}]}, child) do
-    contains?(unit, nil, child) or child == unit
+    (contains?(unit, nil, child) or child == unit) and
+      (Unit.clock?(unit) or not Unit.clock?(child))
   end
 
   defp contains?(_unit, _held, _child) do
@@ -166,17 +172,38 @@ defmodule Tempo.Expand do
     []
   end
 
-  defp fill_from(unit, held, [{next, next_held} | rest]) do
-    cond do
-      contains?(unit, held, next) ->
-        [{next, next_held} | fill_from(next, next_held, rest)]
+  defp fill_from(unit, held, [{next, next_held} | rest] = parts) do
+    child = filling(unit, held, next)
 
-      is_nil(Unit.child(unit)) ->
-        [{next, next_held} | fill_from(next, next_held, rest)]
+    if child do
+      [{child, :any} | fill_from(child, :any, parts)]
+    else
+      [{next, next_held} | fill_from(next, next_held, rest)]
+    end
+  end
 
-      true ->
-        child = filler(unit)
-        [{child, :any} | fill_from(child, :any, [{next, next_held} | rest])]
+  # The unit missing between two, if one is.
+  defp filling(unit, held, next) do
+    if not contains?(unit, held, next) do
+      gap(unit, held, next)
+    end
+  end
+
+  # The unit a gap is filled with: under a quarter or a group of days or
+  # longer, a reading of the clock is of each of its days.
+  defp gap(:quarter, _held, _next) do
+    :day
+  end
+
+  defp gap(:group, {_nth, [{unit, _size}]}, next) do
+    if Unit.clock?(next) and not Unit.clock?(unit) do
+      :day
+    end
+  end
+
+  defp gap(unit, _held, _next) do
+    if Unit.child(unit) do
+      filler(unit)
     end
   end
 
@@ -391,17 +418,16 @@ defmodule Tempo.Expand do
     with {:ok, children} <- children(prefix, unit, frame), do: {:ok, select(held, children)}
   end
 
-  # The readings named n under a prefix, placed here unless its extent is known.
-  defp named_readings(prefix, nil, unit, n, frame) do
-    if Unit.anchored?(prefix) do
-      named_in(extent(prefix, frame), unit, n, frame)
-    else
-      :walk
+  # The readings named n under a prefix, placed here unless its extent is
+  # known. In a group of the clock's units n is a count and no reading
+  # (`T3GT8HU0H` is 16:00), so its children are walked.
+  defp named_readings(prefix, extent, unit, n, frame) do
+    cond do
+      clock_group?(prefix) -> :walk
+      extent -> named_in({:ok, extent}, unit, n, frame)
+      Unit.anchored?(prefix) -> named_in(extent(prefix, frame), unit, n, frame)
+      true -> :walk
     end
-  end
-
-  defp named_readings(_prefix, extent, unit, n, frame) do
-    named_in({:ok, extent}, unit, n, frame)
   end
 
   defp named_in({:ok, {start, stop}}, unit, n, frame)
@@ -650,11 +676,11 @@ defmodule Tempo.Expand do
     end
   end
 
-  # Units after a group count within it (ISO 8601-2 §5.4.2): `2018Y4G60DU6D`
-  # is the sixth day of the fourth group of sixty days.
   # Units after a group count within it (ISO 8601-2 §5.4.2): a calendar unit
   # from one (`2018Y4G60DU6D`, the sixth day), a clock unit from zero
   # (`T3GT8HU0H30M`, half past the group's first hour); a label keeps its value.
+  # A quarter is a group of months (§5.3, `2018-34` is `2018-2G3MU`), so
+  # `2018Y34M50D` is its fiftieth day and `2018Y34M1M` its first month.
   defp within_group(prefix, unit, children) do
     case List.last(prefix) do
       {:group, _} when not is_map_key(%{day_of_week: 1, day_of_year: 1}, unit) ->
@@ -667,6 +693,9 @@ defmodule Tempo.Expand do
 
         Enum.with_index(children, fn {_value, span}, index -> {index + first, span} end)
 
+      {:quarter, _} when unit in [:month, :week, :day] ->
+        Enum.with_index(children, fn {_value, span}, index -> {index + 1, span} end)
+
       _ ->
         children
     end
@@ -675,7 +704,16 @@ defmodule Tempo.Expand do
   defp found(prefix, unit, frame) do
     case List.last(prefix) do
       {:group, held} -> within_group_children(Enum.drop(prefix, -1), held, unit, frame)
+      {:quarter, _} when unit == :week -> weeks_of_quarter(prefix, frame)
       _ -> found_under(prefix, unit, frame)
+    end
+  end
+
+  # The weeks that lie whole in a quarter, as in the group of months it is.
+  defp weeks_of_quarter(prefix, frame) do
+    with {:ok, {first, after_last}} <- day_span(frame.calendar, prefix),
+         {:ok, weeks} <- found_under(prefix, :week, frame) do
+      {:ok, Enum.filter(weeks, fn {_, {a, b}} -> a >= first and b <= after_last end)}
     end
   end
 
@@ -776,11 +814,17 @@ defmodule Tempo.Expand do
      end)}
   end
 
-  # The weeks of a month are the calendar's, numbered within it; the weeks of anything else are the year's.
-  defp day_children(span, prefix, :week, calendar) do
+  # The weeks of a month are the calendar's, numbered within it; the weeks of
+  # anything else are the year's. The month is the one the span is, since a
+  # month after a quarter or a group is numbered within it.
+  defp day_children({first, _} = span, prefix, :week, calendar) do
     case Keyword.get(prefix, :month) do
-      month when is_integer(month) -> month_weeks(calendar, prefix[:year], month)
-      _ -> year_weeks(span, prefix[:year], calendar)
+      month when is_integer(month) ->
+        {year, month, _day} = Calendar.date(calendar, first)
+        month_weeks(calendar, year, month)
+
+      _ ->
+        year_weeks(span, prefix[:year], calendar)
     end
   end
 
@@ -1206,6 +1250,16 @@ defmodule Tempo.Expand do
     Stream.flat_map(found, fn {prefix, frame, extent} ->
       under(prefix, extent, unit, held, frame, descends?)
     end)
+  end
+
+  # A group of months with no year has its months on the cycle and no days,
+  # weeks or readings until a year gives them.
+  defp expandable([{:group, {_nth, [{:month, _size}]}} | rest]) do
+    if Enum.all?(rest, &match?({:month, _}, &1)) do
+      :ok
+    else
+      {:error, :needs_a_year}
+    end
   end
 
   defp expandable(units) do

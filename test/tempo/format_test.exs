@@ -28,13 +28,18 @@ defmodule Tempo.FormatTest do
     end
 
     test "a value as itself is what its one-period interval says" do
-      for value <- [~o"2026", ~o"2026-06", ~o"2026-06-15", ~o"5786Y6M[u-ca=hebrew]"] do
+      for value <- [
+            ~o"2026",
+            ~o"2026Y2q",
+            ~o"2026-06",
+            ~o"2026-06-15",
+            ~o"5786Y6M[u-ca=hebrew]"
+          ] do
         assert words(value) == words(Tempo.to_interval!(value))
       end
     end
 
     test "a coarser unit with no words of its own is the units it is made of" do
-      assert words(~o"2026Y2q") == "Apr – Jun 2026"
       assert words(~o"2026-W25") == "Jun 15 – 21, 2026"
       assert words(~o"2026Y25M") == "Mar 20 – Jun 20, 2026"
       assert words(~o"202X") == "2020 – 2029"
@@ -42,11 +47,45 @@ defmodule Tempo.FormatTest do
       assert words(~o"2026-1X") == "Oct – Dec 2026"
     end
 
+    test "a quarter is its number, with its year or without one" do
+      assert words(~o"2026Y2q") == "Q2 2026"
+      assert words(~o"2026Y2q", format: :long) == "2nd quarter 2026"
+      assert words(~o"2026Y2q", format: :long, locale: "de") == "2. Quartal 2026"
+      assert words(~o"5784Y4q[u-ca=hebrew]") == "Q4 5784"
+
+      for {quarter, text} <- [{~o"1q", "Q1"}, {~o"2q", "Q2"}, {~o"3q", "Q3"}, {~o"4q", "Q4"}] do
+        assert words(quarter) == text
+      end
+
+      assert words(~o"1q", format: :long) == "1st quarter"
+      assert words(~o"3q", locale: "fr") == "T3"
+      assert words(~o"1q?") == "Q1"
+    end
+
+    test "quarters are a range or a list" do
+      assert words(~o"2026Y1q/2026Y3q") == "Q1 2026 – Q3 2026"
+      assert words(~o"2026Y1q/2026Y5M") == "Jan – May 2026"
+      assert words(~o"{2026Y1q,2026Y3q}") == "Q1 2026 and Q3 2026"
+      assert words(~o"1q/3q") == "Q1 – Q3"
+      assert words(Tempo.new!(quarter: [1, 3])) == "Q1 and Q3"
+      assert words(Tempo.new!(quarter: [1, 2, 3])) == "Q1 – Q3"
+      assert words(Tempo.new!(year: 2026, quarter: [1, 3])) == "Q1 2026 and Q3 2026"
+    end
+
+    test "a quarter before the year 1 is its months, CLDR having no format for it" do
+      assert words(~o"-0005Y1q") == "Jan – Mar 6 BC"
+      assert words(~o"-0005Y1q/-0005Y3q") == "Jan – Sep 6 BC"
+    end
+
     test "a format asking for a finer field shows the finer units covered" do
       assert words(~o"2026-06", format: :yMMMd) == "Jun 1 – 30, 2026"
       assert words(~o"2026", format: :yMMM) == "Jan – Dec 2026"
       assert words(~o"2026", format: :yMMMd) == "Jan 1 – Dec 31, 2026"
+      assert words(~o"2026Y2q", format: :yMMM) == "Apr – Jun 2026"
       assert words(~o"2026Y2q", format: :yMMMd) == "Apr 1 – Jun 30, 2026"
+      assert words(~o"2026Y1q/2026Y3q", format: :yMMM) == "Jan – Sep 2026"
+      assert words(~o"2026-06/2026-08", format: :yMMMd) == "Jun 1 – Aug 31, 2026"
+      assert words(~o"2026/2028", format: :yMMM) == "Jan 2026 – Dec 2028"
       assert words(~o"2026-1X", format: :yMMMd) == "Oct 1 – Dec 31, 2026"
 
       assert {:error, %Localize.DateTimeInvalidInputError{missing: [:hour, :minute]}} =
@@ -117,6 +156,33 @@ defmodule Tempo.FormatTest do
     test "what has no words is an error" do
       assert {:error, %Tempo.ConversionError{reason: :open}} = Tempo.to_string(~o"2026-06-15/..")
       assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.to_string(~o"X*M")
+    end
+
+    test "a unit with no words without a year needs one, and is never left out" do
+      for value <- [
+            ~o"1W",
+            ~o"{1,2}W",
+            ~o"{1..3}W",
+            ~o"1W/3W",
+            ~o"1W3K",
+            ~o"1WT9H",
+            ~o"6M2W",
+            ~o"6M2W3K",
+            ~o"6M{1,2}W",
+            ~o"6M2W/6M3W",
+            ~o"{1K,1W}",
+            ~o"100O",
+            ~o"{100,200}O",
+            ~o"100O/110O",
+            ~o"100OT9H",
+            ~o"33MT9H",
+            ~o"33M15D",
+            ~o"25M",
+            ~o"1K/2M",
+            ~o"1q/2M"
+          ] do
+        assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.to_string(value)
+      end
     end
   end
 

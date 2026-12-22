@@ -402,9 +402,15 @@ defmodule Tempo.Explain do
 
   defp cycle(expression) do
     case Spans.frame(expression) do
-      {:cycle, unit} when unit in [:month, :day, :day_of_year, :week] -> "year"
-      {:cycle, :day_of_week} -> "week"
-      _clock -> "day"
+      {:cycle, unit}
+      when unit in [:quarter, :season, :month, :traditional_month, :day, :day_of_year, :week] ->
+        "year"
+
+      {:cycle, :day_of_week} ->
+        "week"
+
+      _clock ->
+        "day"
     end
   end
 

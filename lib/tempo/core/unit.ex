@@ -162,7 +162,11 @@ defmodule Tempo.Unit do
     unit in [:day_of_week, :group]
   end
 
-  def follows?(unit, previous) when previous in [:month, :season, :quarter, :traditional_month] do
+  def follows?(unit, :quarter) do
+    unit in [:month, :week, :day, :group]
+  end
+
+  def follows?(unit, previous) when previous in [:month, :season, :traditional_month] do
     unit in [:day, :group]
   end
 
@@ -194,14 +198,32 @@ defmodule Tempo.Unit do
       iex> Tempo.Unit.inherited([year: 2026, season: 21], :month)
       [year: 2026]
 
+      iex> Tempo.Unit.inherited([year: 2026, quarter: 2], :month)
+      [year: 2026]
+
+      iex> Tempo.Unit.inherited([year: 2026, quarter: 2, month: 1], :month)
+      [year: 2026, quarter: 2]
+
   """
   @spec inherited(units(), t() | :group) :: units()
   def inherited(start_units, first) do
     start_units
+    |> counting(first)
     |> chained(first, nil)
     |> Enum.reverse()
     |> Enum.drop_while(fn {unit, _} -> not follows?(first, unit) end)
     |> Enum.reverse()
+  end
+
+  # A month or a week after a start written to a quarter is the year's, as
+  # the quarter is (`2026Y34M/6M` ends in June); after a month or a week
+  # counted in a quarter it is counted there too (`2026Y34M1M/3M`).
+  defp counting(start_units, first) do
+    if first in [:month, :week] and match?({:quarter, _}, List.last(start_units)) do
+      Enum.drop(start_units, -1)
+    else
+      start_units
+    end
   end
 
   defp chained([{unit, held} | rest], first, previous) do
@@ -231,22 +253,28 @@ defmodule Tempo.Unit do
   @spec ordered(keyword()) :: {:ok, units()} | {:error, Exception.t()}
   def ordered(units) do
     keys = Enum.map(units, &ordered_as/1)
+    given = Keyword.keys(units)
 
     cond do
       Enum.any?(keys, &(&1 not in @order)) ->
         {:error,
          argument("#{inspect(Enum.reject(keys, &(&1 in @order)))} are not units of a value")}
 
-      keys != Enum.uniq(keys) ->
+      given != Enum.uniq(given) ->
         {:error,
-         argument("a unit is given once; #{inspect(keys -- Enum.uniq(keys))} are given twice")}
+         argument("a unit is given once; #{inspect(given -- Enum.uniq(given))} are given twice")}
 
       not one_axis?(keys) ->
         {:error, argument("#{inspect(keys)} name a date two ways; a value is written one way")}
 
       true ->
-        {:ok, Enum.sort_by(units, &rank(ordered_as(&1)))}
+        {:ok, Enum.sort_by(units, &place/1)}
     end
+  end
+
+  # A group comes before the unit counted in it (`2026Y2G3MU1M`).
+  defp place({key, _held} = part) do
+    {rank(ordered_as(part)), key != :group}
   end
 
   # A group is written where the unit it groups is (`2026Y2G3MU`, two groups
@@ -264,17 +292,19 @@ defmodule Tempo.Unit do
   end
 
   # A year is divided one way: into months and days, weeks and weekdays,
-  # days of the year, quarters or seasons.
+  # days of the year or seasons. A quarter is divided as a year is, its
+  # months, weeks and days counted in it (`2026Y34M1M`).
   defp one_axis?(keys) do
     axes = [
       [:month, :day, :traditional_month],
       [:week, :day_of_week],
       [:day_of_year],
-      [:quarter],
       [:season]
     ]
 
-    Enum.count(axes, fn axis -> Enum.any?(keys, &(&1 in axis)) end) <= 1
+    divided = Enum.count(axes, fn axis -> Enum.any?(keys, &(&1 in axis)) end)
+
+    divided <= 1 and not (:quarter in keys and :season in keys)
   end
 
   @doc "The unit enumerated to find a label; a unit that is no label is its own grain."

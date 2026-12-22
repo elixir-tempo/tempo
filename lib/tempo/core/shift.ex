@@ -318,9 +318,11 @@ defmodule Tempo.Shift do
     end
   end
 
-  # Annotated units as their stated values: `2018±2Y` is shifted as 2018.
+  # Annotated units as their stated values: `2018±2Y` is shifted as 2018. A
+  # group's size is no annotation.
   defp plain(units) do
     Enum.map(units, fn
+      {:group, held} -> {:group, held}
       {unit, {n, :leap}} when is_integer(n) -> {unit, {n, :leap}}
       {unit, {n, _annotation}} when is_integer(n) -> {unit, n}
       other -> other

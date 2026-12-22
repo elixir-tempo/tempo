@@ -5932,16 +5932,18 @@ defmodule Tempo do
 
   An expression is shown as the time it covers. A value written to a year,
   a month or a day is that year, month or day, and one written to a clock
-  unit is its date and time. A quarter runs from its first month to its
-  last, a week or a season from its first day to its last (a locale
-  numbers its weeks by rules of its own), and a decade or a century from
-  its first year to its last. A format that asks for a finer field than a
-  value has shows it as the finer units it covers: a month in `:yMMMd` is
-  its first day to its last. A value with no year and a list is the
-  locale's list of its entries, a run of three or more of its finest unit
-  as a range: the days of the week `~o"{1..4,7}K"` are "Mon – Thu and Sun". An interval runs from its
-  first end to its last as the finer of the two is written. An expression
-  of several spans is their list, and a one-of set its alternatives. A
+  unit is its date and time. A quarter is its number ("Q2 2026"), and one
+  before the year 1, which CLDR has no format for, its months. A week or a
+  season runs from its first day to its last (a locale numbers its weeks
+  by rules of its own), and a decade or a century from its first year to
+  its last. A format that asks for a finer field than a value has shows it
+  as the finer units it covers: a month in `:yMMMd` is its first day to
+  its last. A value with no year and a list is the locale's list of its
+  entries, a run of three or more of its finest unit as a range: the days
+  of the week `~o"{1..4,7}K"` are "Mon – Thu and Sun". A week or a day of
+  the year has words only with its year. An interval runs from its first
+  end to its last as the finer of the two is written. An expression of
+  several spans is their list, and a one-of set its alternatives. A
   duration is its units. A year before 1 is shown with its era.
 
   ### Arguments
@@ -5971,7 +5973,8 @@ defmodule Tempo do
 
   * `{:error, exception}`: a `Tempo.ConversionError` with reason `:open`
     for an interval with an open end and `:needs_a_year` for an expression
-    with no year that the units alone cannot show, an `ArgumentError` for
+    with no year that the units alone cannot show (a week, a day of the
+    year, a season), an `ArgumentError` for
     an option it does not take, or Localize's own error.
 
   ### Examples
@@ -5981,6 +5984,12 @@ defmodule Tempo do
 
       iex> Tempo.to_string(~o"2026-06", format: :long)
       {:ok, "June 2026"}
+
+      iex> Tempo.to_string(~o"2026Y2q")
+      {:ok, "Q2 2026"}
+
+      iex> Tempo.to_string(~o"2q", format: :long)
+      {:ok, "2nd quarter"}
 
       iex> Tempo.to_string(~o"2026-06-15", format: :long, locale: "fr")
       {:ok, "15 juin 2026"}
@@ -6004,6 +6013,8 @@ defmodule Tempo do
       {:ok, "1 year, 6 months"}
 
       iex> {:error, %Tempo.ConversionError{reason: :open}} = Tempo.to_string(~o"2026-06-15/..")
+
+      iex> {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.to_string(~o"1W")
 
   """
   @spec to_string(t() | Duration.t(), keyword()) :: {:ok, String.t()} | {:error, error()}

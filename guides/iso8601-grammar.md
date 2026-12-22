@@ -241,7 +241,7 @@ ydivision       = "21" / "22" / ... / "41"                   ; §4.8.2 b): 25 to
 year-season     = (year / year-x) "-" (season / ydivision)   ; §4.8.3: 2001-21, 2001-34; the month slot carries the grouping
 ```
 
-In the explicit form the same values are written in the month's place (`2026Y21M`, `2026Y34M`); the `A` designator of §4.8.2 c) is not read. A quarter, a quadrimester and a half are groups of months (3.8) and are held as such.
+In the explicit form the same values are written in the month's place (`2026Y21M`, `2026Y34M`); the `A` designator of §4.8.2 c) is not read. A quarter, a quadrimester and a half are groups of months (3.8) and are held as such. What is written after one is counted within it, as after a group (§5.4.2): `2026Y34M1M` is April and `2026Y34M50D` the 20th of May.
 
 ### 3.8 Grouped units (§5)
 
@@ -249,7 +249,7 @@ In the explicit form the same values are written in the month's place (`2026Y21M
 group-unit      = "G" duration-units "U"                     ; §5.2: G11DU, GT30MU, G2DT6HU; duration-units without the P
 group           = integer group-unit                         ; §5.3: 5G10DU, the fifth group of ten days
 group-set       = int-set group-unit                         ; §6.6 Example 3: 2018-{1,3,5}G2MU
-group-datetime  = higher-units (group / group-set) [lower-units]   ; §5.4.2: 2018Y4G60DU6D, 2018-02-2G14DU, 2018Y9M2DT3GT8HU0H30M
+group-datetime  = higher-units (group / group-set) [lower-units]   ; §5.4.2: 2018Y4G60DU6D, 2018Y2G3MU50D, 2018-02-2G14DU, 2018Y9M2DT3GT8HU0H30M
 ```
 
 A group replaces a time scale unit in a date or time (§5.4.1); the units before it are of higher order than the group's unit and those after it of equal or lower order (§5.4.2). The last group is cut at the boundary of what holds it (§5.4.5.2). Tempo reads a group in the explicit form and, after a `-`, in the implied form.

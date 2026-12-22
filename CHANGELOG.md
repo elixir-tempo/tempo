@@ -10,7 +10,9 @@
 
 * The two ends of a span a set operation or a window cuts are written to one resolution: January less the 15th is `~o"{2026Y1M1D/14D,2026Y1M16D/31D}"`, not `~o"{2026Y1M/14D,2026Y1M16D/2026Y1M}"` (decision 130).
 
-* `Tempo.to_string/2` says a year or a month as itself: `~o"2026-06"` is "Jun 2026" (or "June 2026" in `:long`), not "Jun 1 – 30, 2026"; a quarter is its months (decision 132).
+* `Tempo.to_string/2` says a year or a month as itself: `~o"2026-06"` is "Jun 2026" (or "June 2026" in `:long`), not "Jun 1 – 30, 2026" (decision 132).
+
+* `Tempo.to_string/2` says a quarter by its number, with a year or without: `~o"2026Y2q"` is "Q2 2026", where it was "Apr – Jun 2026", and `~o"2q"` is "Q2", where it was `:needs_a_year` (decision 135).
 
 * `Tempo.to_string/2` says a value with no year and a list as the locale's list of its entries, runs as ranges: `~o"{1..4,7}K"` is "Mon – Thu and Sun", where it was `:needs_a_year` (decision 133).
 
@@ -18,9 +20,19 @@
 
 ### Added
 
+* `Tempo.new/1` takes a month, a week or a day beside a quarter or a group: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
+
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.
 
 ### Fixed
+
+* `Tempo.to_string/2` never returned for a month or a clock time in a quarter (`~o"2026Y33M2M"`). A month, a week or a day after a quarter is counted within it (ISO 8601-2 §5.4.2): `~o"2026Y34M1M"` is April (decision 136).
+
+* A day past 31 in a group (`~o"2018Y2G3MU50D"`, the standard's example) was refused, and an hour in a group of hours (`~o"2018Y20GT12HU3H"`) had no value (decision 136).
+
+* `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).
+
+* `Tempo.to_string/2` of an interval in a format that asks for a finer field (`~o"2026-06/2026-08"` in `:yMMMd`) returned an error; it is the finer units it covers, as for a value.
 
 * `Tempo.extend/2`, `Tempo.walk/3` and `Tempo.count/3` given a unit that is no unit (a duration, `:bogus`) return an `ArgumentError` naming it, where `extend/2` returned `:no_finer_unit` for a value extended to the second (decision 131).
 
