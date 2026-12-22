@@ -242,6 +242,23 @@ defmodule Tempo.Children do
     end
   end
 
+  # The clock units of a value on a cycle are counted day by day, without
+  # their values: a month of seconds is two and a half million of them.
+  defp span_count(
+         {:cycle, coarsest},
+         %Tempo{form: {:value, units}} = value,
+         extent,
+         unit
+       ) do
+    if Spans.clock_unit?(unit) and not Unit.clock?(coarsest) and
+         not List.keymember?(units, unit, 0) do
+      with {:ok, days} <- cycle_days(value, units, coarsest),
+           do: clock_count(days, unit, %{Spans.frame_of(value) | zone: nil, shift: nil})
+    else
+      with {:ok, steps} <- steps(value, extent, unit), do: {:ok, Enum.count(steps)}
+    end
+  end
+
   defp span_count({:cycle, _coarsest}, expression, extent, unit) do
     with {:ok, steps} <- steps(expression, extent, unit), do: {:ok, Enum.count(steps)}
   end
@@ -288,20 +305,32 @@ defmodule Tempo.Children do
     end
   end
 
-  # A cycle value's children come from the calendar's counts; a cycle span is
-  # stepped by the clock through midnight, or through the cycle's own values
+  # A cycle value is walked at a unit it is written to as itself, or as the
+  # coarser value it lies in; at a finer calendar unit by the calendar's
+  # counts; and at a clock unit by the clock of each of its days. A cycle span
+  # is stepped by the clock through midnight, or through the cycle's own values
   # from its start through its end (`12M/2M` is December, January and February).
   defp cycle_steps(%Tempo{form: {:value, units}} = value, {start, stop}, unit, coarsest) do
-    if Spans.clock_unit?(unit) and Unit.clock?(coarsest) do
-      {:ok, Walk.cycle_clock_steps(start, stop, unit)}
-    else
-      case Expand.children(units, unit, Spans.frame_of(value)) do
-        {:ok, children} ->
-          {:ok, Enum.map(children, &cycle_child(&1, units, unit, coarsest, value.calendar))}
+    cond do
+      Spans.clock_unit?(unit) and Unit.clock?(coarsest) ->
+        {:ok, Walk.cycle_clock_steps(start, stop, unit)}
 
-        {:error, reason} ->
-          {:error, conversion(value, reason)}
-      end
+      List.keymember?(Unit.cyclic(units), unit, 0) ->
+        {:ok, [through(Unit.cyclic(units), unit)]}
+
+      Spans.clock_unit?(unit) ->
+        with {:ok, days} <- cycle_days(value, units, coarsest) do
+          {:ok, Stream.flat_map(days, &clock_steps_of(&1, unit, value.calendar))}
+        end
+
+      unit == child_unit(value) ->
+        cycle_children(value, units, unit, coarsest)
+
+      unit == :day and not Spans.clock_unit?(child_unit(value)) ->
+        cycle_days(value, units, coarsest)
+
+      true ->
+        {:error, conversion(value, :needs_a_year)}
     end
   end
 
@@ -321,6 +350,76 @@ defmodule Tempo.Children do
       true ->
         {:error, conversion(span, :needs_a_year)}
     end
+  end
+
+  defp cycle_children(value, units, unit, coarsest) do
+    case Expand.children(units, unit, Spans.frame_of(value)) do
+      {:ok, children} ->
+        {:ok, Enum.map(children, &cycle_child(&1, units, unit, coarsest, value.calendar))}
+
+      {:error, reason} ->
+        {:error, conversion(value, reason)}
+    end
+  end
+
+  # The units of a value from its coarsest through one it is written to.
+  defp through(units, unit) do
+    {coarser, [own | _finer]} =
+      Enum.split_while(units, fn {written, _held} -> written != unit end)
+
+    coarser ++ [own]
+  end
+
+  # The days of a value on a cycle, one of which is walked by its clock: a
+  # value written to a day or finer is its own, and a coarser one is its
+  # calendar children's, down to days. A month whose days its year decides
+  # (February) has none to give.
+  defp cycle_days(value, units, coarsest) do
+    child = child_unit(%{value | form: {:value, units}})
+
+    if Spans.clock_unit?(child) do
+      {:ok, [Unit.cyclic(units)]}
+    else
+      with {:ok, children} <- cycle_children(value, units, child, coarsest),
+           do: days_of_each(children, value, coarsest)
+    end
+  end
+
+  defp days_of_each(children, value, coarsest) do
+    Enum.reduce_while(children, {:ok, []}, fn units, {:ok, days} ->
+      case cycle_days(value, units, coarsest) do
+        {:ok, more} -> {:cont, {:ok, days ++ more}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp clock_steps_of(units, unit, calendar) do
+    {start, stop} = clock_span(units, calendar)
+
+    start
+    |> Walk.cycle_clock_steps(stop, unit)
+    |> Stream.map(&(day_units(units) ++ &1))
+  end
+
+  # A day's, or a time of day's, extent from the midnight its day begins on.
+  defp clock_span(units, calendar) do
+    {:ok, {start, stop}} = Scale.cycle_span(units, calendar)
+    from_midnight = Integer.mod(start, Scale.ticks_per_day())
+    {from_midnight, from_midnight + stop - start}
+  end
+
+  defp clock_count(days, unit, frame) do
+    Enum.reduce_while(days, {:ok, 0}, fn units, {:ok, total} ->
+      case Walk.touched(clock_span(units, frame.calendar), unit, frame) do
+        {:ok, count} -> {:cont, {:ok, total + count}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp day_units(units) do
+    Enum.reject(units, fn {unit, _held} -> Unit.clock?(unit) end)
   end
 
   defp held(%Tempo{form: {:value, units}}, unit) do

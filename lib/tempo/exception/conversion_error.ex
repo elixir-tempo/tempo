@@ -60,6 +60,10 @@ defmodule Tempo.ConversionError do
     "is one of several values, which has readings and no spans"
   end
 
+  defp describe({:no_cycle, unit}) do
+    "is a #{unit} with no year, and cannot be placed without one or a :within window"
+  end
+
   defp describe(:needs_a_year) do
     "has no year, and cannot be placed without one or a :within window"
   end
@@ -154,6 +158,14 @@ defmodule Tempo.ConversionError do
 
   defp describe({:no_rrule, :domain}) do
     "recurs in the periods of a domain, which RFC 5545 has no part for"
+  end
+
+  defp describe({:no_rrule, :counted_back}) do
+    "counts back from its end, where an RRULE counts on from its start"
+  end
+
+  defp describe({:no_rrule, :two_ends}) do
+    "repeats an interval of two ends, whose occurrences no FREQ gives; write what it steps by as a duration"
   end
 
   defp describe({:no_rrule, :month_end}) do

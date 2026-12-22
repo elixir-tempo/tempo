@@ -1471,3 +1471,25 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Not done.** A floating start with an end at a shift (`~o"R/2026-01-01T09/P1D/2026-01-05T09Z"`) is accepted, where an interval of the two is a `Tempo.FrameError`.
 
 * **State.** Built: `carried_bound/2` in `Tempo.Build`, used by the reader and by `bound_in_frame/2`. `test/tempo/recurrence_end_test.exs` holds it.
+
+## 141. A value with no year is walked and counted through its days
+
+* **Question.** `Tempo.count(~o"10M", :hour)` was 24, reported by the user on 2026-12-22. The walk of a value on a cycle took its children to be the unit asked for, however far down that was, so October by the hour was `10MT0H` to `10MT23H`, `10M15D` by the day was 31 values such as `10M15D1D`, and every count of minutes or seconds was 60.
+
+* **Decision (2026-12-22, Claude's, for the user's review).** Such a value is walked down through its days, and each day by its clock. At a unit it is written to it is itself, or the coarser value it lies in (`10M15D` by the month is `10M`), as a value with a year is. What its year decides is `:needs_a_year` at every unit below: February has no count of days, so none of hours. A week with no year is refused as `Enum` refuses it.
+
+* **Kept.** A day of the week or of the year at `:day` (`~o"6K"`), and a span with no year below its own unit (`~o"10M/11M"` by the day), are `:needs_a_year` errors as they were.
+
+* **State.** Built: `cycle_days/3` in `Tempo.Children`. The clock units are counted from each day's extent, without their values.
+
+## 142. A repeat of two ends as an RRULE
+
+* **Question.** `Tempo.RRule.to_string/1` raised a `FunctionClauseError` for a recurrence whose first repeat was not a start and a duration: two ends (`R/2026-01-01T09/2026-01-01T10`), an open end, or a duration and an end. It raised an `ArithmeticError` for a range of weekdays (`L{1..5}KN`).
+
+* **Decision (2026-12-22, the user asked, the shape Claude's for review).** A repeat of two ends is written as what it steps by, its length, in the coarsest clock unit that holds it, where a rule has the same starts: the step is no finer than the unit the start is written to, and one that selects is exactly one unit long. Otherwise it is `{:no_rrule, :two_ends}`. A recurrence counted back from its end is `{:no_rrule, :counted_back}`, and one with an open end is `:open`, as it is when walked. A range of weekdays is each of its days.
+
+* **Found with it, and fixed.** The length of a first repeat was cut to whole seconds, so one shorter than a second stepped by nothing and `Tempo.members/1` never returned. It is exact.
+
+* **Found, not changed.** A written duration finer than its start is exported though its starts are not the rule's: `R3/2026-01-01T09/PT90M` starts at 9, 10 and 12, and is written `FREQ=MINUTELY;INTERVAL=90;COUNT=3`, which starts at 9:00, 10:30 and 12:00.
+
+* **State.** Built: `rule_step/4` in `Tempo.RRule`, over `Tempo.Recurrence.step/1`.

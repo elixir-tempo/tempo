@@ -432,6 +432,68 @@ defmodule Tempo.RRuleTest do
       value
     end
 
+    test "a first repeat of two ends is written as what it steps by" do
+      for {recurrence, rule} <- [
+            {~o"R/2026-01-01T09/2026-01-01T10/2026-01-05", "FREQ=HOURLY;UNTIL=20260105T235959"},
+            {~o"R3/2026-01-01T09/2026-01-01T10", "FREQ=HOURLY;COUNT=3"},
+            {~o"R3/2026-01-01T09:15/2026-01-01T10:45", "FREQ=MINUTELY;INTERVAL=90;COUNT=3"},
+            {~o"R3/2026-01-01/2026-01-07", "FREQ=DAILY;INTERVAL=7;COUNT=3"},
+            {~o"R3/2026-W02/2026-W03", "FREQ=DAILY;INTERVAL=14;COUNT=3"},
+            {~o"R3/2026-01-01/2026-01-01/FL{1..5}KN", "FREQ=DAILY;COUNT=3;BYDAY=MO,TU,WE,TH,FR"},
+            # Nine to nine is 23 hours where the clock goes forward.
+            {~o"R3/2026-03-28T09/2026-03-29T09[Europe/Paris]", "FREQ=HOURLY;INTERVAL=23;COUNT=3"}
+          ] do
+        assert {recurrence, RRule.to_string(recurrence)} == {recurrence, {:ok, rule}}
+
+        from = %{Interval.from(first_repeat(recurrence)) | zone: recurrence.zone}
+        read = RRule.parse!(rule, from: from)
+
+        assert first_instants(read) == first_instants(recurrence)
+      end
+    end
+
+    defp first_repeat(%Tempo{form: {:every, first, _bound, _rule}}) do
+      first
+    end
+
+    defp first_instants(recurrence) do
+      {:ok, members} = Tempo.members(recurrence)
+
+      members
+      |> Enum.take(12)
+      |> Enum.map(fn member ->
+        {:ok, {first, _last}} = Interval.instants(member)
+        first
+      end)
+    end
+
+    test "a first repeat no FREQ can step is an error, not a crash" do
+      for {recurrence, reason} <- [
+            # The starts are written to the month and the hour, which a rule
+            # of days or minutes does not come back to.
+            {~o"R3/2026-01/2026-01", {:no_rrule, :two_ends}},
+            {~o"R3/2026-01-01T09/2026-01-01T10:30", {:no_rrule, :two_ends}},
+            # Every Monday of each week-long interval, which INTERVAL=7 is not.
+            {~o"R3/2026-01-01/2026-01-07/FL1KN", {:no_rrule, :two_ends}},
+            {~o"R3/P1D/2026-01-05", {:no_rrule, :counted_back}},
+            {~o"R3/2026-01-01/..", :open},
+            {~o"R/../2026-01-05", :open},
+            {~o"R3/../..", :open}
+          ] do
+        assert {:error, %Tempo.ConversionError{} = error} = RRule.to_string(recurrence)
+        assert {recurrence, error.reason} == {recurrence, reason}
+        assert is_binary(Exception.message(error))
+      end
+    end
+
+    test "a range of weekdays is each of its days" do
+      assert RRule.to_string(~o"R/2026-01-01/P1W/FL{1..5}KN") ==
+               {:ok, "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}
+
+      assert RRule.to_string(~o"R/2026-01-01/P1W/FL{1,3..5}KN") ==
+               {:ok, "FREQ=WEEKLY;BYDAY=MO,WE,TH,FR"}
+    end
+
     test "an end no UNTIL can say is an error" do
       ends_at = &Tempo.every!(~o"P1Y", from: ~o"2026-01-01", until: &1)
 

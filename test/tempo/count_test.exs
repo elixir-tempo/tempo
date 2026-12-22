@@ -123,6 +123,51 @@ defmodule Tempo.CountTest do
     assert Tempo.count(~o"{6,7}K", :day, within: ~o"2026-06") == {:ok, 8}
   end
 
+  describe "a value with no year" do
+    test "is counted at a unit any number of steps below its own" do
+      for {value, counts} <- [
+            {~o"10M", month: 1, day: 31, hour: 744, minute: 44_640, second: 2_678_400},
+            {~o"10M15D", month: 1, day: 1, hour: 24, minute: 1_440, second: 86_400},
+            {~o"10M15DT9H", day: 1, hour: 1, minute: 60, second: 3_600},
+            {~o"1K", hour: 24, minute: 1_440},
+            {~o"T9H", hour: 1, minute: 60, second: 3_600},
+            {~o"3G2MU", month: 2, day: 61, hour: 1_464},
+            {~o"{10,11}M", month: 2, day: 61, hour: 1_464}
+          ],
+          {unit, count} <- counts do
+        assert {value, unit, Tempo.count(value, unit)} == {value, unit, {:ok, count}}
+      end
+    end
+
+    test "has as many as its walk gives, each a value of the calendar" do
+      for value <- [~o"10M", ~o"10M15D", ~o"10M15DT9H", ~o"1K", ~o"3G2MU", ~o"6M2G10DU"],
+          unit <- [:hour, :minute] do
+        {:ok, walked} = Tempo.walk(value, unit)
+        assert {value, unit, Tempo.count(value, unit)} == {value, unit, {:ok, Enum.count(walked)}}
+      end
+
+      {:ok, hours} = Tempo.walk(~o"10M", :hour)
+      assert Enum.at(hours, 0) == ~o"10M1DT0H"
+      assert Enum.at(hours, -1) == ~o"10M31DT23H"
+    end
+
+    test "in any year at all is walked as one with none" do
+      assert Enum.take(~o"X*Y12M31D", 2) == [~o"12M31DT0H", ~o"12M31DT1H"]
+      assert Tempo.count(~o"X*Y12M31D", :minute) == {:ok, 1_440}
+      assert Tempo.count(~o"X*Y10M", :hour) == {:ok, 744}
+    end
+
+    test "has no count where its year decides it" do
+      for {value, unit} <- [{~o"2M", :day}, {~o"2M", :hour}, {~o"1W", :hour}, {~o"10M", :week}] do
+        assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.count(value, unit)
+        assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.walk(value, unit)
+      end
+
+      assert {:error, %Tempo.ConversionError{} = error} = Tempo.count(~o"33M", :day)
+      assert Exception.message(error) =~ "is a quarter with no year"
+    end
+  end
+
   test "what has no count is an error, not a crash" do
     assert {:error, %Tempo.ConversionError{reason: :unbounded}} =
              Tempo.count(~o"R/2026-06-01/P1W", :day)

@@ -38,6 +38,12 @@
 
 * A recurrence's end written with no offset takes its start's, as an interval's does: `~o"R/2026-01-01T00:30+02:00/P1D/2026-01-05"` ends on the 5th, where the end was a day of UTC and it ran to the 6th (decision 140).
 
+* `Tempo.count/2` and `Tempo.walk/3` of a value with no year go through its days: `~o"10M"` has 744 hours, where it had 24, and what its year decides (the hours of `~o"2M"`) is a `:needs_a_year` error (decision 141).
+
+* `Tempo.RRule.to_string/1` no longer raises for a repeat written with two ends, a recurrence counted back from its end or a range of weekdays: each is written as the rule it is, or is a named error (decision 142).
+
+* A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
+
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).
 
 * `Tempo.to_string/2` of an interval in a format that asks for a finer field (`~o"2026-06/2026-08"` in `:yMMMd`) returned an error; it is the finer units it covers, as for a value.

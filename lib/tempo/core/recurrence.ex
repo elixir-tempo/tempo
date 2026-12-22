@@ -1376,6 +1376,21 @@ defmodule Tempo.Recurrence do
     Spans.windowed(stream, options)
   end
 
+  @doc """
+  What a recurrence steps by: its written duration, or the length of a first
+  repeat written with two ends, in days for ends written to a calendar unit
+  and in seconds for ends with a time of day or on a cycle.
+  """
+  @spec step(Tempo.t()) :: {:ok, Duration.t()} | {:error, Exception.t()}
+  def step(%Tempo{form: {:every, %Tempo{form: {:span, from, to}} = first, _, _}} = recurrence) do
+    if match?(%Tempo{}, from) and match?(%Tempo{}, to) do
+      with {:ok, [base]} <- one_base(first, recurrence),
+           do: cadence(from, to, base, recurrence)
+    else
+      cadence(from, to, first, recurrence)
+    end
+  end
+
   # The cadence of a recurrence: its written duration, else the length of its first span in days or ticks.
   defp cadence(%Duration{} = duration, _to, _base, _recurrence) do
     {:ok, duration}
@@ -1392,14 +1407,25 @@ defmodule Tempo.Recurrence do
           {:error, conversion(recurrence, :open)}
 
         match?({:cycle, _}, Spans.frame(base)) ->
-          {:ok, %Duration{units: [second: div(stop - start, Unit.ticks(:second))]}}
+          {:ok, elapsed(stop - start)}
 
         Spans.clock_resolution?(from) or Spans.clock_resolution?(to) ->
-          {:ok, %Duration{units: [second: div(stop - start, Unit.ticks(:second))]}}
+          {:ok, elapsed(stop - start)}
 
         true ->
           {:ok, %Duration{units: [day: div(stop - start, @day)]}}
       end
+    end
+  end
+
+  # Ticks as seconds, and what is left of a second as its microseconds: a
+  # cadence of no length would never leave the first repeat.
+  defp elapsed(ticks) do
+    second = Unit.ticks(:second)
+
+    case rem(ticks, second) do
+      0 -> %Duration{units: [second: div(ticks, second)]}
+      left -> %Duration{units: [second: div(ticks, second), microsecond: {left, 6}]}
     end
   end
 

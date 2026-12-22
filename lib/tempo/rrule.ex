@@ -26,7 +26,7 @@ defmodule Tempo.RRule do
 
   alias Tempo.Build
   alias Tempo.Calendar, as: Calendars
-  alias Tempo.{ConversionError, Duration, Options, Scale, Spans, Unit, Validate, Walk}
+  alias Tempo.{ConversionError, Duration, Options, Recurrence, Scale, Spans, Unit, Validate, Walk}
 
   @skips %{"OMIT" => :omit, "BACKWARD" => :backward, "FORWARD" => :forward}
   @weekdays %{"MO" => 1, "TU" => 2, "WE" => 3, "TH" => 4, "FR" => 5, "SA" => 6, "SU" => 7}
@@ -617,7 +617,10 @@ defmodule Tempo.RRule do
   end
 
   defp each_day(held, numbered) when is_list(held) do
-    Enum.map(held, numbered)
+    Enum.flat_map(held, fn
+      %Range{} = days -> Enum.map(days, numbered)
+      day -> [numbered.(day)]
+    end)
   end
 
   defp each_day(held, numbered) when is_integer(held) do
@@ -921,12 +924,20 @@ defmodule Tempo.RRule do
     module}`), and one with no rule that steps by months from the 29th, 30th
     or 31st, or by years from the 29th of February (`:month_end`). One that
     ends in a year of more than four digits, or before the year 0, is
-    `{:until, until}`.
+    `{:until, until}`. One counted back from its end (`R3/P1D/2026-06-01`)
+    is `:counted_back`, and one that repeats an interval of two ends whose
+    occurrences no `FREQ` gives is `:two_ends`.
+
+  * `{:error, %Tempo.ConversionError{reason: :open}}` for a recurrence whose
+    first repeat has no end, and so nothing to step by.
 
   An `UNTIL` is a date where the recurrence starts on a date, and a date with
   a time where it starts at one, in UTC where the start is in a zone or at a
   shift. It is the last moment an occurrence may start in, in the Gregorian
   calendar: a recurrence to `~o"2026-06"` runs through the 30th of June.
+
+  A recurrence that repeats an interval of two ends steps by that interval's
+  length: `~o"R/2026-06-01T09/2026-06-01T10"` is hourly.
 
   An occurrence's length (the `:duration` of `parse/2`) is no part of an
   `RRULE` and is not written: iCalendar carries it beside the rule, as
@@ -943,16 +954,31 @@ defmodule Tempo.RRule do
       iex> Tempo.RRule.to_string(~o"R/2026-06-01/P2W")
       {:ok, "FREQ=WEEKLY;INTERVAL=2"}
 
+      iex> Tempo.RRule.to_string(~o"R3/2026-06-01T09/2026-06-01T10")
+      {:ok, "FREQ=HOURLY;COUNT=3"}
+
       iex> Tempo.RRule.to_string(~o"R/2026-06-01/P1D/2026-06")
       {:ok, "FREQ=DAILY;UNTIL=20260630"}
 
   """
   @spec to_string(Tempo.t()) :: {:ok, String.t()} | {:error, Exception.t()}
-  def to_string(%Tempo{form: {:every, %Tempo{form: {:span, from, cadence}}, bound, parts}} = r) do
+  def to_string(%Tempo{form: {:every, %Tempo{form: {:span, from, to}} = first, bound, parts}} = r) do
+    with :ok <- no_domain(from, r),
+         {:ok, cadence} <- rule_step(from, to, parts, r) do
+      written(%{r | form: {:every, %{first | form: {:span, from, cadence}}, bound, parts}})
+    end
+  end
+
+  def to_string(other) do
+    {:error, no_rrule(other, :not_a_recurrence)}
+  end
+
+  # A recurrence whose cadence is a duration as a rule.
+  defp written(%Tempo{form: {:every, first, bound, parts}} = r) do
+    %Tempo{form: {:span, from, cadence}} = first
     {skip, selected} = skip_and_parts(parts || [])
 
-    with :ok <- no_domain(from, r),
-         {:ok, scale} <- scale_part(counted_in(r.calendar, cadence, selected), skip, r),
+    with {:ok, scale} <- scale_part(counted_in(r.calendar, cadence, selected), skip, r),
          :ok <- in_every_period(from, cadence, parts, r),
          {:ok, frequency} <- frequency_part(cadence, r),
          {:ok, bound} <- bound_part(typed(bound, from, cadence, selected, r), r),
@@ -968,8 +994,63 @@ defmodule Tempo.RRule do
     end
   end
 
-  def to_string(other) do
-    {:error, no_rrule(other, :not_a_recurrence)}
+  # What a rule steps by. A first repeat of two ends steps by its length,
+  # which a rule says only where every start is a whole number of steps on as
+  # the first is written: `T09/T10` an hour, but not `T09/T10:30`, whose
+  # starts are written to the hour. One that selects does so in all of the
+  # interval, and a rule does in one unit, so the interval must be one.
+  defp rule_step(_from, %Duration{} = cadence, _parts, _r) do
+    {:ok, cadence}
+  end
+
+  defp rule_step(%Duration{}, _to, _parts, r) do
+    {:error, no_rrule(r, :counted_back)}
+  end
+
+  defp rule_step(from, _to, parts, r) do
+    with {:ok, step} <- Recurrence.step(r) do
+      %Duration{units: [{_unit, _n} = length | _]} = step = in_coarsest_unit(step)
+
+      if stepped_whole?(length, resolution(from), parts) do
+        {:ok, step}
+      else
+        {:error, no_rrule(r, :two_ends)}
+      end
+    end
+  end
+
+  defp in_coarsest_unit(%Duration{units: [second: n]}) do
+    unit = Enum.find([:hour, :minute, :second], &(rem(n, div(Unit.ticks(&1), @second)) == 0))
+    %Duration{units: [{unit, div(n, div(Unit.ticks(unit), @second))}]}
+  end
+
+  defp in_coarsest_unit(step) do
+    step
+  end
+
+  # A day of the week or of the year is a day; a start in a list has no one unit.
+  defp resolution(%Tempo{form: {:value, units}}) do
+    case Unit.resolution(units) do
+      unit when unit in [:day_of_week, :day_of_year] -> :day
+      unit -> unit
+    end
+  end
+
+  defp stepped_whole?({unit, 1}, unit, _parts) do
+    true
+  end
+
+  defp stepped_whole?({:day, n}, :week, nil) do
+    rem(n, 7) == 0
+  end
+
+  defp stepped_whole?({unit, _n}, resolution, nil) do
+    resolution in [:day, :hour, :minute, :second, :microsecond] and
+      Unit.compare(unit, resolution) != :gt
+  end
+
+  defp stepped_whole?(_length, _resolution, _parts) do
+    false
   end
 
   # A recurrence whose weeks begin on another day than Monday says so.
