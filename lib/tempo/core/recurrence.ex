@@ -300,11 +300,31 @@ defmodule Tempo.Recurrence do
     # period is passed over to the next that names one.
     every_period? = Enum.any?([:selection, :all, :skip], &Keyword.has_key?(parts, &1))
 
-    case {every_period?, Select.probe(parts)} do
+    case {every_period?, Select.probe(no_finer_than_period(parts, cadence_unit(walk.first)))} do
       {true, _probe} -> tick
       {false, nil} -> nil
       {false, probe} -> named_from(tick, tick, probe, period, place, walk)
     end
+  end
+
+  # A reading finer than a period of the clock is in every one of them (a
+  # quarter past, in each hour), so where the parts name a coarser one, that
+  # says which period is next.
+  defp no_finer_than_period(parts, unit) when unit in [:hour, :minute, :second] do
+    {finer, kept} =
+      Enum.split_with(parts, fn {part, _held} ->
+        Unit.clock?(part) and Unit.compare(part, unit) == :gt
+      end)
+
+    if Enum.empty?(finer) or not Enum.any?(kept, fn {part, _held} -> part in @rule_units end) do
+      parts
+    else
+      kept
+    end
+  end
+
+  defp no_finer_than_period(parts, _unit) do
+    parts
   end
 
   # A search of many years carries its place among the periods from one of
@@ -718,6 +738,13 @@ defmodule Tempo.Recurrence do
 
   defp with_inherited([selection: parts, window: window], inherited) do
     [selection: with_inherited(parts, inherited), window: window]
+  end
+
+  # A weekday a week takes from the start is written after the week, before
+  # any time of day the rule names.
+  defp with_inherited(rule, [{:day_of_week, _day} = weekday | finer]) do
+    {to_week, times} = Enum.split_while(rule, fn {unit, _held} -> not Unit.clock?(unit) end)
+    to_week ++ [weekday | times] ++ finer
   end
 
   defp with_inherited(rule, inherited) do

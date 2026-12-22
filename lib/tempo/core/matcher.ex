@@ -181,7 +181,7 @@ defmodule Tempo.Matcher do
   defp compiled_nested(before, nested, later, unit, calendar) do
     with {:ok, months} <- numbers(Keyword.get(before, :month), :positive),
          {:ok, pickers} <- pickers(nested, calendar),
-         {:ok, clock} <- clock(later) do
+         {:ok, clock} <- clock_of_day(later) do
       %__MODULE__{
         months: months,
         days: nil,
@@ -224,7 +224,7 @@ defmodule Tempo.Matcher do
          {:ok, days} <- numbers(Keyword.get(parts, :day), :either_end),
          {:ok, weekdays} <- weekdays(Keyword.get(parts, :day_of_week), calendar),
          {:ok, instances} <- numbers(Keyword.get(parts, :instance), :either_end),
-         {:ok, clock} <- clock(Keyword.take(parts, @clock_units)) do
+         {:ok, clock} <- clock_of_day(Keyword.take(parts, @clock_units)) do
       %__MODULE__{
         months: months,
         days: days && Enum.split_with(days, &(&1 > 0)),
@@ -303,6 +303,18 @@ defmodule Tempo.Matcher do
            n
          end
        end)}
+    end
+  end
+
+  # A reading of the clock named from the hour down without a gap; a minute
+  # with no hour is of each hour, which the engine finds.
+  defp clock_of_day(parts) do
+    named = for unit <- @clock_units, Keyword.has_key?(parts, unit), do: unit
+
+    if named == Enum.take(@clock_units, length(named)) do
+      clock(parts)
+    else
+      nil
     end
   end
 

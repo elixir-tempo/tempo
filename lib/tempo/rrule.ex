@@ -74,6 +74,9 @@ defmodule Tempo.RRule do
     bysecond: :second
   ]
 
+  @times_above [{:byhour, :hour, [:byminute, :bysecond]}, {:byminute, :minute, [:bysecond]}]
+
+  # The unit below a frequency, and its part.
   @below [day: {:byhour, :hour}, hour: {:byminute, :minute}, minute: {:bysecond, :second}]
 
   @typedoc "A rule as the vocabularies share it: the keys RFC 5545 names, lower-cased."
@@ -523,7 +526,11 @@ defmodule Tempo.RRule do
   end
 
   defp from_rule(%{freq: freq} = rule, from, options) do
-    rule = with_start(rule, from)
+    rule =
+      rule
+      |> with_start(from)
+      |> with_times_of_start(from)
+
     cadence = %Duration{units: [{freq, Map.get(rule, :interval, 1)}]}
     {cadence, parts} = lowered(rule, cadence, Keyword.get(options, :duration))
     bound = bound(rule)
@@ -741,6 +748,30 @@ defmodule Tempo.RRule do
     end
   end
 
+  # An hour or a minute a rule leaves out above one it names is the start's
+  # (RFC 5545 §3.3.10), whatever the frequency: `FREQ=MONTHLY;BYMINUTE=30`
+  # from nine is half past nine. A date has none, and begins at midnight.
+  defp with_times_of_start(%{freq: freq} = rule, %Tempo{form: {:value, units}}) do
+    Enum.reduce(@times_above, rule, fn {key, unit, finer}, rule ->
+      if Unit.compare(unit, freq) == :gt and Enum.any?(finer, &Map.has_key?(rule, &1)) do
+        Map.put_new(rule, key, [reading_of(units, unit)])
+      else
+        rule
+      end
+    end)
+  end
+
+  defp with_times_of_start(rule, _from) do
+    rule
+  end
+
+  defp reading_of(units, unit) do
+    case Keyword.get(units, unit) do
+      reading when is_integer(reading) -> reading
+      _none -> 0
+    end
+  end
+
   defp names_a_day?(rule) do
     Enum.any?([:bymonthday, :byday, :byyearday], &Map.has_key?(rule, &1))
   end
@@ -932,8 +963,7 @@ defmodule Tempo.RRule do
     to, or by a part of one, is `{:start, unit}`: `R/2026-06-01T09/PT90M`
     starts at 9, 10 and 12, and a rule at 9:00, 10:30 and 12:00. Write the
     start to the unit it steps by (`T09:00`). One whose selection leaves
-    out a day, an hour or a minute no rule can name for it is
-    `{:unnamed, unit}`.
+    out a day that no rule can name for it is `{:unnamed, :day}`.
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` for a recurrence whose
     first repeat has no end, and so nothing to step by.
@@ -1415,8 +1445,8 @@ defmodule Tempo.RRule do
     with :ok <- expressible(parts, r),
          :ok <- allowed(parts, frequency, r),
          :ok <- positioned(weekday, instance, parts, frequency, r),
-         {:ok, weekday} <- day_named(weekday, parts, frequency, r),
-         :ok <- times_named(parts, frequency, r) do
+         {:ok, weekday} <- day_named(weekday, parts, frequency, r) do
+      parts = times_named(parts, frequency, r)
       named = Enum.map(parts, fn {unit, held} -> "#{by_name(unit)}=#{listed(held)}" end)
       {:ok, named ++ byday_parts(weekday, instance)}
     end
@@ -1453,9 +1483,8 @@ defmodule Tempo.RRule do
 
   defp which_days(clock?, week?, start, frequency, r) do
     case {clock?, week?, day_of_start(start)} do
-      {true, true, :day} -> {:error, no_rrule(r, {:unnamed, :day})}
+      {_clock?, true, :day} -> {:ok, nil}
       {true, _week?, _day} -> every_weekday(r)
-      {false, true, :day} -> {:ok, nil}
       {false, true, _wider} -> {:ok, Calendars.iso_weekday_from_day_of_week(r.calendar, 1)}
       {false, false, :wider} -> every_weekday(r)
       {false, false, :day} when frequency != :week -> {:ok, nil}
@@ -1485,16 +1514,16 @@ defmodule Tempo.RRule do
     end
   end
 
-  # A minute selected in a day with no hour is of every hour, as one
-  # occurrence, and a rule's is of the hour of its start.
+  # A minute selected in a day with no hour is of every hour, and each is named.
   defp times_named(parts, frequency, r) do
     named = Keyword.keys(parts)
-    gap = Enum.find([:hour, :minute], &unnamed_time?(&1, named, frequency))
 
-    if is_nil(gap) or is_nil(start_of(r)) do
-      :ok
-    else
-      {:error, no_rrule(r, {:unnamed, gap})}
+    for {unit, every} <- [hour: 0..23, minute: 0..59],
+        not is_nil(start_of(r)) and unnamed_time?(unit, named, frequency),
+        reduce: parts do
+      parts ->
+        {coarser, finer} = Enum.split_while(parts, &(Unit.compare(elem(&1, 0), unit) == :lt))
+        coarser ++ [{unit, [every]} | finer]
     end
   end
 

@@ -1514,7 +1514,7 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **Found with it, and changed.** An hourly rule that names a day gave the day once, and is each of its hours (`R/2026-01-05T09/PT1H/FL1KN`), as it was where the start had minutes. A rule of several units passed over a month or a day that began between two of its steps: every second day of June from 5 January left June 2026 out.
 
-* **Found, not changed.** An hourly rule of a day of the year from a start with minutes (`R/2026-01-05T09:15:30/PT1H/FL40ON`) gives the first hour of the day alone.
+* **Found.** An hourly rule of a day of the year from a start with minutes gave the first hour of the day alone (decision 146).
 
 * **State.** Built: `first_period_of/2`, `each_landing/2`, `no_wider/3` and `runs_past?/3` in `Tempo.Recurrence`.
 
@@ -1526,6 +1526,24 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **How it was checked.** Six starts, nine steps and 32 selections, each rule read by python-dateutil from the exact start and compared with Tempo's occurrences. What differs is the one case found in decision 144, and `BYWEEKNO` with no weekday, which dateutil reads as all seven days and RFC 5545 as the start's.
 
-* **Found, not changed.** `Tempo.select/2` gives the 24 half-hours of a day for `T30M`, where a daily recurrence gives one occurrence that is all of them.
+* **Found.** `Tempo.select/2` gives the 24 half-hours of a day for `T30M`, where a daily recurrence gave one occurrence that was all of them. Decision 146 makes them 24, so an unnamed hour or minute is written as every one rather than refused.
 
 * **State.** Built: `day_named/4` and `times_named/3` in `Tempo.RRule`.
+
+## 146. An hour or a minute left out of a selection is each of them
+
+* **Question.** `R/2026-01-05/P1D/FLT30MN` was one occurrence a day that was 24 values, where `Tempo.select/2` of `T30M` in a day gives 24. `R/2026-01-05T09:15:30/PT1H/FL40ON` gave the first hour of its day alone, for the same reason: a day and a minute with no hour between.
+
+* **Decision (2026-12-22, the user asked for the fix; the form Claude's, for review).** An hour or a minute left out between two parts that are named is each of the period's, and each is an occurrence: a count and a position count them. An RRULE names them all (`BYHOUR=0,…,23`), and `:unnamed` is left for a day.
+
+* **What it asked of the reader.** An RRULE leaves out a time that is its start's (RFC 5545 §3.3.10). `Tempo.RRule.parse/2` took it for a daily rule alone, so `FREQ=MONTHLY;BYMONTHDAY=20;BYMINUTE=30` from nine was at 00:30. It takes the hour and the minute at every frequency, and midnight from a date.
+
+* **Found with it, and changed.** A weekday a week takes from its start was written after the time of day, which was then lost (`P1Y/FL10WT10HN`). A selection of over 10,000 values in one period was cut to that many without a word; it is whole, and `Tempo.members/2` has its own named limit.
+
+* **How it was checked.** 2,208 RRULEs RFC 5545 allows, from three starts, read by `parse/2` and by python-dateutil: 588 differed, and 6 do, each a rule with no parts from a start wider than its step, whose occurrences are written to the start's unit (decision 143). The exports of decision 145 were compared again.
+
+* **By the standard.** A selection rule for minutes is a set of minutes within an hour (ISO 8601-2 §12), and takes no zero for an hour it leaves out: §7.10 has that of a written date and time.
+
+* **Found, not changed.** The written value is by §7.10 half past midnight (`2018Y8M8DT30M`, its example), and Tempo reads it as the minute of every hour.
+
+* **State.** Built: `every_time/3` in `Tempo.Select`, `clock_of_day/1` in `Tempo.Matcher`, `with_times_of_start/2` and `times_named/3` in `Tempo.RRule`, and `no_finer_than_period/2` in `Tempo.Recurrence`, which leaves out of the look-ahead what every period holds.

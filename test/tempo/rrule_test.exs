@@ -543,13 +543,46 @@ defmodule Tempo.RRuleTest do
       end
     end
 
+    test "an hour or a minute a selection leaves unnamed is each of them" do
+      hours = "BYHOUR=" <> Enum.join(0..23, ",")
+      minutes = "BYMINUTE=" <> Enum.join(0..59, ",")
+
+      for {recurrence, rule, from} <- [
+            {~o"R3/2026-01-05T09/P1D/FLT30MN", "FREQ=DAILY;COUNT=3;#{hours};BYMINUTE=30",
+             ~o"2026-01-05T09:00"},
+            {~o"R3/2026-01-05/PT1H/FLT0SN", "FREQ=HOURLY;COUNT=3;#{minutes};BYSECOND=0",
+             ~o"2026-01-05T00:00:00"},
+            {~o"R3/2026-01-05/P1D/FLT10H0SN",
+             "FREQ=DAILY;COUNT=3;BYHOUR=10;#{minutes};BYSECOND=0", ~o"2026-01-05T00:00:00"}
+          ] do
+        assert {recurrence, RRule.to_string(recurrence)} == {recurrence, {:ok, rule}}
+        assert first_instants(recurrence) == first_instants(RRule.parse!(rule, from: from))
+      end
+    end
+
+    test "a time a rule leaves unnamed is its start's, whatever the frequency" do
+      for {rule, from, first} <- [
+            {"FREQ=MONTHLY;BYMONTHDAY=20;BYMINUTE=30", ~o"2026-01-05T09:00",
+             ~N[2026-01-20 09:30:00]},
+            {"FREQ=YEARLY;BYMINUTE=30", ~o"2026-01-05T09:00", ~N[2026-01-05 09:30:00]},
+            {"FREQ=WEEKLY;BYDAY=MO;BYMINUTE=30", ~o"2026-01-05T09", ~N[2026-01-05 09:30:00]},
+            {"FREQ=DAILY;BYHOUR=10;BYSECOND=15", ~o"2026-01-05T09:20:00",
+             ~N[2026-01-05 10:20:15]},
+            # A date has no time to give, and begins at midnight.
+            {"FREQ=DAILY;BYMINUTE=30", ~o"2026-01-05", ~N[2026-01-05 00:30:00]}
+          ] do
+        occurrences = RRule.parse!(rule <> ";COUNT=2", from: from)
+        assert {rule, hd(first_instants(occurrences))} == {rule, first}
+
+        [first_day, second_day] = Enum.map(first_instants(occurrences), &NaiveDateTime.to_date/1)
+        assert first_day != second_day
+      end
+    end
+
     test "what a selection leaves unnamed and no rule can name is an error" do
       for {recurrence, unit} <- [
             {~o"R3/2026-01-05/P1W/FL6MN", :day},
-            {~o"R3/2026-01-05/P1Y/FL10WT10HN", :day},
-            {~o"R3/2026-01-05T09/P1D/FLT30MN", :hour},
-            {~o"R3/2026-01-05/P1D/FLT10H0SN", :minute},
-            {~o"R3/2026-01-05/PT1H/FLT0SN", :minute}
+            {~o"R3/2026-W02/P1Y/FL6MN", :day}
           ] do
         assert {:error, %Tempo.ConversionError{} = error} = RRule.to_string(recurrence)
         assert {recurrence, error.reason} == {recurrence, {:no_rrule, {:unnamed, unit}}}

@@ -50,6 +50,12 @@
 
 * `Tempo.RRule.to_string/1` names the day a selection leaves out, which RFC 5545 takes from the start: `~o"R/2026-01-05/P1Y/FLT10HN"`, every day at ten, was written as once a year. What no rule can name is an error (decision 145).
 
+* A recurrence that selects a minute with no hour gives it in each hour, as `Tempo.select/2` does: `~o"R/2026-01-05/P1D/FLT30MN"` is 24 occurrences a day, where it was one that was all of them (decision 146).
+
+* `Tempo.RRule.parse/2` takes the hour and minute a rule leaves out from its start at every frequency: `FREQ=MONTHLY;BYMONTHDAY=20;BYMINUTE=30` from nine is at 09:30, where it was at 00:30 (decision 146).
+
+* A week with a time of day (`~o"R/2026-01-05/P1Y/FL10WT10HN"`) lost the time, an hourly rule of a day of the year gave one hour of it, and a selection of over 10,000 values was cut to that many (decision 146).
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).

@@ -48,6 +48,8 @@ defmodule Tempo.Select do
   # The parts a skip moves: a month and a day of it.
   @skipped_units [:month, :traditional_month, :day]
 
+  @times %{hour: 0..23, minute: 0..59}
+
   @type parts :: Unit.selection()
 
   @doc """
@@ -322,6 +324,8 @@ defmodule Tempo.Select do
   end
 
   defp picked({_kept_or_day, parts}, period, extent, moves, options) do
+    parts = every_time(parts, period, extent)
+
     period
     |> candidates(parts, moves.event, extent, options)
     |> Kernel.++(skipped(period, parts, moves.skip, extent))
@@ -331,6 +335,41 @@ defmodule Tempo.Select do
     |> Enum.sort_by(&Spans.start_position/1)
     |> first_showings()
     |> positioned(moves.instance)
+  end
+
+  # An hour or a minute left out between two parts that are named is each of
+  # the period's: half past, on the 20th, is that of all of its hours.
+  defp every_time(parts, period, extent) do
+    named = for {unit, _held} <- parts, unit in @part_units, do: unit
+
+    [:hour, :minute]
+    |> Enum.filter(&left_out?(&1, named))
+    |> Enum.reduce(parts, fn unit, parts ->
+      {coarser, finer} = Enum.split_with(parts, &coarser_part?(&1, unit))
+      coarser ++ [{unit, times_through(unit, period, extent)} | finer]
+    end)
+  end
+
+  defp left_out?(unit, named) do
+    unit not in named and Enum.any?(named, &(unit_index(&1) < unit_index(unit))) and
+      Enum.any?(named, &(unit_index(&1) > unit_index(unit)))
+  end
+
+  defp coarser_part?({unit, _held}, than) do
+    unit in @part_units and unit_index(unit) < unit_index(than)
+  end
+
+  # The one hour or minute a period lies in, or every one there is.
+  defp times_through(unit, period, {start, stop}) do
+    frame = frame(period)
+    first = Shift.period_units(start, unit, frame)
+
+    if stop - start <= Unit.ticks(unit) and
+         Shift.period_units(stop - 1, unit, frame) == first do
+      first[unit]
+    else
+      Enum.to_list(@times[unit])
+    end
   end
 
   # The day a period within one day is, as a value: a span of one day is
@@ -815,7 +854,6 @@ defmodule Tempo.Select do
     case Expand.placed(container ++ parts, frame) do
       {:ok, placed} ->
         placed
-        |> Enum.take(Limit.values())
         |> Enum.map(fn {units, extent} ->
           on_frame(in_scope(as_value(period, units), scope), extent, frame)
         end)
