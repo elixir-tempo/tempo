@@ -1421,3 +1421,15 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Not done.** A unit after a season (`~o"2026Y25M2D"`) is still a `:season` error, and a day after a group of years (`~o"201J2G5YU3DT10H0S"`, §5.4.2 Example 8) selects nothing.
 
 * **State.** Built: `within_group/3`, `weeks_of_quarter/2` and `gap/3` in `Tempo.Expand`, `counted_bounds/4` in `Tempo.Validate`, `ordered/1` and `inherited/2` in `Tempo.Unit`. `Tempo.Format` refuses an expression that is a member of itself, so none can loop. `test/tempo/sub_year_groupings_test.exs` holds it.
+
+## 137. A whole year or month is counted by its calendar
+
+* **Question.** `Tempo.count(~o"2026", :day)` stepped the year's 365 days to count them. Should Tempo have `days_in_year` and `months_in_year`, or should `Tempo.count/2` ask Calendrical?
+
+* **Decision (2026-12-22, the user's).** `Tempo.count/2` asks. A value of a year alone is counted in months and days, and one of a year and a month in days, by `days_in_year/1`, `months_in_year/1` and `days_in_month/2`. No function is added.
+
+* **Where the calendar's answer is not the count, the value is walked as before.** `months_in_year/1` is the number of the year's last month, so England's 1751, which began on 25 March, answers 12 and has 10: it is taken only where every month up to it has a first day. A month is asked only where its first day is a date, since `Calendrical.Julian` gives months to a year 0 it does not have. The days of a value in a named zone are walked, since Samoa's clock left out the 30th of December 2011.
+
+* **Measured.** `Calendar.ISO`: the days of a year 16.5 to 0.16 µs, its months 4.8 to 0.64 µs, the days of a month 2.1 to 0.2 µs. Hebrew: the days of a year 47 to 1.4 µs.
+
+* **State.** Built: `count_in_year/3` and `count_in_month/3` in `Tempo.Calendar`, `by_calendar/2` in `Tempo.Children`. `test/tempo/count_test.exs` holds each calendar of the census to what `Tempo.walk/3` steps.

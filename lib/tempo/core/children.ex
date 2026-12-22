@@ -9,6 +9,7 @@ defmodule Tempo.Children do
 
   # ── Children (law 6) ──────────────────────────────────────────────────
 
+  alias Tempo.Calendar
   alias Tempo.ConversionError
   alias Tempo.Duration
   alias Tempo.Expand
@@ -20,6 +21,7 @@ defmodule Tempo.Children do
   alias Tempo.Spans
   alias Tempo.Unit
   alias Tempo.Walk
+  alias Tempo.Zone
 
   @doc """
   What `Enum` yields for an expression (law 6): a singular expression's
@@ -189,8 +191,9 @@ defmodule Tempo.Children do
     with :ok <- countable(expression, options), do: counted(expression, unit, options)
   end
 
-  # A singular expression on a line is counted from its extent, without its
-  # values (`Tempo.Walk.touched/3`); one on a cycle as it is walked; a plural
+  # A whole year or month is counted by its calendar, where it can be; any
+  # other singular expression on a line from its extent, without its values
+  # (`Tempo.Walk.touched/3`); one on a cycle as it is walked; a plural
   # expression member by member, as it is walked.
   defp counted(%Tempo{} = expression, unit, options) when not is_nil(unit) do
     if Spans.singular?(expression) do
@@ -206,6 +209,33 @@ defmodule Tempo.Children do
   end
 
   defp counted_span(expression, unit) do
+    case by_calendar(expression, unit) do
+      {:ok, count} -> {:ok, count}
+      :walk -> counted_extent(expression, unit)
+    end
+  end
+
+  # A named zone's clock may leave out a day the calendar has (Samoa's 30th
+  # of December 2011), so its days are walked.
+  defp by_calendar(%Tempo{zone: %Zone{name: name}}, :day) when is_binary(name) do
+    :walk
+  end
+
+  defp by_calendar(%Tempo{form: {:value, [year: year]}, calendar: calendar}, unit)
+       when is_integer(year) and unit in [:month, :day] do
+    Calendar.count_in_year(calendar, year, unit)
+  end
+
+  defp by_calendar(%Tempo{form: {:value, [year: year, month: month]}, calendar: calendar}, :day)
+       when is_integer(year) and is_integer(month) and month > 0 do
+    Calendar.count_in_month(calendar, year, month)
+  end
+
+  defp by_calendar(_expression, _unit) do
+    :walk
+  end
+
+  defp counted_extent(expression, unit) do
     with {:ok, {start, stop}} <- Spans.extent(expression),
          :ok <- walkable(start, expression) do
       span_count(Spans.frame(expression), expression, {start, stop}, unit)

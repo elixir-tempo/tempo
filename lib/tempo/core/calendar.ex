@@ -711,6 +711,60 @@ defmodule Tempo.Calendar do
     impl(calendar).days_in_year(year)
   end
 
+  @doc """
+  The months or the days of a whole year, asked of the calendar; `:walk`
+  where its answer is not that count and the year is to be walked.
+
+  A calendar's `months_in_year/1` is the number of the year's last month.
+  That is how many it has only where each month up to it has days: England's
+  1751 began on 25 March, and its last month is the 12th of ten.
+
+  ### Examples
+
+      iex> Tempo.Calendar.count_in_year(Calendar.ISO, 2024, :day)
+      {:ok, 366}
+
+      iex> Tempo.Calendar.count_in_year(Calendrical.Reform.England, 1751, :month)
+      :walk
+
+  """
+  @spec count_in_year(module(), Calendar.year(), :month | :day) :: {:ok, pos_integer()} | :walk
+  def count_in_year(calendar, year, :day) do
+    counted(days_in_year(calendar, year))
+  end
+
+  def count_in_year(calendar, year, :month) do
+    months = months_in_year(calendar, year)
+
+    if is_integer(months) and Enum.all?(1..months//1, &valid_date?(calendar, year, &1, 1)) do
+      counted(months)
+    else
+      :walk
+    end
+  end
+
+  @doc """
+  The days of a whole month, asked of the calendar; `:walk` for a month with
+  no first day, whose year the calendar may not have.
+  """
+  @spec count_in_month(module(), Calendar.year(), Calendar.month()) ::
+          {:ok, pos_integer()} | :walk
+  def count_in_month(calendar, year, month) do
+    if valid_date?(calendar, year, month, 1) do
+      counted(days_in_month(calendar, year, month))
+    else
+      :walk
+    end
+  end
+
+  defp counted(count) when is_integer(count) and count > 0 do
+    {:ok, count}
+  end
+
+  defp counted(_error) do
+    :walk
+  end
+
   @doc "The days in a week of the calendar."
   @spec days_in_week(module()) :: pos_integer()
   def days_in_week(calendar) do

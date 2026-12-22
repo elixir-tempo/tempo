@@ -7,6 +7,7 @@ defmodule Tempo.CountTest do
   import Tempo.Sigils
 
   alias Tempo.IntervalSet
+  alias Tempo.Matrix.CalendarCensus
 
   test "a value counts the units its extent holds" do
     assert Tempo.count(~o"2026-06", :day) == {:ok, 30}
@@ -38,6 +39,62 @@ defmodule Tempo.CountTest do
         ] do
       {:ok, walked} = Tempo.walk(expression, unit)
       assert Tempo.count(expression, unit) == {:ok, Enum.count(walked)}
+    end
+  end
+
+  # A whole year or month is counted by its calendar, and `walk/3` steps it.
+  describe "a whole year or month is counted as it is walked" do
+    for calendar <- [Calendar.ISO | CalendarCensus.calendars()] do
+      test "in #{inspect(calendar)}" do
+        calendar = unquote(calendar)
+        year = Date.convert!(~D[2026-06-15], calendar).year
+
+        for year <- (year - 3)..(year + 3) do
+          value = Tempo.new!(year: year, calendar: calendar)
+          assert_walked(value, :month)
+          assert_walked(value, :day)
+
+          {:ok, months} = Tempo.walk(value, :month)
+          Enum.each(months, &assert_walked(&1, :day))
+        end
+      end
+    end
+
+    test "in a year a change of calendar cut short" do
+      england = Calendrical.Reform.England
+      counts = &Tempo.count(Tempo.new!([{:calendar, england} | &1]), &2)
+
+      # 1751 began on 25 March, and September 1752 lost eleven days.
+      assert counts.([year: 1751], :month) == {:ok, 10}
+      assert counts.([year: 1751], :day) == {:ok, 282}
+      assert counts.([year: 1751, month: 3], :day) == {:ok, 7}
+      assert counts.([year: 1752], :month) == {:ok, 12}
+      assert counts.([year: 1752], :day) == {:ok, 355}
+      assert counts.([year: 1752, month: 9], :day) == {:ok, 19}
+    end
+
+    test "in a zone whose clock left a day out" do
+      assert Tempo.count(~o"2011-12[Pacific/Apia]", :day) == {:ok, 30}
+      assert Tempo.count(~o"2011[Pacific/Apia]", :day) == {:ok, 364}
+      assert Tempo.count(~o"2011[Pacific/Apia]", :month) == {:ok, 12}
+    end
+
+    test "with a qualification, a shift, or a month counted from the end" do
+      assert Tempo.count(~o"2024?", :day) == {:ok, 366}
+      assert Tempo.count(~o"2024Y2MZ", :day) == {:ok, 29}
+      assert Tempo.count(~o"2024Y-1M", :day) == {:ok, 31}
+    end
+
+    test "and a year its calendar does not have is an error" do
+      for parts <- [[year: 0], [year: 0, month: 1]] do
+        value = Tempo.new!([{:calendar, Calendrical.Julian} | parts])
+        assert {:error, %Tempo.ConversionError{}} = Tempo.count(value, :day)
+      end
+    end
+
+    defp assert_walked(value, unit) do
+      {:ok, walked} = Tempo.walk(value, unit)
+      assert {value, Tempo.count(value, unit)} == {value, {:ok, Enum.count(walked)}}
     end
   end
 

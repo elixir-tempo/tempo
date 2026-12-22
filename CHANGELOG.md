@@ -18,6 +18,8 @@
 
 * A set operation whose answer is values alike in all but one unit answers one value with a list in it: the union of January and March of 2026 is `~o"2026Y{1,3}M"`, not `~o"{2026Y1M,2026Y3M}"` (decision 134).
 
+* `Tempo.count/2` of a whole year or month asks its calendar rather than counting its values: the days of a year in 0.2 µs, where they took 17 µs (decision 137).
+
 ### Added
 
 * `Tempo.new/1` takes a month, a week or a day beside a quarter or a group: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
