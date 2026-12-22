@@ -1502,6 +1502,30 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **How it was checked.** Every start of 21 against every step of 18, each rule read back from the exact start RFC 5545 has and its occurrences compared: what is refused is what differed.
 
-* **Found, not changed.** A rule of years, months or weeks that names only a time of day selects it on every day (`R/2026-01-05/P1Y/FLT10HN` is each day at 10), and is written `FREQ=YEARLY;BYHOUR=10`, which RFC 5545 reads as once a year.
+* **Found.** A rule of years, months or weeks that names only a time of day selects it on every day, and was written as once a year, a month or a week (decision 145).
 
 * **State.** Built: `whole_step?/3` in `Tempo.RRule`, which a repeat of two ends (decision 142) asks too.
+
+## 144. A rule that steps by less than its start's unit begins in the first step of it
+
+* **Question.** `Tempo.members/1` of `R5/2026-01-05/PT1H/FLT10HN`, `R5/2026-01/P1D/FL1KN` and `R5/T09/PT24H` never returned.
+
+* **Decision (2026-12-22, the user asked for the fix; the form Claude's, for review).** A start wider than the step begins in the first step it holds, as one finer is truncated to its step: each period was written to the start's unit, so every hour of a day was its first. On a cycle each step is an occurrence, though it lands where the last did: nine o'clock a day on is nine o'clock again.
+
+* **Found with it, and changed.** An hourly rule that names a day gave the day once, and is each of its hours (`R/2026-01-05T09/PT1H/FL1KN`), as it was where the start had minutes. A rule of several units passed over a month or a day that began between two of its steps: every second day of June from 5 January left June 2026 out.
+
+* **Found, not changed.** An hourly rule of a day of the year from a start with minutes (`R/2026-01-05T09:15:30/PT1H/FL40ON`) gives the first hour of the day alone.
+
+* **State.** Built: `first_period_of/2`, `each_landing/2`, `no_wider/3` and `runs_past?/3` in `Tempo.Recurrence`.
+
+## 145. An RRULE names what a selection leaves out
+
+* **Question.** `R/2026-01-05/P1Y/FLT10HN` is every day at ten, since a selection is made in the whole of its period. It was written `FREQ=YEARLY;BYHOUR=10`, which RFC 5545 §3.3.10 reads with the day and month of its start: once a year.
+
+* **Decision (2026-12-22, the user asked for the fix; the form Claude's, for review).** `Tempo.RRule.to_string/1` names it. A time of day with no day is on every weekday (`BYDAY=MO,TU,WE,TH,FR,SA,SU`), which keeps the frequency, its interval and its positions; a minute with no hour is an error, since an occurrence of it is the minute of every hour. Where no rule can name it the error is `{:no_rrule, {:unnamed, unit}}`. A rule read with no start is written as it was read.
+
+* **How it was checked.** Six starts, nine steps and 32 selections, each rule read by python-dateutil from the exact start and compared with Tempo's occurrences. What differs is the one case found in decision 144, and `BYWEEKNO` with no weekday, which dateutil reads as all seven days and RFC 5545 as the start's.
+
+* **Found, not changed.** `Tempo.select/2` gives the 24 half-hours of a day for `T30M`, where a daily recurrence gives one occurrence that is all of them.
+
+* **State.** Built: `day_named/4` and `times_named/3` in `Tempo.RRule`.

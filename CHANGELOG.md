@@ -44,6 +44,12 @@
 
 * `Tempo.RRule.to_string/1` returns an error for a step that is no whole number of its start's unit, such as `~o"R/2026-01-01T09/PT90M"`, whose rule started at other times. Write the start to a finer unit (decision 143).
 
+* A recurrence that steps by less than its start's unit and selects (`~o"R5/2026-01-05/PT1H/FLT10HN"`), and a time of day a whole day on (`~o"R5/T09/PT24H"`), never returned their occurrences (decision 144).
+
+* An hourly rule of a weekday or a month gave each day once, not each of its hours, and one of several days or hours (`~o"R5/2026-01-05/P2D/FL6MN"`) passed over a month or day beginning between its steps (decision 144).
+
+* `Tempo.RRule.to_string/1` names the day a selection leaves out, which RFC 5545 takes from the start: `~o"R/2026-01-05/P1Y/FLT10HN"`, every day at ten, was written as once a year. What no rule can name is an error (decision 145).
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).

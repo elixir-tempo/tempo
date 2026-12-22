@@ -337,7 +337,9 @@ defmodule Tempo.Recurrence do
         named =
           picked
           |> Enum.map(&{Spans.start_position(&1), &1})
-          |> Enum.filter(fn {position, _value} -> position >= from end)
+          |> Enum.filter(fn {position, value} ->
+            position >= from or runs_past?(value, from, walk)
+          end)
 
         first_selectable(named, place, walk)
 
@@ -382,6 +384,9 @@ defmodule Tempo.Recurrence do
          walk
        ) do
     cond do
+      position < start and runs_past?(elem(named_value, 1), start, walk) ->
+        {:ok, start}
+
       position < start ->
         first_in_first_unit(later, place, walk)
 
@@ -391,11 +396,26 @@ defmodule Tempo.Recurrence do
       in_first_unit?(named_value, period, walk.first) ->
         {:ok, position}
 
+      # A month or a day the parts name, longer than the interval, goes on
+      # into the period after, though it begins past the first unit of this.
+      runs_past?(elem(named_value, 1), next_start, walk) ->
+        {:ok, next_start}
+
       true ->
         later
         |> Enum.drop_while(fn {at, _value} -> at < next_start end)
         |> first_in_first_unit(place, walk)
     end
+  end
+
+  # Whether a value an interval's rule names goes on past a position.
+  defp runs_past?(value, position, %{interval?: true}) do
+    {_start, stop} = ends_of(value)
+    stop > position
+  end
+
+  defp runs_past?(_value, _position, _walk) do
+    false
   end
 
   # The k-th period, where it starts and where the next does, placed with
@@ -607,7 +627,10 @@ defmodule Tempo.Recurrence do
 
   # A rule's repeating intervals are whole periods of its cadence's unit, the
   # first the one its start is in (RFC 5545's weeks and months, ISO 8601-2's
-  # eligible intervals); occurrences before the start are not counted.
+  # eligible intervals); occurrences before the start are not counted. A start
+  # written to a wider unit than the cadence's (a date, of an hourly rule)
+  # begins in the first of them: left as it is, each period would be written to
+  # its unit, and the rule would select in the first hour of a day alone.
   defp aligned(
          %Tempo{
            form:
@@ -615,6 +638,7 @@ defmodule Tempo.Recurrence do
          } = first
        ) do
     case Shift.trunc(from, unit) do
+      {:ok, ^from} -> %{first | form: {:span, first_period_of(from, unit), cadence}}
       {:ok, truncated} -> %{first | form: {:span, truncated, cadence}}
       {:error, _} -> first
     end
@@ -622,6 +646,20 @@ defmodule Tempo.Recurrence do
 
   defp aligned(first) do
     first
+  end
+
+  # The first period of a unit in a value on a line; one on a cycle is its own.
+  defp first_period_of(from, unit) do
+    case {Spans.frame(from), Spans.extent(from)} do
+      {{:cycle, _coarsest}, _extent} ->
+        from
+
+      {_line, {:ok, {start, _stop}}} when is_integer(start) ->
+        %{from | form: {:value, Shift.period_units(start, unit, Spans.frame_of(from))}}
+
+      _open_or_none ->
+        from
+    end
   end
 
   # Of a repeating interval of several units (every second week), the first
@@ -1043,11 +1081,48 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp in_rule_period(period, %{parts: parts, options: options}) do
+  defp in_rule_period(period, %{parts: parts, options: options, first: first}) do
     case Select.in_period(period, parts, options) do
-      {:ok, picked} -> Enum.flat_map(picked, &with_extent(&1, period))
-      {:error, _} -> []
+      {:ok, picked} ->
+        Enum.flat_map(picked, fn value ->
+          value
+          |> no_wider(period, cadence_unit(first))
+          |> with_extent(period)
+        end)
+
+      {:error, _} ->
+        []
     end
+  end
+
+  # An hour on a day the parts name is that hour, not its day: an hourly rule
+  # of Mondays is each hour of a Monday.
+  defp no_wider(
+         %Tempo{form: {:value, [_ | _] = units}} = value,
+         period,
+         unit
+       )
+       when unit in [:hour, :minute, :second] do
+    %Tempo{form: {:span, %Tempo{form: {:value, period_units}} = from, _to}} = spanned(period)
+
+    if Unit.resolution(period_units) == unit and
+         Unit.compare(Unit.grain(Unit.resolution(units)), :day) != :gt do
+      %{from | qualifications: value.qualifications}
+    else
+      value
+    end
+  end
+
+  defp no_wider(picked, _period, _unit) do
+    picked
+  end
+
+  defp spanned(%Placed{span: period}) do
+    period
+  end
+
+  defp spanned(period) do
+    period
   end
 
   # A span of two values picked whole is where the walk placed it.
@@ -1166,12 +1241,22 @@ defmodule Tempo.Recurrence do
 
           {[placed_occurrence(occurrence, extent)], carried}
         end)
-        |> Stream.dedup_by(&landing/1)
+        |> each_landing(Spans.frame(base))
         |> Stream.map(&with_metadata(&1, recurrence.metadata))
         |> bounded(bound, until, options)
 
       {:ok, stream}
     end
+  end
+
+  # A cycle comes round to where it was, and each time is an occurrence:
+  # nine o'clock, a day on, is nine o'clock again.
+  defp each_landing(occurrences, {:cycle, _coarsest}) do
+    occurrences
+  end
+
+  defp each_landing(occurrences, _line) do
+    Stream.dedup_by(occurrences, &landing/1)
   end
 
   # An occurrence at the extent its building gave, or placed once where it

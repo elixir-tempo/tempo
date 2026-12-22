@@ -523,6 +523,48 @@ defmodule Tempo.RRuleTest do
       end
     end
 
+    test "what a selection leaves unnamed is named, not left to the start" do
+      every_day = "BYDAY=MO,TU,WE,TH,FR,SA,SU"
+
+      for {recurrence, rule, from} <- [
+            {~o"R3/2026-01-05/P1Y/FLT10HN", "FREQ=YEARLY;COUNT=3;BYHOUR=10;#{every_day}",
+             ~o"2026-01-05"},
+            {~o"R3/2026-01-05/P2M/FLT10HN",
+             "FREQ=MONTHLY;INTERVAL=2;COUNT=3;BYHOUR=10;#{every_day}", ~o"2026-01-05"},
+            {~o"R3/2026-01-05/P1W/FLT10HN", "FREQ=WEEKLY;COUNT=3;BYHOUR=10;#{every_day}",
+             ~o"2026-01-05"},
+            {~o"R3/2026-01-05/P1Y/FL6MT10HN",
+             "FREQ=YEARLY;COUNT=3;BYMONTH=6;BYHOUR=10;#{every_day}", ~o"2026-01-05"},
+            # A start of no day gives a month none, and each is selected.
+            {~o"R3/2026/P1Y/FL6MN", "FREQ=YEARLY;COUNT=3;BYMONTH=6;#{every_day}", ~o"2026-01-01"}
+          ] do
+        assert {recurrence, RRule.to_string(recurrence)} == {recurrence, {:ok, rule}}
+        assert first_instants(recurrence) == first_instants(RRule.parse!(rule, from: from))
+      end
+    end
+
+    test "what a selection leaves unnamed and no rule can name is an error" do
+      for {recurrence, unit} <- [
+            {~o"R3/2026-01-05/P1W/FL6MN", :day},
+            {~o"R3/2026-01-05/P1Y/FL10WT10HN", :day},
+            {~o"R3/2026-01-05T09/P1D/FLT30MN", :hour},
+            {~o"R3/2026-01-05/P1D/FLT10H0SN", :minute},
+            {~o"R3/2026-01-05/PT1H/FLT0SN", :minute}
+          ] do
+        assert {:error, %Tempo.ConversionError{} = error} = RRule.to_string(recurrence)
+        assert {recurrence, error.reason} == {recurrence, {:no_rrule, {:unnamed, unit}}}
+        assert Exception.message(error) =~ "without naming a #{unit}"
+      end
+    end
+
+    test "a rule read with no start is written as it was read" do
+      for rule <- ["FREQ=YEARLY;BYHOUR=10", "FREQ=DAILY;BYMINUTE=30"] do
+        assert rule
+               |> RRule.parse!()
+               |> RRule.to_string() == {:ok, rule}
+      end
+    end
+
     test "a start in a wider period than its step is no error where the rule selects" do
       assert RRule.to_string(~o"R/2026-06/P1W/FL1KN") == {:ok, "FREQ=WEEKLY;BYDAY=MO"}
     end

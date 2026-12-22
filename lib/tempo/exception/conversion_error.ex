@@ -168,6 +168,10 @@ defmodule Tempo.ConversionError do
     "has a start written to the #{unit} and does not step by whole #{unit}s, so an RRULE from that start gives other occurrences; write the start to a finer unit"
   end
 
+  defp describe({:no_rrule, {:unnamed, unit}}) do
+    "selects without naming a #{unit}, which an RRULE takes from its start; name the #{unit}"
+  end
+
   defp describe({:no_rrule, :two_ends}) do
     "repeats an interval of two ends, whose occurrences no FREQ gives; write what it steps by as a duration"
   end

@@ -931,7 +931,9 @@ defmodule Tempo.RRule do
     One with no rule that steps by less than the unit its start is written
     to, or by a part of one, is `{:start, unit}`: `R/2026-06-01T09/PT90M`
     starts at 9, 10 and 12, and a rule at 9:00, 10:30 and 12:00. Write the
-    start to the unit it steps by (`T09:00`).
+    start to the unit it steps by (`T09:00`). One whose selection leaves
+    out a day, an hour or a minute no rule can name for it is
+    `{:unnamed, unit}`.
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` for a recurrence whose
     first repeat has no end, and so nothing to step by.
@@ -1412,10 +1414,104 @@ defmodule Tempo.RRule do
 
     with :ok <- expressible(parts, r),
          :ok <- allowed(parts, frequency, r),
-         :ok <- positioned(weekday, instance, parts, frequency, r) do
+         :ok <- positioned(weekday, instance, parts, frequency, r),
+         {:ok, weekday} <- day_named(weekday, parts, frequency, r),
+         :ok <- times_named(parts, frequency, r) do
       named = Enum.map(parts, fn {unit, held} -> "#{by_name(unit)}=#{listed(held)}" end)
       {:ok, named ++ byday_parts(weekday, instance)}
     end
+  end
+
+  # A rule takes what it does not name from its start (RFC 5545 §3.3.10),
+  # where a selection makes it in the whole of the period: ten o'clock of a
+  # year is that of each of its days, and `FREQ=YEARLY;BYHOUR=10` that of one.
+  # What the selection means is named. A recurrence with no start has none to
+  # take from, and is written as it is.
+  defp day_named(nil, parts, frequency, r) when frequency in [:year, :month, :week] do
+    named = Keyword.keys(parts)
+
+    if match?([_ | _], named) and :day not in named and :day_of_year not in named do
+      named
+      |> Enum.any?(&Unit.clock?/1)
+      |> which_days(:week in named, start_of(r), frequency, r)
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp day_named(weekday, _parts, _frequency, _r) do
+    {:ok, weekday}
+  end
+
+  # Which days of a period a selection that names none is on: by whether it
+  # names a time of day and whether a week of the year. A start written to a
+  # day gives its own to a week or a month, as RFC 5545 has it; one written to
+  # a wider unit has none to give, and its week is from its first day.
+  defp which_days(_clock?, _week?, nil, _frequency, _r) do
+    {:ok, nil}
+  end
+
+  defp which_days(clock?, week?, start, frequency, r) do
+    case {clock?, week?, day_of_start(start)} do
+      {true, true, :day} -> {:error, no_rrule(r, {:unnamed, :day})}
+      {true, _week?, _day} -> every_weekday(r)
+      {false, true, :day} -> {:ok, nil}
+      {false, true, _wider} -> {:ok, Calendars.iso_weekday_from_day_of_week(r.calendar, 1)}
+      {false, false, :wider} -> every_weekday(r)
+      {false, false, :day} when frequency != :week -> {:ok, nil}
+      {false, false, _week_or_day} -> {:error, no_rrule(r, {:unnamed, :day})}
+    end
+  end
+
+  defp day_of_start(start) do
+    case resolution(start) do
+      :week ->
+        :week
+
+      unit ->
+        if Unit.compare(Unit.grain(unit), :day) == :lt do
+          :wider
+        else
+          :day
+        end
+    end
+  end
+
+  defp every_weekday(r) do
+    if Calendars.days_in_week(r.calendar) == 7 do
+      {:ok, [1..7]}
+    else
+      {:error, no_rrule(r, {:unnamed, :day})}
+    end
+  end
+
+  # A minute selected in a day with no hour is of every hour, as one
+  # occurrence, and a rule's is of the hour of its start.
+  defp times_named(parts, frequency, r) do
+    named = Keyword.keys(parts)
+    gap = Enum.find([:hour, :minute], &unnamed_time?(&1, named, frequency))
+
+    if is_nil(gap) or is_nil(start_of(r)) do
+      :ok
+    else
+      {:error, no_rrule(r, {:unnamed, gap})}
+    end
+  end
+
+  # An hour or a minute finer than the frequency, where a finer unit is named.
+  defp unnamed_time?(unit, named, frequency) do
+    unit not in named and Unit.compare(unit, frequency) == :gt and
+      Enum.any?(named, &(Unit.clock?(&1) and Unit.compare(&1, unit) == :gt))
+  end
+
+  defp start_of(%Tempo{
+         form: {:every, %Tempo{form: {:span, %Tempo{form: {:value, _}} = from, _}}, _, _}
+       }) do
+    from
+  end
+
+  defp start_of(_recurrence) do
+    nil
   end
 
   # A numbered weekday selected before the times of day is BYDAY's `2MO`.
