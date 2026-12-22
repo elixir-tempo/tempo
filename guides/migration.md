@@ -571,7 +571,7 @@ iex> Tempo.from_iso8601("2026-21")
 {:ok, ~o"2026Y21M"}
 ```
 
-A season of 21 to 24 has no dates of its own: spring is March to May in one hemisphere and September to November in the other, and 1.6 read the northern months everywhere. It has its months in a territory, named with `Tempo.in_territory/2` or the `:territory` and `:locale` options, and otherwise taken from the application's `:default_territory` or the current locale. A season of a hemisphere (25 to 32) runs from an equinox or a solstice to the next, and is kept as it is written where 1.6 read it into its dates.
+A meteorological season (21 to 24) is three whole months, and has no dates of its own: spring is March to May in one hemisphere and September to November in the other, and 1.6 read the northern months everywhere. It has its months in a territory, named with `Tempo.in_territory/2` or the `:territory` and `:locale` options, and otherwise taken from the application's `:default_territory` or the current locale. An astronomical season (25 to 32) runs from the day of an equinox or a solstice to the day before the next, and is kept as it is written where 1.6 read it into its dates.
 
 1.6's quarter and half, `2026Y2Q` and `2026Y1H`, are Tempo's own shorthand, not ISO 8601's, and are written in lower case as Tempo's designators are (decision 66). They are read as the standard's quarter and half, and written back as those:
 

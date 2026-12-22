@@ -126,7 +126,7 @@ iex> Enum.count(~o"2026-06T17")
 | Decade and century (§4.3.5, §4.3.6) | `196J`, `196`, `16C`, `16`, `-19C` | `196J`, `16C` |
 | Day of the year (§4.3.4) | `350O`, `1985Y102O` | as written |
 | Quarter, quadrimester, half (§4.8) | `2022-33` to `2022-36`, `2022-37` to `2022-39`, `2022-40`, `2022-41` | `2022Y33M`; `2022Y1G4MU`; `2022Y1G6MU` |
-| Season (§4.8) | `2022-21` to `2022-32` | `2022Y21M`; read and written, with no dates (below) |
+| Season (§4.8) | `2022-21` to `2022-32` | `2022Y21M`; meteorological (21 to 24, whole months) or astronomical (25 to 32, whole days), below |
 | Exponent and significant digits (§4.4.2, §4.4.3) | `2018E3`, `1950S2`, `Y3388E2S3` | `1950S2Y` |
 | Long years (§4.7) | `Y17E8`, `Y-170000002` | `17E8Y` |
 | Margin of error | `2018±2Y` | as written |
@@ -177,7 +177,13 @@ A set of whole numbers with no designator is a set of years where each has four 
 
 ### Seasons and divisions of a year
 
-A quarter, a quadrimester and a half are divisions of the year in every calendar, and have dates. A season is read, held and written as its code, and has its dates by its kind. The seasons of a hemisphere, 25 to 28 in the north and 29 to 32 in the south, are astronomical: each runs from an equinox or a solstice to the next. The seasons 21 to 24 are "independent of location" in the standard, and Tempo reads them as meteorological, three whole months that the hemisphere chooses: one has its months in a territory (`Tempo.in_territory/2`, or the `:territory` and `:locale` options of `Tempo.from_iso8601/2` and `Tempo.to_interval/2`), and where none is named, in the application's `:default_territory` or the current locale's.
+A quarter, a quadrimester and a half are divisions of the year in every calendar, and have dates. A season is read, held and written as its code, and has its dates by its kind. There are two kinds:
+
+* **Meteorological seasons** — 21 to 24, aligned to months: three whole months that the hemisphere chooses. The standard calls them "independent of location".
+
+* **Astronomical seasons** — 25 to 28 in the north and 29 to 32 in the south, aligned to days: each runs from the day of an equinox or a solstice, in UTC, to the day before the next.
+
+A meteorological season is said, walked and cut in months, and an astronomical one in days. A meteorological season has its months in a territory (`Tempo.in_territory/2`, or the `:territory` and `:locale` options of `Tempo.from_iso8601/2` and `Tempo.to_interval/2`), and where none is named, in the application's `:default_territory` or the current locale's.
 
 ```elixir
 iex> Tempo.duration(~o"2022-33")
@@ -200,7 +206,7 @@ iex> {:error, %Tempo.ConversionError{}} = Tempo.in_territory(~o"2022-21", :BR)
 
 > *"**Spring** of 2022 is **September to November** in **Australia** and **March to May** in **Britain**. The **northern astronomical spring** is **ninety-three days**. In **Brazil**, which the equator runs through, spring is **no one set of months**."*
 
-Two seasons of 21 to 24 at the ends of an interval are read in the order of their numbers, as EDTF holds them: `2026-23/2026-21` is an error. Read with a territory (`Tempo.from_iso8601("2026-23/2026-21", territory: :AU)`) they are held to the order of that hemisphere instead, where autumn comes before spring.
+Two meteorological seasons at the ends of an interval are read in the order of their numbers, as EDTF holds them: `2026-23/2026-21` is an error. Read with a territory (`Tempo.from_iso8601("2026-23/2026-21", territory: :AU)`) they are held to the order of that hemisphere instead, where autumn comes before spring.
 
 A season is moved by whole years and by nothing finer, and is in the Gregorian calendar: a season of a year of another calendar has no dates.
 

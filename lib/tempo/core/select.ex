@@ -24,6 +24,7 @@ defmodule Tempo.Select do
     FrameError,
     Limit,
     Placed,
+    Season,
     Shift,
     Skip,
     Spans,
@@ -35,6 +36,8 @@ defmodule Tempo.Select do
   alias Tempo.Calendar, as: Calendars
 
   @part_units [
+    :quarter,
+    :season,
     :month,
     :traditional_month,
     :week,
@@ -143,7 +146,7 @@ defmodule Tempo.Select do
     # A roll is left out with the position: the period a value is named in
     # is looked for, and a value rolled out of it would name the next.
     search = Keyword.drop(parts, [:instance, :roll, :skip])
-    units = Enum.filter(search, fn {unit, _} -> unit in @part_units end)
+    units = Enum.filter(search, &unit_part?/1)
 
     cond do
       match?([_ | _], units) -> {container_of(coarsest(units)), search}
@@ -314,8 +317,8 @@ defmodule Tempo.Select do
     []
   end
 
-  defp picked({:day, []}, period, {start, _stop}, moves, _options) do
-    positioned([the_day(period, start)], moves.instance)
+  defp picked({:day, []}, period, extent, moves, _options) do
+    positioned([the_day(period, extent)], moves.instance)
   end
 
   defp picked({:times, values}, period, extent, moves, _options) do
@@ -341,7 +344,7 @@ defmodule Tempo.Select do
   # An hour or a minute left out between two parts that are named is each of
   # the period's: half past, on the 20th, is that of all of its hours.
   defp every_time(parts, period, extent) do
-    named = for {unit, _held} <- parts, unit in @part_units, do: unit
+    named = for {unit, _held} = part <- parts, unit_part?(part), do: unit
 
     [:hour, :minute]
     |> Enum.filter(&left_out?(&1, named))
@@ -356,8 +359,8 @@ defmodule Tempo.Select do
       Enum.any?(named, &(unit_index(&1) > unit_index(unit)))
   end
 
-  defp coarser_part?({unit, _held}, than) do
-    unit in @part_units and unit_index(unit) < unit_index(than)
+  defp coarser_part?({unit, _held} = part, than) do
+    unit_part?(part) and unit_index(unit) < unit_index(than)
   end
 
   # The one hour or minute a period lies in, or every one there is.
@@ -374,13 +377,20 @@ defmodule Tempo.Select do
   end
 
   # The day a period within one day is, as a value: a span of one day is
-  # the day it holds.
-  defp the_day(%Tempo{form: {:value, _units}} = period, _start) do
+  # the day it holds, and a span of part of a day (nine to five) is itself,
+  # as an hour of that day is.
+  defp the_day(%Tempo{form: {:value, _units}} = period, _extent) do
     period
   end
 
-  defp the_day(period, start) do
-    as_value(period, Shift.period_units(start, :day, frame(period)))
+  defp the_day(period, {start, _stop} = extent) do
+    day = as_value(period, Shift.period_units(start, :day, frame(period)))
+
+    if Spans.extent(day) == {:ok, extent} do
+      day
+    else
+      period
+    end
   end
 
   # A period within one day is a day the parts naming a month, a day of the
@@ -541,7 +551,7 @@ defmodule Tempo.Select do
   end
 
   defp skipped(period, parts, direction, extent) do
-    unit_parts = Enum.filter(parts, fn {unit, _} -> unit in @part_units end)
+    unit_parts = Enum.filter(parts, &unit_part?/1)
     {times, dates} = Enum.split_with(unit_parts, fn {unit, _} -> Unit.clock?(unit) end)
 
     if Enum.empty?(dates) or not Enum.all?(Keyword.keys(dates), &(&1 in @skipped_units)) do
@@ -604,7 +614,7 @@ defmodule Tempo.Select do
   defp candidates(period, parts, nil, extent, _options) do
     unit_parts =
       parts
-      |> Enum.filter(fn {unit, _} -> unit in @part_units end)
+      |> Enum.filter(&unit_part?/1)
       |> Enum.map(&weekday_from_end(&1, period.calendar))
 
     case unit_parts do
@@ -640,10 +650,31 @@ defmodule Tempo.Select do
     end
   end
 
+  # A season and a group of a year's months are no unit's children, and are
+  # written in their year, each of a list.
+  defp in_container(container, period, [{unit, _held}] = parts, _unit, extent)
+       when unit in [:season, :group] do
+    %Tempo{form: {:value, year}} = container
+
+    case Spans.members(as_value(period, year ++ parts)) do
+      {:ok, named} -> Enum.flat_map(named, &met(&1, period, extent))
+      {:error, _} -> []
+    end
+  end
+
   defp in_container(container, period, parts, _unit, extent) do
     period
     |> placed_values(container, parts)
     |> Enum.flat_map(fn {value, placed} -> met(value, placed, period, extent) end)
+  end
+
+  # A part that names values of a unit, a group of a year's months among them.
+  defp unit_part?({:group, {_nth, [{:month, _size}]}}) do
+    true
+  end
+
+  defp unit_part?({unit, _held}) do
+    unit in @part_units
   end
 
   # A day of the week counted from the end of the week: `-1K` is the week's last day.
@@ -721,6 +752,16 @@ defmodule Tempo.Select do
     |> Enum.min_by(&unit_index/1)
   end
 
+  # A quarter, a season and a group of months (a half, a quadrimester) hold
+  # months, and are looked for before them.
+  defp unit_index(:group) do
+    Unit.rank(:quarter)
+  end
+
+  defp unit_index(unit) when unit in [:quarter, :season] do
+    Unit.rank(unit)
+  end
+
   defp unit_index(unit) do
     Unit.rank(Unit.grain(unit)) || 99
   end
@@ -729,7 +770,16 @@ defmodule Tempo.Select do
   # month, days of the week in their month, months and weeks in their year,
   # the clock in its day. The weeks of a month, asked of that month, are the
   # weeks the calendar numbers in it.
-  defp container_of(unit) when unit in [:month, :traditional_month, :week, :day_of_year] do
+  defp container_of(unit)
+       when unit in [
+              :group,
+              :quarter,
+              :season,
+              :month,
+              :traditional_month,
+              :week,
+              :day_of_year
+            ] do
     :year
   end
 
@@ -1232,9 +1282,67 @@ defmodule Tempo.Select do
     Spans.start_position(period) < ends
   end
 
+  @doc """
+  Whether parts name something that can be looked for in a period: an error
+  for a group that does not say what it is counted in, and for a season with
+  no dates there.
+  """
+  @spec answerable(parts(), Tempo.t() | Placed.t(), Tempo.t()) :: :ok | {:error, Exception.t()}
+  def answerable(parts, period, selector) do
+    with :ok <- grouped_in_a_year(parts, selector), do: seasons_dated(parts, period, selector)
+  end
+
+  # A group of months is a year's: a half, a quadrimester. The first ten
+  # days or the third eight hours do not say what they are counted in, and
+  # are an error rather than nothing, or a search with no end.
+  defp grouped_in_a_year(parts, selector) do
+    if Enum.any?(parts, &(match?({:group, _}, &1) and not unit_part?(&1))) do
+      {:error, ConversionError.exception(value: selector, reason: :group_of_what)}
+    else
+      :ok
+    end
+  end
+
+  # A season has dates in the Gregorian calendar alone, and a meteorological
+  # one only in a hemisphere: one with none is the error it is in a window,
+  # and is not looked for in year after year.
+  defp seasons_dated(parts, %Placed{span: period}, selector) do
+    seasons_dated(parts, period, selector)
+  end
+
+  defp seasons_dated(parts, period, selector) do
+    if Keyword.has_key?(parts, :season) do
+      with {:ok, {start, _stop}} <- bounded_extent(period) do
+        [year: year] = Shift.period_units(start, :year, frame(period))
+
+        parts[:season]
+        |> List.wrap()
+        |> Enum.flat_map(&seasons_named/1)
+        |> Enum.find_value(:ok, &undated(&1, calendar_of(period), year, selector))
+      end
+    else
+      :ok
+    end
+  end
+
+  defp seasons_named(_first.._last//_step = seasons) do
+    Enum.to_list(seasons)
+  end
+
+  defp seasons_named(season) do
+    [season]
+  end
+
+  defp undated(season, calendar, year, selector) do
+    case Season.day_span(calendar, year, season) do
+      {:ok, _span} -> nil
+      {:error, reason} -> {:error, ConversionError.exception(value: selector, reason: reason)}
+    end
+  end
+
   # The period an endless base is taken in, one at a time: the unit the selector counts in.
   defp selector_unit(%Tempo{form: {:value, units}}) do
-    case Enum.filter(selector_parts(units), fn {unit, _} -> unit in @part_units end) do
+    case Enum.filter(selector_parts(units), &unit_part?/1) do
       [] -> :month
       parts -> container_of(coarsest(parts))
     end
@@ -1266,7 +1374,10 @@ defmodule Tempo.Select do
       {:error, not_a_selector(selector)}
     else
       parts = weekdays_in(Unit.cyclic(units), selector.calendar, calendar_of(period))
-      in_period(period, parts, options)
+
+      with :ok <- answerable(parts, period, selector) do
+        in_period(period, parts, options)
+      end
     end
   end
 

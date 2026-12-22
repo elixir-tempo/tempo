@@ -20,6 +20,10 @@
 
 * `Tempo.count/2` of a whole year or month asks its calendar rather than counting its values: the days of a year in 0.2 µs, where they took 17 µs (decision 137).
 
+* A meteorological season (21 to 24) is said and cut in months, and an astronomical one (25 to 32) in days, at an interval's ends too: `~o"2026-25/2026-26"` is "Mar 20 – Sep 22, 2026", where it was "Mar – Sep 2026" (decision 159).
+
+* `Tempo.select/3` returns a `:group_of_what` error for a group of days, weeks or hours with no year (`~o"1G10DU"`), where it selected nothing or, in a base with no end, never returned (decision 158).
+
 ### Added
 
 * `Tempo.new/1` takes a month or a day beside a quarter or a group, and a week beside a quarter: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
@@ -27,6 +31,12 @@
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.
 
 ### Fixed
+
+* A window and a set operation answer what `Tempo.select/3` does in a quarter, a week or a season: the 15th in the second quarter is three days, and in week 25 is 15 June, where they raised or were an error (decision 158).
+
+* `Tempo.select/3` finds a quarter, a half or a season (`~o"2q"`), where it found nothing, and answers 9:00 to 17:00 on a Monday, asked for Mondays, as itself and not as the whole day.
+
+* `~o"1K"` is Monday in a window or a set operation whose weeks begin on another day, as it is in `Tempo.select/3`, where it was their first day (decision 122).
 
 * `Tempo.to_string/2` never returned for a month or a clock time in a quarter (`~o"2026Y33M2M"`). A month, a week or a day after a quarter is counted within it (ISO 8601-2 §5.4.2): `~o"2026Y34M1M"` is April (decision 136).
 

@@ -125,7 +125,7 @@ defmodule Tempo.Reader do
     error
   end
 
-  # With a territory named, a season of 21 to 24 is given its months there
+  # With a territory named, a meteorological season is given its months there
   # as it is read, before the order of an interval's ends is held to: the
   # autumn of a year comes before its spring south of the equator.
   defp seasons_placed(expression, nil) do

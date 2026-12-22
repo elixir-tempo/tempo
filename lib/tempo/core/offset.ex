@@ -187,7 +187,7 @@ defmodule Tempo.Offset do
   defp checkable?(units) do
     Unit.concrete?(units) and Keyword.has_key?(units, :year) and
       not Keyword.has_key?(units, :selection) and
-      not Season.abstract?(Keyword.get(units, :season)) and
+      not Season.meteorological?(Keyword.get(units, :season)) and
       Unit.compare(Unit.grain(Unit.resolution(units)), :day) != :lt
   end
 end

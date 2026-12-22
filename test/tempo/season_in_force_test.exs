@@ -40,6 +40,38 @@ defmodule Tempo.SeasonInForceTest do
     assert Tempo.relation(~o"2026-21", ~o"2026-04") == :preceded_by
   end
 
+  # A meteorological season begins and ends with a month, and is said,
+  # walked and cut in months.
+  test "its edges are months" do
+    in_force(:GB)
+    assert words(~o"2026-22") == "Jun – Aug 2026"
+    assert words(~o"2026-24") == "Dec 2026 – Feb 2027"
+    assert words(~o"2026-21/2026-22") == "Mar – Aug 2026"
+    assert Enum.at(~o"2026-21/2026-22", 0) == ~o"2026-03"
+
+    assert Tempo.intersection(~o"2026-22", ~o"2026-07/2026-12") == {:ok, ~o"{2026-07/2026-08}"}
+    assert Tempo.difference(~o"2026", ~o"2026-22") == {:ok, ~o"{2026-01/2026-05,2026-09/2026-12}"}
+    assert Tempo.to_interval(~o"22M", within: ~o"2026-07/2026-12") == {:ok, ~o"2026-07/2026-08"}
+
+    in_force(:AU)
+    assert words(~o"2026-22") == "Dec 2026 – Feb 2027"
+  end
+
+  test "it meets an astronomical season on a day" do
+    in_force(:GB)
+    assert Tempo.intersection(~o"2026-22", ~o"2026-26") == {:ok, ~o"{2026-06-21/2026-08-31}"}
+  end
+
+  test "a selection finds it in its year, and is an error where it has no months" do
+    in_force(:GB)
+    assert Tempo.select(~o"2026", ~o"22M") == {:ok, ~o"{2026-22}"}
+
+    in_force(:BR)
+
+    assert {:error, %ConversionError{reason: {:no_hemisphere, :BR}}} =
+             Tempo.select(~o"2026", ~o"22M")
+  end
+
   test "the value is the same whatever is in force" do
     in_force(:GB)
     north = ~o"2026-21"
@@ -60,5 +92,12 @@ defmodule Tempo.SeasonInForceTest do
              Tempo.duration(~o"2026-21")
 
     assert Tempo.duration(~o"2026-25") == ~o"P93D"
+  end
+
+  # CLDR's thin and narrow spaces are made plain for reading.
+  defp words(expression) do
+    expression
+    |> Tempo.to_string!(locale: "en")
+    |> String.replace(["\u2009", "\u202F"], " ")
   end
 end

@@ -146,6 +146,8 @@ A function that can fail returns `{:error, exception}`, and its `!` form, a pred
 | extended format | A date written with separators (`2026-06-15`). | ISO 8601-1 |
 | basic format | A date written without them (`20260615`). | ISO 8601-1 |
 | explicit form | A date written with a designator after each unit (`2026Y6M15D`), the form Tempo writes. | ISO 8601-2 §7 |
+| meteorological season | A season aligned to months: three whole ones, which the hemisphere chooses (`2026-21` to `2026-24`). | `Tempo.in_territory/2` |
+| astronomical season | A season aligned to days, from an equinox or a solstice to the day before the next (`2026-25` to `2026-32`). | `Tempo.to_interval/2` |
 | week date | A date written by its week and its day of the week (`2026-W25-3`). | ISO 8601-1 |
 | ordinal date | A date written by its day of the year (`2026-166`). | ISO 8601-1 |
 | EDTF | The Extended Date/Time Format, now ISO 8601-2's uncertain and unspecified dates. | `guides/uncertain-dates.md` |

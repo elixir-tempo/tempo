@@ -12,6 +12,14 @@ defmodule Tempo.SelectTest do
   # one engine for selectors, selections written in a value, repeat rules,
   # domains, exclusions and workdays.
 
+  # A base with no end is selected in as it is walked, and raises there
+  # what one with an end returns.
+  defp first_of(base, selector) do
+    with {:ok, found} <- Tempo.select(base, selector), do: {:ok, Enum.at(found, 0)}
+  rescue
+    exception in ConversionError -> {:error, exception}
+  end
+
   defp days(result) do
     result
     |> ok()
@@ -475,6 +483,48 @@ defmodule Tempo.SelectTest do
     end
   end
 
+  describe "a quarter, a half and a season as the selector" do
+    test "is found in its year, once" do
+      assert Tempo.select(~o"2026", ~o"2q") == {:ok, ~o"{2026Y2q}"}
+      assert Tempo.select(~o"2026", ~o"2h") == {:ok, ~o"{2026Y2h}"}
+      assert Tempo.select(~o"2026", ~o"25M") == {:ok, ~o"{2026-25}"}
+      assert Tempo.select(~o"2026", ~o"2q/3q") == {:ok, ~o"{2026Y2q/2026Y3q}"}
+      assert Tempo.select(~o"2026", ~o"{1..2}G3MU") == {:ok, ~o"{2026Y1G3MU,2026Y2G3MU}"}
+    end
+
+    test "with a finer part is that part of it" do
+      assert Tempo.select(~o"2026", ~o"2q15D") == {:ok, ~o"{2026Y2q15D}"}
+      assert Tempo.select(~o"2026", ~o"2q1M") == {:ok, ~o"{2026Y2q1M}"}
+      assert Tempo.select(~o"2026", ~o"2h15D") == {:ok, ~o"{2026Y2h15D}"}
+    end
+
+    test "is found year after year in a base with no end" do
+      for {asked, first} <- [
+            {~o"2q", ~o"2027Y2q"},
+            {~o"1h", ~o"2027Y1h"},
+            {~o"25M", ~o"2027-25"},
+            {~o"2q15D", ~o"2027Y2q15D"}
+          ] do
+        {:ok, found} = Tempo.select(~o"2026-06-15/..", asked)
+        assert Enum.at(found, 0) == first
+      end
+    end
+
+    test "is an error where a season has no dates" do
+      for base <- [~o"5786[u-ca=hebrew]", ~o"5786-06/..[u-ca=hebrew]"] do
+        assert {:error, %ConversionError{reason: :season}} = first_of(base, ~o"25M")
+      end
+    end
+
+    test "is an error for a group that does not say what it is counted in" do
+      for asked <- [~o"1G10DU", ~o"T3GT8HU", ~o"2G2WU", ~o"1G10DUT10H"],
+          base <- [~o"2026", ~o"2026-06-15/.."] do
+        assert {:error, %ConversionError{reason: :group_of_what} = error} = first_of(base, asked)
+        assert Exception.message(error) =~ "does not say what it is counted in"
+      end
+    end
+  end
+
   describe "a base with no end and no year" do
     test "needs a year, as a base with an end does" do
       for base <- [~o"6M/..", ~o"T10H/..", ~o"1K/.."] do
@@ -557,6 +607,19 @@ defmodule Tempo.SelectTest do
 
     test "and on a cycle where the window has no year" do
       assert Tempo.to_interval(~o"15D", within: ~o"6M") == {:ok, ~o"6M15D/6M15D"}
+    end
+  end
+
+  describe "a span of part of a day" do
+    test "is itself where its day is the one asked for, and never the whole day" do
+      nine_to_five = ~o"2026-06-15T09/2026-06-15T17"
+
+      for asked <- [~o"15D", ~o"1K", ~o"6M", ~o"6M15D", [15]] do
+        assert Tempo.select(nine_to_five, asked) ==
+                 {:ok, ~o"{2026-06-15T09/2026-06-15T17}"}
+      end
+
+      assert Tempo.select(nine_to_five, ~o"2K") == {:ok, ~o"{}"}
     end
   end
 

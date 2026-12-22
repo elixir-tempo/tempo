@@ -24,6 +24,7 @@ defmodule Tempo.Shift do
     InvalidDateError,
     Limit,
     Scale,
+    Season,
     Spans,
     Unit,
     Validate,
@@ -474,7 +475,7 @@ defmodule Tempo.Shift do
         [year: y, day_of_year: day_of_year]
 
       true ->
-        Walk.at_day(day, day_unit(Unit.resolution(model)), calendar)
+        Walk.at_day(day, day_unit(Unit.resolution(model), model), calendar)
     end
   end
 
@@ -483,11 +484,19 @@ defmodule Tempo.Shift do
     day - first + 1
   end
 
+  defp day_unit(:season, units) do
+    Season.unit(Keyword.fetch!(units, :season))
+  end
+
+  defp day_unit(unit, _units) do
+    day_unit(unit)
+  end
+
   defp day_unit(unit) when unit in [:day, :day_of_week, :day_of_year] do
     :day
   end
 
-  defp day_unit(unit) when unit in [:month, :traditional_month, :season] do
+  defp day_unit(unit) when unit in [:month, :traditional_month] do
     :month
   end
 

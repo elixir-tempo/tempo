@@ -1699,3 +1699,23 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **How it was checked.** Every pair of twenty times of day on seven nights the clock goes back, selected and placed by a window, against `DateTime`: 2,660 intervals, in `test/tempo/clock_selection_test.exs`.
 
 * **State.** Built: `said_from?/2` and `from_second_showing/3` in `Tempo.Spans`; `met_at_a_showing/3` and `shown_within/3` in `Tempo.Select`.
+
+## 158. A window does not write what is asked for beneath a quarter or a week
+
+* **Question.** `Tempo.select(~o"2026Y2q", ~o"15D")` is three days, while `~o"15D"` in that window and `Tempo.intersection/2` were 15 April alone: the window's units were written before the value, and decision 136 counts what follows a quarter within it. In a week the same writing made `2026Y25W15D`, no date, and raised. Of 713 pairs of a window and a value, 258 disagreed and 13 raised.
+
+* **Decision (2026-12-22, the user's).** The window and the set operations take `select/3`'s meaning, before 2.13.0 is published. `2026Y2q15D` written as one value stays the quarter's 15th day (decision 136).
+
+* **What went with it (Claude's, for review).** The window's units are written before a value only where the value means the same there; elsewhere it is selected. `select/3` finds a quarter, a season and a group of months in their year. A group of days, weeks or hours with no year is a `:group_of_what` error in `select/3`: a window counts it in whatever the window is written to, and which is right is open. A day of the week keeps its day in a window of other weeks, which decision 122 says of a set operation and which was not so; so do a selection's and a rule's. A base that is part of a day is answered as itself, not as its day. A winter asked for in a year is both of its parts there, the end of the one begun the year before and the start of its own.
+
+* **State.** Built: `placed_under/4`, `written_under?/2` and `covering/2` in `Tempo.Spans`; `in_container/5` and `the_day/2` in `Tempo.Select`. Held by the matrix of windows and values in `test/tempo/placing_test.exs`.
+
+## 159. A season is meteorological or astronomical, and its edges are months or days
+
+* **Question.** The two kinds were told apart in their dates and lengths, and not everywhere: `~o"2026-25/2026-26"` was said as "Mar – Sep 2026", an interval from an astronomical season to a month was walked in months, and a meteorological season was said and cut in days.
+
+* **Decision (2026-12-22, the user's).** "There are two types of seasons: Astronomical and Meteorological. The documentation and the implementation need to reflect that. Meteorological is month-aligned. Astronomical is day aligned." This replaces the season of decision 132, said in days whichever it was.
+
+* **What was left (Claude's, for review).** `Enum` over one season of either kind yields its days, as over a quarter (decision 22); an interval of meteorological seasons yields its months. A quarter and a month cut together meet at the month, being whole months both. The day of an equinox or a solstice is its day in UTC, in every zone.
+
+* **State.** Built: `Tempo.Season.unit/1`, asked by `Tempo.Format`, `Tempo.Children`, `Tempo.Measure`, `Tempo.Shift` and `Tempo.Spans`.

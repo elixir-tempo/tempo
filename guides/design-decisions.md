@@ -253,6 +253,27 @@ true
 
 **Why.** Composition: the working days built one by one are the value `Tempo.workdays/1` gives, as decision 129 made the week less its weekend that value. An answer reads as it would be written.
 
+### A window does not write what is asked for beneath a quarter or a week (decision 158)
+
+**The question.** `2026Y2q15D`, written as one value, is the quarter's 15th day, 15 April. What is the 15th asked for in the second quarter?
+
+**The alternatives.** The quarter's 15th day, as a value written beneath it is; or every 15th in the quarter, as `Tempo.select/2` answers.
+
+**Tempo's choice.** Every 15th. A value with no year means what it means on its own, the 15th of a month, whatever window it is looked for in, and a window, a selection and a set operation agree on it.
+
+```elixir
+iex> Tempo.select(~o"2026Y2q", ~o"15D")
+{:ok, ~o"{2026Y4M15D,2026Y5M15D,2026Y6M15D}"}
+
+iex> Tempo.to_interval(~o"15D", within: ~o"2026Y2q")
+{:ok, ~o"{2026Y4M15D,2026Y5M15D,2026Y6M15D}"}
+
+iex> Tempo.intersection(~o"2026Y2q", ~o"15D")
+{:ok, ~o"2026Y{4..6}M15D"}
+```
+
+**Why.** What is written after a quarter is part of one expression, and ISO 8601-2 counts it within the quarter. A window is a second expression, and does not change what the first one says. A day of the week is held to the same rule: `1K` is Monday in a window whose weeks begin on Sunday.
+
 ### A quarter is said by its number, and a week needs its year (decision 135)
 
 **The question.** `Tempo.to_string(~o"2026Y1q")` was "Jan – Mar 2026", and `~o"1q"` an error. A week with no year was left out: `~o"6M2W"`, the second week of June, was "Jun". How are they said?
@@ -296,7 +317,7 @@ iex> Tempo.to_string(~o"{6,8}M", format: :long)
 
 **The alternatives.** As the units below it, as before; or as itself, "Jun 2026" and "2026", where CLDR has words for the unit.
 
-**Tempo's choice.** As itself, for a year, a month and a day. A quarter is said by its number (decision 135), a decade or a century as its years, and a week or a season as its days: a locale numbers its weeks by rules of its own, which need not be the expression's, and a season starts on a day of its own. A format that asks for a finer field than the value has, a month in `:yMMMd`, shows it as the finer units it covers.
+**Tempo's choice.** As itself, for a year, a month and a day. A quarter is said by its number (decision 135), a decade or a century as its years, a week as its days, a meteorological season as its months and an astronomical one as its days (decision 159): a locale numbers its weeks by rules of its own, which need not be the expression's. A format that asks for a finer field than the value has, a month in `:yMMMd`, shows it as the finer units it covers.
 
 ```elixir
 iex> Tempo.to_string(~o"2026-06", format: :long)
@@ -880,9 +901,9 @@ iex> Tempo.IntervalSet.map(in_years, &Tempo.to_calendar!(&1, Calendar.ISO))
 
 ## Seasons
 
-ISO 8601-2 numbers seasons: 21 to 24 are spring, summer, autumn and winter, and 25 to 32 the same seasons of the northern and southern hemispheres. Spring is March to May in the north and September to November in the south.
+There are two kinds of season. A meteorological season is aligned to months: spring is March to May in the north and September to November in the south. An astronomical season is aligned to days: the northern spring runs from the March equinox to the day before the June solstice. ISO 8601-2 numbers seasons 21 to 24 as spring, summer, autumn and winter, and 25 to 32 as the same seasons of the northern and southern hemispheres; Tempo reads the first four as meteorological and the rest as astronomical.
 
-### What a season is (decisions 19, 20 and 22)
+### What a season is (decisions 19, 20, 22 and 159)
 
 **The question.** What span is a season?
 
@@ -896,6 +917,17 @@ iex> Tempo.to_interval(~o"2026-21", territory: :AU)
 ```
 
 **Why.** Season 21 is a different span in Sydney and London, so it cannot be one span without a territory, and a guess would be wrong for half the world. The months of a meteorological season are a convention, not a computation, so they are held in Tempo rather than asked of a calendar library. An astronomical season is a computation, and is computed.
+
+**What follows from the kind.** A meteorological season is said, measured and cut in months, and an astronomical one in days: July to December and the northern summer have July and August in common by the one, and 1 July to 22 September by the other.
+
+```elixir
+iex> {:ok, summer} = Tempo.in_territory(~o"2026-22", :GB)
+iex> Tempo.intersection(summer, ~o"2026-07/2026-12")
+{:ok, ~o"{2026Y7M/8M}"}
+
+iex> Tempo.intersection(~o"2026-26", ~o"2026-07/2026-12")
+{:ok, ~o"{2026Y7M1D/9M22D}"}
+```
 
 ### The order of two seasons in an interval (decisions 22 and 25)
 

@@ -61,6 +61,11 @@ defmodule Tempo.Children do
     end)
   end
 
+  # A season's end is an end of its months or of its days, by its kind.
+  defp end_resolution(%Tempo{form: {:value, [year: _year, season: season] = units}}) do
+    [{Season.unit(season), units}]
+  end
+
   defp end_resolution(%Tempo{form: {:value, units}}) do
     [{Unit.resolution(units), units}]
   end
@@ -123,15 +128,6 @@ defmodule Tempo.Children do
 
   defp own(:traditional_month, _units) do
     :month
-  end
-
-  # A meteorological season is whole months; an astronomical one is not.
-  defp own(:season, units) do
-    if Season.abstract?(Keyword.fetch!(units, :season)) do
-      :month
-    else
-      :day
-    end
   end
 
   defp own(:group, units) do

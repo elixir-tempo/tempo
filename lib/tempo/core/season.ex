@@ -1,15 +1,17 @@
 defmodule Tempo.Season do
   @moduledoc false
 
-  # The dates of a season (ISO 8601-2 §4.8.1), as decided on 8 and 9 October
-  # 2026 (`plans/seasons-by-locale.md`) and carried into the engine on 14
-  # October (`plans/decisions.md`, 19 and 20).
+  # The two kinds of season, and the dates of each (ISO 8601-2 §4.8.1), as
+  # decided on 8 and 9 October 2026 (`plans/seasons-by-locale.md`), carried
+  # into the engine on 14 October and held to everywhere on 22 December
+  # (`plans/decisions.md`, 19, 20 and 159).
   #
-  # The seasons 21 to 24 are meteorological: whole months, three to a
-  # season, and which three is the hemisphere's to say, so one of them has
-  # dates in a territory and none without. The seasons 25 to 28 are the
-  # northern hemisphere's and 29 to 32 the southern's, astronomical: each
-  # from an equinox or a solstice to the next, as Astro reckons them, and
+  # The seasons 21 to 24 are meteorological and aligned to months: whole
+  # months, three to a season, and which three is the hemisphere's to say, so
+  # one of them has dates in a territory and none without. The seasons 25 to
+  # 28 are the northern hemisphere's and 29 to 32 the southern's,
+  # astronomical and aligned to days: each from the day of an equinox or a
+  # solstice, in UTC, to the day before the next, as Astro reckons them, and
   # each names its hemisphere.
   #
   # The months of a meteorological season are a convention and are held
@@ -37,10 +39,26 @@ defmodule Tempo.Season do
   @meteorological 21..24
   @astronomical 25..32
 
-  @doc "Whether a season is one of the four that have dates only in a hemisphere."
-  @spec abstract?(term()) :: boolean()
-  def abstract?(season) do
+  @doc """
+  Whether a season is meteorological, one of the four that are whole months
+  and have dates only in a hemisphere. Any other is astronomical.
+  """
+  @spec meteorological?(term()) :: boolean()
+  def meteorological?(season) do
     season in @meteorological
+  end
+
+  @doc """
+  The unit a season's edges lie on: a meteorological season begins and ends
+  with a month, and an astronomical one with a day.
+  """
+  @spec unit(term()) :: :month | :day
+  def unit(season) do
+    if meteorological?(season) do
+      :month
+    else
+      :day
+    end
   end
 
   @doc """
@@ -68,7 +86,7 @@ defmodule Tempo.Season do
   An expression with each meteorological season in it given its months in a
   territory: a value is the interval of its three months, an end of an
   interval the first or the last of them, and a set each of its members. A
-  season of a hemisphere, and what is no season, is as it was. The result
+  season that is astronomical, and what is no season, is as it was. The result
   is not yet held to the order of its ends.
   """
   @spec in_territory(Tempo.t(), atom()) :: {:ok, Tempo.t()} | {:error, Exception.t()}

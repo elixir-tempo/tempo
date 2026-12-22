@@ -4,8 +4,9 @@ defmodule Tempo.Format do
   #
   # An expression is shown as the time it covers. A value written to a year,
   # a quarter, a month or a day is that year, quarter, month or day; a week
-  # or a season is shown from its first day to its last, a decade or a
-  # century from its first year to its last, and a value written to a clock
+  # is shown from its first day to its last, a meteorological season from its
+  # first month to its last, an astronomical one from its first day to its
+  # last, a decade or a century from its first year to its last, and a value written to a clock
   # unit is its date and time. A format that asks
   # for a finer field than a value has (a day of a month) shows the value
   # as the finer units it covers. A span is shown from its
@@ -21,7 +22,7 @@ defmodule Tempo.Format do
   alias Localize.DateTimeIntervalFormatError
   alias Localize.DateTimeInvalidInputError
   alias Localize.Interval
-  alias Tempo.{Calendar, ConversionError, Duration, Limit, Shift, Spans, Unit, Walk}
+  alias Tempo.{Calendar, ConversionError, Duration, Limit, Season, Shift, Spans, Unit, Walk}
 
   @to_minus " – "
   # The units a difference is counted in, coarsest first.
@@ -252,6 +253,11 @@ defmodule Tempo.Format do
     end
   end
 
+  # A season's end is shown as the month or the day it is, by its kind.
+  defp resolution(%Tempo{form: {:value, [year: _year, season: season]}}) do
+    Season.unit(season)
+  end
+
   defp resolution(%Tempo{form: {:value, units}}) do
     units
     |> Unit.resolution()
@@ -276,9 +282,13 @@ defmodule Tempo.Format do
 
   # The unit a value is shown at: itself where CLDR has words for it (a
   # year, a quarter, a month, a day, a clock unit), else the unit it is made of. A
-  # week and a season are their days: CLDR numbers weeks by the locale's
-  # rules, which need not be the expression's, and a season starts on a
-  # day of its own.
+  # week is its days: CLDR numbers weeks by the locale's rules, which need
+  # not be the expression's. A meteorological season is its months, and an
+  # astronomical one its days.
+  defp shown_unit(%Tempo{form: {:value, [year: _year, season: season]}}) do
+    Season.unit(season)
+  end
+
   defp shown_unit(%Tempo{form: {:value, units}}) do
     units
     |> Unit.resolution()
@@ -297,7 +307,7 @@ defmodule Tempo.Format do
     :quarter
   end
 
-  defp unit_shown(unit) when unit in [:week, :season] do
+  defp unit_shown(:week) do
     :day
   end
 

@@ -125,6 +125,32 @@ defmodule Tempo.SeasonTest do
     end
   end
 
+  # An astronomical season begins and ends on a day, and is said, walked and
+  # cut in days, where a meteorological one is in months.
+  describe "the edges of an astronomical season" do
+    test "are days in its words, alone and at an interval's ends" do
+      assert words(~o"2026-25") == "Mar 20 – Jun 20, 2026"
+      assert words(~o"2026-25/2026-26") == "Mar 20 – Sep 22, 2026"
+      assert words(~o"2026-25/2026-07") == "Mar 20 – Jul 31, 2026"
+    end
+
+    test "are days in a walk of an interval it begins or ends" do
+      assert Enum.at(~o"2026-25/2026-07", 0) == ~o"2026-03-20"
+      assert Enum.at(~o"2026-02/2026-25", -1) == ~o"2026-06-20"
+    end
+
+    test "are days where a set operation or a window cuts it" do
+      assert Tempo.intersection(~o"2026-26", ~o"2026-07/2026-12") ==
+               {:ok, ~o"{2026-07-01/2026-09-22}"}
+
+      assert Tempo.difference(~o"2026", ~o"2026-26") ==
+               {:ok, ~o"{2026-01-01/2026-06-20,2026-09-23/2026-12-31}"}
+
+      assert Tempo.to_interval(~o"26M", within: ~o"2026-07/2026-12") ==
+               {:ok, ~o"2026-07-01/2026-09-22"}
+    end
+  end
+
   describe "any season" do
     test "is moved by whole years, and by nothing finer" do
       assert Tempo.shift(~o"2026-25", year: 1) == {:ok, ~o"2027-25"}
@@ -163,5 +189,12 @@ defmodule Tempo.SeasonTest do
       assert {:error, %IntervalEndpointsError{reason: :order}} =
                Tempo.from_iso8601("2026-21/2026-23", territory: :AU)
     end
+  end
+
+  # CLDR's thin and narrow spaces are made plain for reading.
+  defp words(expression) do
+    expression
+    |> Tempo.to_string!(locale: "en")
+    |> String.replace(["\u2009", "\u202F"], " ")
   end
 end

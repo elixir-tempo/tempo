@@ -261,9 +261,9 @@ defmodule Tempo do
     kind is an error, where without a profile it would be read as the kind
     it is.
 
-  * `:territory` is the territory a season of 21 to 24 is given its months
-    in as it is read, as `in_territory/2` takes it; with none, and no
-    `:locale`, a season is read as its code.
+  * `:territory` is the territory a meteorological season (21 to 24) is
+    given its months in as it is read, as `in_territory/2` takes it; with
+    none, and no `:locale`, a season is read as its code.
 
   * `:locale` is a locale whose territory is used as `:territory` is.
 
@@ -528,8 +528,8 @@ defmodule Tempo do
   ### Options
 
   * `:locale` is the locale whose words are read; the default is
-    Localize's. One named is also where a season of 21 to 24 is given its
-    months, as for `from_iso8601/2`.
+    Localize's. One named is also where a meteorological season (21 to 24)
+    is given its months, as for `from_iso8601/2`.
 
   * `:territory` is as for `from_iso8601/2`.
 
@@ -1126,8 +1126,8 @@ defmodule Tempo do
     window (`~o"{2026,2028}Y"`) bounds by the stretch of its members and
     keeps what lies within one of them.
 
-  * `:territory` is the territory a season of 21 to 24 has its months in, as
-    `in_territory/2` takes it. With none, and no `:locale`, such a season
+  * `:territory` is the territory a meteorological season (21 to 24) has its
+    months in, as `in_territory/2` takes it. With none, and no `:locale`, such a season
     keeps its code and has its dates in the territory in force.
 
   * `:locale` is a locale whose territory is used as `:territory` is, and
@@ -3001,13 +3001,19 @@ defmodule Tempo do
   end
 
   @doc """
-  An expression with its seasons given their months in a territory. A
-  season of 21 to 24 (spring, summer, autumn, winter) is three whole months,
-  and which three is the hemisphere's to say: spring is March to May north
-  of the equator and September to November south of it.
+  An expression with its meteorological seasons given their months in a
+  territory.
 
-  A season of a hemisphere (25 to 32) names its own and is as it was, as is
-  an expression with no season in it.
+  There are two kinds of season. A meteorological season (21 to 24: spring,
+  summer, autumn, winter) is aligned to months: it is three whole ones, and
+  which three is the hemisphere's to say. Spring is March to May north of
+  the equator and September to November south of it. An astronomical season
+  (25 to 28 in the north, 29 to 32 in the south) is aligned to days: it runs
+  from the day of an equinox or a solstice, in UTC, to the day before the
+  next.
+
+  An astronomical season names its hemisphere and is as it was, as is an
+  expression with no season in it.
 
   ### Arguments
 
@@ -4885,7 +4891,9 @@ defmodule Tempo do
     order, each with its period's metadata.
 
   * `{:error, %ArgumentError{}}` for a selector of no recognised shape, and
-    `{:error, exception}` when the base has no spans or an open start.
+    `{:error, exception}` when the base has no spans or an open start, when
+    a season has no dates there, or when a group does not say what it is
+    counted in (`~o"1G10DU"`, ten days of what is not said).
 
   ### Examples
 
@@ -5984,10 +5992,11 @@ defmodule Tempo do
   An expression is shown as the time it covers. A value written to a year,
   a month or a day is that year, month or day, and one written to a clock
   unit is its date and time. A quarter is its number ("Q2 2026"), and one
-  before the year 1, which CLDR has no format for, its months. A week or a
-  season runs from its first day to its last (a locale numbers its weeks
-  by rules of its own), and a decade or a century from its first year to
-  its last. A format that asks for a finer field than a value has shows it
+  before the year 1, which CLDR has no format for, its months. A week runs
+  from its first day to its last (a locale numbers its weeks by rules of
+  its own), a meteorological season from its first month to its last, an
+  astronomical season from its first day to its last, and a decade or a
+  century from its first year to its last. A format that asks for a finer field than a value has shows it
   as the finer units it covers: a month in `:yMMMd` is its first day to
   its last. A value with no year and a list is the locale's list of its
   entries, a run of three or more of its finest unit as a range: the days

@@ -26,6 +26,7 @@ defmodule Tempo.Spans do
   alias Tempo.Placed
   alias Tempo.Recurrence
   alias Tempo.Scale
+  alias Tempo.Season
   alias Tempo.Select
   alias Tempo.Shift
   alias Tempo.Unit
@@ -35,6 +36,9 @@ defmodule Tempo.Spans do
   alias Tempo.ZoneError
 
   @day Scale.ticks_per_day()
+
+  # A year of the solar calendars, for looking a year either side.
+  @year 366 * @day
 
   # The units a bound of a window that falls anywhere is written in.
   @moment [
@@ -1446,9 +1450,28 @@ defmodule Tempo.Spans do
       Enum.split_while(units, fn {unit, _} -> unit != :selection end)
 
     with {:ok, periods} <- selection_periods(value, prefix, options),
+         parts = selected_in(parts, value, periods),
          {:ok, picked} <- each_selected(periods, parts, options) do
       {:ok, Enum.flat_map(picked, &with_trailing(&1, trailing, value))}
     end
+  end
+
+  # A selection's days of the week are those of its own weeks, whichever
+  # day the periods' weeks begin on (decision 122).
+  defp selected_in(parts, value, [period | _]) do
+    Select.weekdays_in(parts, value.calendar, calendar_of(period))
+  end
+
+  defp selected_in(parts, _value, _none) do
+    parts
+  end
+
+  defp calendar_of(%Placed{span: %Tempo{calendar: calendar}}) do
+    calendar
+  end
+
+  defp calendar_of(%Tempo{calendar: calendar}) do
+    calendar
   end
 
   defp selection_periods(value, [], options) do
@@ -1517,12 +1540,19 @@ defmodule Tempo.Spans do
 
   # The values a value with no year selects in the whole units of its own
   # resolution that each period touches: a unit the period holds only part
-  # of is selected whole, to be cut to the period.
-  defp in_each_cover(%Tempo{form: {:value, units}} = value, periods, options) do
-    grain = Unit.grain(Unit.resolution(units))
-    covers = Enum.map(periods, &covering(&1, grain))
+  # of is selected whole, to be cut to the period. A day of the week keeps
+  # the day it is in the value's own weeks, as in `placed_under/4`.
+  defp in_each_cover(_value, [], _options) do
+    {:ok, []}
+  end
 
-    with {:ok, picked} <- each_selected(covers, Unit.cyclic(units), options) do
+  defp in_each_cover(%Tempo{form: {:value, units}} = value, [first | _] = periods, options) do
+    unit = covered_by(List.last(units), units)
+    covers = Enum.map(periods, &covering(&1, unit))
+    parts = Select.weekdays_in(Unit.cyclic(units), value.calendar, first.span.calendar)
+
+    with :ok <- Select.answerable(parts, first.span, value),
+         {:ok, picked} <- each_selected(covers, parts, options) do
       {:ok,
        picked
        |> Enum.uniq()
@@ -1530,16 +1560,47 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp covering(%Placed{start: start, stop: stop, span: span} = period, grain)
+  defp covered_by({:group, _held}, _units) do
+    :group
+  end
+
+  defp covered_by(_last, units) do
+    Unit.resolution(units)
+  end
+
+  # A quarter, a season and a group of months are looked for in the years
+  # about the period, since one may run past the months it touches, and a
+  # winter past its year.
+  defp covering(%Placed{start: start, stop: stop, span: span} = period, unit)
        when is_integer(start) and is_integer(stop) and stop > start do
+    cond do
+      unit in [:quarter, :season, :group] ->
+        covering_units(period, {start - @year, stop + @year}, :year, span)
+
+      unit == :week and whole_month?(period) ->
+        period
+
+      true ->
+        covering_units(period, {start, stop}, Unit.grain(unit), span)
+    end
+  end
+
+  defp covering(period, _unit) do
+    period
+  end
+
+  # The weeks asked of one whole month are that month's, as a selection in
+  # it counts them, so it is not widened to the weeks it touches.
+  defp whole_month?(%Placed{start: start, stop: stop, span: span}) do
+    month = %{span | form: {:value, [month: 1]}, qualifications: nil}
+    extent(value_at(start, month, :start, span)) == {:ok, {start, stop}}
+  end
+
+  defp covering_units(period, {start, stop}, grain, span) do
     model = %{span | form: {:value, [{grain, 1}]}, qualifications: nil}
     first_unit = extent(value_at(start, model, :start, span))
     last_unit = extent(value_at(stop - 1, model, :start, span))
     covered(period, first_unit, last_unit)
-  end
-
-  defp covering(period, _grain) do
-    period
   end
 
   defp covered(period, {:ok, {first, _}}, {:ok, {_, last}}) do
@@ -1587,7 +1648,9 @@ defmodule Tempo.Spans do
   it, else the finer, so that a span an operation or a window cuts is the
   1st through the 14th, not January through the 14th, and 15:00 to 16:00
   stays in hours. Each end keeps its own model, its shift and calendar.
-  Two shapes on different axes, a month and a week, meet at the day.
+  Two shapes on different axes, a month and a week, meet at the day, and two
+  of whole months, a month and a quarter, at the month. A season's end is a
+  month or a day, by its kind.
   `write` writes a position in a model, as `:start` or `:end`.
   """
   @spec written_evenly(
@@ -1597,11 +1660,27 @@ defmodule Tempo.Spans do
           (Scale.position(), Tempo.t(), :start | :end -> Tempo.t())
         ) :: {Tempo.t(), Tempo.t()}
   def written_evenly({start, stop}, from_model, to_model, write) do
+    from_model = off_the_season(from_model)
+    to_model = off_the_season(to_model)
+
     from_model
     |> even_shapes(to_model)
     |> Enum.map(fn {from, to} -> {write.(start, from, :start), write.(stop, to, :end)} end)
     |> Enum.find(&evenly_read_back?(&1, start, stop))
     |> Kernel.||({write.(start, from_model, :start), write.(stop, to_model, :end)})
+  end
+
+  # A season's end, as the month or the day it is.
+  defp off_the_season(%Tempo{form: {:value, [year: year, season: season]}} = model) do
+    if Season.unit(season) == :month do
+      %{model | form: {:value, [year: year, month: 1]}}
+    else
+      %{model | form: {:value, [year: year, month: 1, day: 1]}}
+    end
+  end
+
+  defp off_the_season(model) do
+    model
   end
 
   defp evenly_read_back?({from, to}, start, stop) do
@@ -1628,6 +1707,9 @@ defmodule Tempo.Spans do
       to_keys -- from_keys == [] ->
         [{shaped(from, to_keys, to_units), to}, {from, shaped(to, from_keys, from_units)}]
 
+      whole_months?(from_keys) and whole_months?(to_keys) ->
+        [{shaped(from, [:year, :month], to_units), shaped(to, [:year, :month], from_units)}]
+
       true ->
         even_shapes(
           shaped(from, on_days(from_keys), to_units),
@@ -1638,6 +1720,10 @@ defmodule Tempo.Spans do
 
   defp even_shapes(from, to) do
     [{from, to}]
+  end
+
+  defp whole_months?(keys) do
+    keys in [[:year, :month], [:year, :quarter]]
   end
 
   # A shape written on the month's axis: the date to the day, then any clock
@@ -1924,10 +2010,9 @@ defmodule Tempo.Spans do
   end
 
   def placed_in(%Tempo{form: {:every, first, bound, rule}} = recurrence, window) do
-    placed = %{
-      recurrence
-      | form: {:every, placed_in(first, window), placed_end(bound, window), rule}
-    }
+    first = placed_in(first, window)
+    rule = rule && Select.weekdays_in(rule, recurrence.calendar, first.calendar)
+    placed = %{recurrence | form: {:every, first, placed_end(bound, window), rule}}
 
     if placed == recurrence do
       recurrence
@@ -2043,13 +2128,50 @@ defmodule Tempo.Spans do
     end
   end
 
+  # A day of the week keeps the day it is where the window's weeks begin on
+  # another (decision 122): 1K is Monday in a Hebrew month too.
   defp placed_under(value, cyclic, window_units, window) do
     coarsest = Unit.coarsest(cyclic)
 
-    case Enum.take_while(window_units, fn {unit, _} -> Unit.compare(unit, coarsest) == :lt end) do
-      [] -> value
-      above -> in_window(%{value | form: {:value, Expand.filled(above ++ cyclic)}}, window)
+    above = Enum.take_while(window_units, fn {unit, _} -> Unit.compare(unit, coarsest) == :lt end)
+
+    if written_under?(List.last(above), coarsest) do
+      cyclic = Select.weekdays_in(cyclic, value.calendar, window.calendar)
+      in_window(%{value | form: {:value, Expand.filled(above ++ cyclic)}}, window)
+    else
+      value
     end
+  end
+
+  # Whether a unit written after a window's units means there what it means
+  # with no year: the 15th is a day of a month, and written after a quarter
+  # or a week it would be the 15th day of that (decision 136), or no day at
+  # all. Such a value is not written under the window but selected in it. A
+  # season has no units written after it.
+  defp written_under?(nil, _unit) do
+    false
+  end
+
+  # A winter begun the year before is partly in a year, as is its own.
+  defp written_under?(_container, :season) do
+    false
+  end
+
+  defp written_under?({container, _held}, unit)
+       when unit in [:month, :traditional_month, :week, :day_of_year] do
+    container in [:century, :decade, :year]
+  end
+
+  defp written_under?({container, _held}, :day) do
+    container not in [:quarter, :season, :week, :day_of_year]
+  end
+
+  defp written_under?({container, _held}, :day_of_week) do
+    container not in [:quarter, :season, :day_of_year]
+  end
+
+  defp written_under?({container, _held}, unit) do
+    container != :season or not Unit.clock?(unit)
   end
 
   defp in_window(expression, window) do
@@ -2661,6 +2783,10 @@ defmodule Tempo.Spans do
     end
   end
 
+  defp day_unit(:season, units) do
+    Season.unit(Keyword.fetch!(units, :season))
+  end
+
   defp day_unit(unit, _units) do
     day_unit(unit)
   end
@@ -2669,7 +2795,7 @@ defmodule Tempo.Spans do
     :day
   end
 
-  defp day_unit(unit) when unit in [:month, :traditional_month, :season] do
+  defp day_unit(unit) when unit in [:month, :traditional_month] do
     :month
   end
 
@@ -2685,9 +2811,10 @@ defmodule Tempo.Spans do
   The value at a position, written to a model value's resolution in a
   calendar and a zone: how a set operation writes a result's end from the
   operand end that stands there. A model of another calendar is written at
-  day resolution, a month of one calendar being no month of another, as is
-  a season, which begins and ends on a day; a clock resolution is kept, and
-  so is an end that is a length.
+  day resolution, a month of one calendar being no month of another. An end
+  of a season is written as its kind is: a month for a meteorological
+  season, a day for an astronomical one. A clock resolution is kept, and so
+  is an end that is a length.
   """
   @spec at_position(
           Scale.position(),
@@ -2704,7 +2831,7 @@ defmodule Tempo.Spans do
 
   def at_position(position, %Tempo{} = model, kind, calendar, zone) do
     model =
-      if model.calendar == calendar and not season?(model) do
+      if model.calendar == calendar do
         model
       else
         day_model(model)
@@ -2716,15 +2843,6 @@ defmodule Tempo.Spans do
     model = placed_model(model, zone)
     context = %Tempo{form: {:span, model, model}, calendar: calendar, zone: zone}
     %{value_at(position, model, kind, context) | calendar: calendar, zone: zone}
-  end
-
-  # A season is no unit a position is written at: its ends are days.
-  defp season?(%Tempo{form: {:value, units}}) do
-    Keyword.has_key?(units, :season)
-  end
-
-  defp season?(_model) do
-    false
   end
 
   defp placed_model(%Tempo{} = model, %Zone{}) do

@@ -40,6 +40,17 @@ iex> Tempo.select(~o"2027-04[u-fw=sun]", ~o"1K[u-fw=sun]")
 {:ok, ~o"{2027Y4M4D,2027Y4M11D,2027Y4M18D,2027Y4M25D}[u-fw=sun]"}
 ```
 
+A quarter, a half and a season are found in their year, and what is asked for in a quarter is each one there. The 15th in the second quarter is three days, where `2026Y2q15D`, written as one value, is the quarter's 15th day.
+
+```elixir
+iex> Tempo.select(~o"2026", ~o"2q")
+{:ok, ~o"{2026Y34M}"}
+iex> Tempo.select(~o"2026Y2q", ~o"15D")
+{:ok, ~o"{2026Y4M15D,2026Y5M15D,2026Y6M15D}"}
+```
+
+> *"The second quarter holds **three 15ths**: April's, May's and June's."*
+
 A value is picked where it lies wholly within the period: the weeks of 1 to 24 April are the two whole weeks in it. A period lying within one value is itself picked where that value is, so an hour of a Monday, asked for Mondays, is that hour. To keep the members of a set that lie wholly within another, use `Tempo.members_within/3`.
 
 ## The parts

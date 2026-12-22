@@ -236,8 +236,8 @@ In the implied form a negative year has exactly four digits (`-0001`), a negativ
 ### 3.7 Seasons and divisions of a year (§4.8)
 
 ```abnf
-season          = "21" / "22" / "23" / "24"                  ; §4.8.2 a): spring, summer, autumn, winter, independent of location
-ydivision       = "21" / "22" / ... / "41"                   ; §4.8.2 b): 25 to 32 the hemispheres' seasons, 33 to 36 quarters, 37 to 39 quadrimesters, 40 and 41 halves
+season          = "21" / "22" / "23" / "24"                  ; §4.8.2 a): spring, summer, autumn, winter, independent of location (Tempo: meteorological, whole months)
+ydivision       = "21" / "22" / ... / "41"                   ; §4.8.2 b): 25 to 32 the hemispheres' seasons (Tempo: astronomical, whole days), 33 to 36 quarters, 37 to 39 quadrimesters, 40 and 41 halves
 year-season     = (year / year-x) "-" (season / ydivision)   ; §4.8.3: 2001-21, 2001-34; the month slot carries the grouping
 ```
 

@@ -6,6 +6,52 @@ defmodule Tempo.PlacingTest do
 
   import Tempo.Sigils
 
+  alias Tempo.Interval
+
+  # Windows of every date unit, and what is asked for in each.
+  @windows [
+    ~o"2026",
+    ~o"2026Y2q",
+    ~o"2026Y1h",
+    ~o"2026-06",
+    ~o"2026-06-15",
+    ~o"2026-W25",
+    ~o"2026Y25W1K",
+    ~o"2026Y166O",
+    ~o"2026-25",
+    ~o"2026-05-10/2026-06-20",
+    ~o"2026-06-15T09/2026-06-15T17",
+    ~o"2027-04[u-fw=sun]",
+    ~o"2027Y2q[u-fw=sun]",
+    ~o"2026Y2q[Europe/Paris]",
+    ~o"2026-05-10/2026-08-20",
+    ~o"2025-12/2026-01",
+    ~o"{2026Y2q,2026Y4q}",
+    ~o"{2026-W24,2026-W26}"
+  ]
+
+  @asked [
+    ~o"2q",
+    ~o"1h",
+    ~o"1G4MU",
+    ~o"25M",
+    ~o"28M",
+    ~o"6M",
+    ~o"{4,6}M",
+    ~o"25W",
+    ~o"15D",
+    ~o"{1,15}D",
+    ~o"-1D",
+    ~o"1K",
+    ~o"166O",
+    ~o"T10H",
+    ~o"15DT10H",
+    ~o"6M15D",
+    ~o"25W1K",
+    ~o"2q15D",
+    ~o"2q1M"
+  ]
+
   describe "an interval" do
     test "is placed end by end" do
       assert Tempo.on(~o"4M2D/4M16D", ~o"2027") == {:ok, ~o"2027-04-02/2027-04-16"}
@@ -286,6 +332,103 @@ defmodule Tempo.PlacingTest do
       assert {:error, %Tempo.FrameError{reason: :floating_and_zoned}} =
                Tempo.intersection(~o"R/../P1D/FLT9HN[Europe/Paris]", ~o"2026-06-15")
     end
+  end
+
+  describe "a value with no year in a quarter, a week or a season (decision 158)" do
+    test "is each one there, not a part counted from the window's start" do
+      for {asked, window, named} <- [
+            {~o"15D", ~o"2026Y2q", ~o"{2026-04-15,2026-05-15,2026-06-15}"},
+            {~o"6M", ~o"2026Y2q", ~o"2026-06"},
+            {~o"25W", ~o"2026Y2q", ~o"2026-W25"},
+            {~o"15D", ~o"2026-W25", ~o"2026-06-15"},
+            {~o"15D", ~o"2026Y25W1K", ~o"2026-06-15"},
+            {~o"4M", ~o"2026-25", ~o"2026-04"},
+            {~o"6M", ~o"2026-25", ~o"2026-06-01/2026-06-20"}
+          ] do
+        assert same_time?(Tempo.to_interval!(asked, within: window), named)
+        assert same_time?(Tempo.intersection!(window, asked), named)
+      end
+    end
+
+    test "is that part where it is written as one value (decision 136)" do
+      assert same_time?(~o"2026Y2q15D", ~o"2026-04-15")
+      assert same_time?(Tempo.to_interval!(~o"2q15D", within: ~o"2026"), ~o"2026-04-15")
+    end
+
+    test "is taken from the window by a difference" do
+      assert same_time?(Tempo.difference!(~o"2026Y2q", ~o"5M"), ~o"{2026-04,2026-06}")
+    end
+  end
+
+  describe "a day of the week in a window whose weeks begin on another day" do
+    test "is the day it is in its own weeks (decision 122)" do
+      for window <- [
+            ~o"2027-04[u-fw=sun]",
+            ~o"2027Y2q[u-fw=sun]",
+            ~o"5786-04[u-ca=hebrew]",
+            ~o"5786Y2q[u-ca=hebrew]"
+          ] do
+        assert ["Monday"] == weekdays(Tempo.to_interval!(~o"1K", within: window))
+        assert ["Monday"] == weekdays(Tempo.intersection!(window, ~o"1K"))
+        assert ["Monday"] == weekdays(Tempo.select!(window, ~o"1K"))
+      end
+
+      assert ["Sunday"] == weekdays(Tempo.to_interval!(~o"1K[u-fw=sun]", within: ~o"2027-04"))
+    end
+
+    test "is that day in a recurrence or a selection placed there" do
+      for monday <- [~o"R/../P1W/FL1KN", ~o"L1K1IN"],
+          window <- [~o"5786-04[u-ca=hebrew]", ~o"5786Y2q[u-ca=hebrew]"] do
+        assert ["Monday"] == weekdays(Tempo.to_interval!(monday, within: window))
+      end
+    end
+  end
+
+  # What a value with no year names in a window is what a selection finds in
+  # the years about it, cut to the window; a selection in the window is
+  # those that are whole there; and a set operation takes the same time. The
+  # weeks asked of one whole month are that month's, and not the year's.
+  describe "a window, a selection and a set operation" do
+    test "name the same time for the same value" do
+      for window <- @windows, asked <- @asked do
+        {:ok, about} = Tempo.select(looked_in(window, asked), asked)
+        {:ok, expected} = Tempo.intersection(about, window)
+        {:ok, placed} = Tempo.to_interval(asked, within: window)
+        {:ok, met} = Tempo.intersection(window, asked)
+        {:ok, less} = Tempo.difference(window, asked)
+        {:ok, selected} = Tempo.select(window, asked)
+        named = "#{inspect(asked)} in #{inspect(window)}"
+
+        assert same_time?(placed, expected), "the window differs: #{named}"
+        assert same_time?(met, expected), "the intersection differs: #{named}"
+        assert same_time?(Tempo.union!(met, less), window), "the difference differs: #{named}"
+        assert Tempo.empty?(Tempo.difference!(selected, about)), "selected more: #{named}"
+      end
+    end
+  end
+
+  defp same_time?(a, b) do
+    Tempo.empty?(Tempo.symmetric_difference!(a, b))
+  end
+
+  defp looked_in(window, asked) do
+    if Tempo.resolution(window) == :month and asked in [~o"25W", ~o"25W1K"] do
+      window
+    else
+      years_about(window)
+    end
+  end
+
+  defp years_about(%Tempo{calendar: calendar, zone: zone}) do
+    years = Interval.new!(from: Tempo.new!(year: 2025), to: Tempo.new!(year: 2028))
+    %{years | calendar: calendar, zone: zone}
+  end
+
+  defp weekdays(days) do
+    days
+    |> Tempo.members!()
+    |> Enum.map(&Calendar.strftime(Tempo.to_date!(Tempo.to_calendar!(&1, Calendar.ISO)), "%A"))
+    |> Enum.uniq()
   end
 
   defp read_back(expression) do

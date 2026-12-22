@@ -913,14 +913,14 @@ defmodule Tempo.Validate do
     |> seasons_ordered(a, b)
   end
 
-  # A season of 21 to 24 has its dates in a hemisphere, which a text does
+  # A meteorological season has its dates in a hemisphere, which a text does
   # not name, so its place is not asked for as it is read. A season of a
   # hemisphere has its dates, and is held to them.
-  defp abstract_season?(units) do
-    Season.abstract?(Keyword.get(units, :season))
+  defp meteorological_season?(units) do
+    Season.meteorological?(Keyword.get(units, :season))
   end
 
-  # Two seasons of 21 to 24 are in order by year, then by number, as EDTF
+  # Two meteorological seasons are in order by year, then by number, as EDTF
   # holds them (its corpus refuses `2012-24/2012-21`): spring, summer,
   # autumn, winter.
   defp seasons_ordered(
@@ -950,7 +950,7 @@ defmodule Tempo.Validate do
 
   # A value with one value in each unit has a place, a count from the end or a group included.
   defp position(units, %Tempo{calendar: calendar, zone: zone, shift: shift}) do
-    if Unit.concrete?(units) and not abstract_season?(units) and
+    if Unit.concrete?(units) and not meteorological_season?(units) and
          not Keyword.has_key?(units, :selection) do
       Expand.extent(units, %{calendar: calendar, zone: zone, shift: shift})
     else

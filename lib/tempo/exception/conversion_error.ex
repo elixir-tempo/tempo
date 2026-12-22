@@ -27,6 +27,7 @@ defmodule Tempo.ConversionError do
           | :repeat_rule
           | :no_such_value
           | :group
+          | :group_of_what
           | :several
           | :conditions
           | :not_an_expression
@@ -89,7 +90,7 @@ defmodule Tempo.ConversionError do
   end
 
   defp describe(:season) do
-    "is a season with no dates here: a season of 21 to 24 has them in a territory on one side of the equator (Tempo.in_territory/2), and none is walked or has dates in a calendar that is not the Gregorian"
+    "is a season with no dates here: a meteorological season (21 to 24) has its months in a territory on one side of the equator (Tempo.in_territory/2), and no season has dates in a calendar that is not the Gregorian"
   end
 
   defp describe({:season_moved, by}) do
@@ -97,7 +98,7 @@ defmodule Tempo.ConversionError do
   end
 
   defp describe({:no_hemisphere, territory}) do
-    "is a season, and #{inspect(territory)} is on no one side of the equator: give a territory that is, or write the season of a hemisphere (25 to 32)"
+    "is a season, and #{inspect(territory)} is on no one side of the equator: give a territory that is, or write an astronomical season (25 to 32)"
   end
 
   defp describe(:selection) do
@@ -118,6 +119,10 @@ defmodule Tempo.ConversionError do
 
   defp describe(:group) do
     "holds a group, which names a span of values and none to count from"
+  end
+
+  defp describe(:group_of_what) do
+    "holds a group that does not say what it is counted in: write the year, the month or the day before it"
   end
 
   defp describe(:several) do
