@@ -1615,3 +1615,29 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **How it was checked.** Sixteen intervals, each beside the same one said another way, through 69 calls of the API: 434 of 1,104 answers differed, and those that do now are a zone's change of clock, a start at 24:00 (which is the next day's), and errors that name the interval as it was written. Every public function of one or two arguments was run over them for a raise.
 
 * **State.** Built: `on_the_cycle/2`, `end_after/3`, `ends_within/4` and `past_a_turn?/3` in `Tempo.Spans`; `cut/2` in `Tempo.Algebra`; `covered/3` in `Tempo.Measure`.
+
+## 152. What a window places is in the window's calendar and zone
+
+* **Question.** `Tempo.to_interval(~o"T09", within: ~o"2026-06-15/2026-06-16[Europe/Paris]")` gave a set with no zone whose members were in Paris. It had no text (`:two_zones`) and `inspect` showed the struct. The user asked for it to be fixed. Six kinds of answer over nine windows and twenty-one expressions were each written, read back and compared, and the set's label was the least of what was wrong.
+
+* **What was wrong.** A rule with no start (`R/../P1D/FLT9HN`) was read at UTC in a zoned window, and `Tempo.intersection/2` then labelled it with the zone: nine o'clock every day was 11:00 in Paris. `T09/T10` in a window at `+02:00` ended with no shift, and was three hours. An answer of `Tempo.select/2` from a rule kept the rule's zone and calendar inside a set in the base's. A New York day held the floating days either side of it, its edges being compared at UTC. A floating date beside a time of day (`{T09,2026-06-15}`) was accepted by an intersection with a zoned operand, where the date alone is refused.
+
+* **Decision (2026-12-22, Claude's, for review).** One rule, which the engine already had for a rule beside another operand: what has no place of its own takes that of what it is beside.
+
+  * A time of day, an interval of them and a rule with no start are on the window's clock, and the set of them is in its calendar and zone.
+
+  * A window is read on the clock of what it bounds. A floating window beside a zoned expression was already; a zoned window beside dates with no zone is now, so its June is their June.
+
+  * A selection is in its base's calendar and zone, and each answer is brought there. A rule with a start and no zone, from a zoned base, is a `Tempo.FrameError`, as it is in an intersection. The other choice was to read it on the base's clock, which law 4 does for no other pair.
+
+  * A set of times and dates is on the line of its dates, and a rule written in a zone is on that zone's line, so either beside the other line is refused.
+
+* **State.** Built: `beside/2`, `window_in/2` and `floating_date?/1` in `Tempo.Spans`, `dated_members/1` in `Tempo.Algebra`, `one_set/2` in `Tempo`, `occurrences_in/3` in `Tempo.Select`.
+
+## 153. An interval selected at a reading the clock skips
+
+* **Question.** `Tempo.select(~o"2026-03-29[Europe/Paris]", ~o"T02:30/T04")` gave an interval from 02:30, a reading Paris does not show that day; a `:within` window gave nothing, as `select/2` does for `~o"T02:30"` alone. Two tests held it to the interval.
+
+* **Decision (2026-12-22, Claude's, for review).** Decision 36's rule: a reading the clock skips is no value, so an interval that starts at one is not selected. What was given could not be read back. An interval that ends at one ends where a shift lands it (decision 151), 03:30, where `select/2` wrote 02:30 and measured an hour for the hour and a half a window gave. The other choice was to begin the interval where the clock comes back, at 03:00, which keeps the hour to 04:00 that does pass; it would be the one place a selection answers a reading it was not asked for.
+
+* **State.** Built: `starts_skipped?/1` and `shown/2` in `Tempo.Spans`, and the same test of a value a window places. A day a zone leaves out whole (Pacific/Apia, 30 December 2011) is left out too.

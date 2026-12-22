@@ -82,11 +82,6 @@ defmodule Tempo.InspectTest do
       assert inspect(rule) == ~s|~o"R/2023Y9M3D/2023Y9M3D"|
     end
 
-    test "is one over an hour the zone's clock skips, which the reader refuses as a value" do
-      {:ok, selected} = Tempo.select(~o"2024-03-10[America/New_York]", ~o"T02/T04")
-      assert inspect(selected) == ~s|~o"{2024Y3M10DT2H/T4H}[America/New_York]"|
-    end
-
     test "is one whose ends are qualified differently" do
       assert inspect(~o"2026?/2026") == ~s|~o"2026Y?/2026Y"|
     end

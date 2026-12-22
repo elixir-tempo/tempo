@@ -67,6 +67,15 @@ defmodule Tempo.Spans do
     frame(first_value([from, to]))
   end
 
+  # A rule with no start has no date, and may still be written in a zone.
+  def frame(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}} = first, _, _}} = rule) do
+    if is_nil(rule.zone || first.zone || first.shift) do
+      frame(first)
+    else
+      :utc
+    end
+  end
+
   def frame(%Tempo{form: {:every, first, _bound, _rule}}) do
     frame(first)
   end
@@ -157,16 +166,24 @@ defmodule Tempo.Spans do
   end
 
   @doc """
-  A window as an expression's occurrences are looked for in it. A floating
-  window beside a zoned expression is read on that expression's clock: June
-  is the June of its zone.
+  A window as an expression's occurrences are looked for in it: on the
+  expression's own clock. A floating window beside a zoned expression is read
+  in its zone, so that June is the June of that zone, and a zoned window
+  beside an expression with a date and no zone is read as its clock shows.
   """
   @spec window_in(Tempo.t() | nil, Tempo.t()) :: Tempo.t() | nil
   def window_in(%Tempo{} = window, %Tempo{} = expression) do
-    if frame(window) == :floating and frame(expression) == :utc do
-      on_clock(window, clock_of(expression))
-    else
-      window
+    window_frame = frame(window)
+
+    cond do
+      window_frame == :floating and frame(expression) == :utc ->
+        on_clock(window, clock_of(expression))
+
+      window_frame == :utc and floating_date?(expression) ->
+        on_clock(window, {nil, nil})
+
+      true ->
+        window
     end
   end
 
@@ -181,9 +198,79 @@ defmodule Tempo.Spans do
     end
   end
 
+  @doc """
+  A rule with no start (`R/../P1D/F…`) on the clock of the window it is
+  placed by: it has no place of its own, and takes that of what it is beside,
+  as a time of day does. Any other expression is as it was.
+  """
+  @spec beside(Tempo.t(), Tempo.t() | nil) :: Tempo.t()
+  def beside(%Tempo{form: {:every, first, _bound, _rule}} = rule, %Tempo{} = window) do
+    if startless?(first) and clock_of(rule) == {nil, nil} and frame(window) == :utc do
+      on_clock(rule, clock_of(window))
+    else
+      rule
+    end
+  end
+
+  def beside(expression, _window) do
+    expression
+  end
+
+  # The first repeat of a rule with no start: open, or from every year, or
+  # from years left out alone.
+  defp startless?(%Tempo{form: {:span, :open, %Duration{}}}) do
+    true
+  end
+
+  defp startless?(%Tempo{form: {:span, %Tempo{} = domain, %Duration{}}}) do
+    Exclusions.only_exclusions?(domain) or Exclusions.every_year?(domain)
+  end
+
+  defp startless?(_first) do
+    false
+  end
+
+  @doc "Whether an expression has a date of its own and no zone to read it in."
+  @spec floating_date?(term()) :: boolean()
+  def floating_date?(%Tempo{form: {:value, []}}) do
+    false
+  end
+
+  def floating_date?(%Tempo{form: {:value, _units}} = value) do
+    frame(value) == :floating
+  end
+
+  def floating_date?(%Tempo{form: {:span, from, to}}) do
+    floating_date?(first_value([from, to]))
+  end
+
+  def floating_date?(%Tempo{form: {:every, first, _bound, _rule}}) do
+    floating_date?(first)
+  end
+
+  def floating_date?(%Tempo{form: {:when, member, _conditions}}) do
+    floating_date?(member)
+  end
+
+  def floating_date?(%Tempo{form: {_all_or_one, members}}) when is_list(members) do
+    Enum.any?(members, &floating_date?/1)
+  end
+
+  # A set read from a stream is on the line its first member is.
+  def floating_date?(%Tempo{form: {_all_or_one, members}}) do
+    members
+    |> Enum.take(1)
+    |> Enum.any?(&floating_date?/1)
+  end
+
+  # An exclusion places nothing, and a duration has no place.
+  def floating_date?(_exclusion_or_duration) do
+    false
+  end
+
   # The zone, or with none the shift, an expression's readings are placed by.
   defp clock_of(%Tempo{form: {:every, first, _bound, _rule}, zone: zone}) do
-    {zone || first.zone, frame_of(first).shift}
+    {zone || first.zone, frame_of(first).shift || first.shift}
   end
 
   defp clock_of(%Tempo{form: {:all, [%Tempo{} = first | _]}, zone: nil}) do
@@ -194,28 +281,57 @@ defmodule Tempo.Spans do
     {zone, frame_of(expression).shift}
   end
 
-  defp on_clock(window, {nil, nil}) do
-    window
-  end
-
+  # An expression with its readings those of a clock: of a zone, of a shift
+  # with no zone, or of neither.
   defp on_clock(%Tempo{form: {:value, _}} = value, {nil, shift}) do
-    %{value | shift: shift}
+    %{value | zone: nil, shift: shift}
   end
 
   defp on_clock(%Tempo{form: {:value, _}} = value, {zone, _shift}) do
-    %{value | zone: zone}
+    %{value | zone: zone, shift: nil}
+  end
+
+  # A rule with no start has no value to carry its shift, and its first
+  # repeat does.
+  defp on_clock(%Tempo{form: {:span, :open, %Duration{}}} = first, {zone, shift}) do
+    %{on_clock(%{first | form: {:value, []}}, {zone, shift}) | form: first.form}
   end
 
   defp on_clock(%Tempo{form: {:span, from, to}} = span, {zone, _shift} = clock) do
-    %{span | zone: zone, form: {:span, end_on_clock(from, clock), end_on_clock(to, clock)}}
+    %{
+      span
+      | zone: zone,
+        shift: nil,
+        form: {:span, end_on_clock(from, clock), end_on_clock(to, clock)}
+    }
   end
 
-  defp on_clock(window, _clock) do
-    window
+  defp on_clock(%Tempo{form: {:every, first, bound, rule}} = recurrence, {zone, _} = clock) do
+    %{
+      recurrence
+      | zone: zone,
+        form: {:every, end_on_clock(first, clock), end_on_clock(bound, clock), rule}
+    }
+  end
+
+  defp on_clock(%Tempo{form: {:when, member, conditions}} = expression, {zone, _} = clock) do
+    %{expression | zone: zone, form: {:when, end_on_clock(member, clock), conditions}}
+  end
+
+  defp on_clock(%Tempo{form: {kind, members}} = set, {zone, _} = clock) when is_list(members) do
+    %{set | zone: zone, form: {kind, Enum.map(members, &end_on_clock(&1, clock))}}
+  end
+
+  defp on_clock(%Tempo{form: {kind, members}} = set, {zone, _} = clock) do
+    %{set | zone: zone, form: {kind, Stream.map(members, &end_on_clock(&1, clock))}}
   end
 
   defp end_on_clock(%Tempo{} = value, clock) do
     on_clock(value, clock)
+  end
+
+  defp end_on_clock({:except, member}, clock) do
+    {:except, end_on_clock(member, clock)}
   end
 
   defp end_on_clock(other, _clock) do
@@ -619,8 +735,9 @@ defmodule Tempo.Spans do
     end
   end
 
-  def placed(%Tempo{form: {:every, first, bound, rule}} = recurrence, options) do
+  def placed(%Tempo{form: {:every, _, _, _}} = recurrence, options) do
     options = windowed_for(options, recurrence)
+    %Tempo{form: {:every, first, bound, rule}} = recurrence = beside(recurrence, options[:within])
 
     if is_nil(rule) do
       Recurrence.occurrences(first, bound, recurrence, options)
@@ -632,6 +749,8 @@ defmodule Tempo.Spans do
   # A set read from a stream gives its members' spans as they are asked for.
   # Its members are in order of start, so a window stops the reading.
   def placed(%Tempo{form: {:all, members}} = set, options) when not is_list(members) do
+    options = windowed_for(options, set)
+
     stream =
       members
       |> Stream.flat_map(&member_stream(&1, options))
@@ -641,17 +760,19 @@ defmodule Tempo.Spans do
   end
 
   def placed(%Tempo{form: {:all, members}} = set, options) do
+    options = windowed_for(options, set)
+
     case Enum.split_with(members, &match?({:except, _}, &1)) do
       {[], members} ->
         members
         |> member_spans(options)
-        |> overlapping(set, options)
+        |> overlapping(options)
         |> beneath(set)
 
       {excluded, members} ->
         set
         |> Exclusions.excluded_spans(members, Enum.map(excluded, &elem(&1, 1)), options)
-        |> overlapping(set, options)
+        |> overlapping(options)
         |> beneath(set)
     end
   end
@@ -829,7 +950,13 @@ defmodule Tempo.Spans do
   end
 
   defp stretched({from, reached}, like) when is_integer(from) and reached > from do
-    moment = %Tempo{form: {:value, @moment}, calendar: like.calendar, zone: like.zone}
+    moment = %Tempo{
+      form: {:value, @moment},
+      calendar: like.calendar,
+      zone: like.zone,
+      shift: frame_of(like).shift
+    }
+
     from = at_position(from, moment, :start, like.calendar, like.zone)
     to = at_position(reached, moment, :end, like.calendar, like.zone)
     [%Tempo{form: {:span, from, to}, calendar: like.calendar, zone: like.zone}]
@@ -899,6 +1026,54 @@ defmodule Tempo.Spans do
       [whole]
     else
       []
+    end
+  end
+
+  @doc """
+  Whether an expression starts at a reading its zone's clock never shows: a
+  time in the hour a change leaves out, or a day one leaves out whole.
+  """
+  @spec starts_skipped?(Tempo.t() | Duration.t() | :open) :: boolean()
+  def starts_skipped?(%Tempo{form: {:span, %Tempo{} = from, _to}}) do
+    starts_skipped?(from)
+  end
+
+  def starts_skipped?(%Tempo{form: {:value, _}, zone: %Zone{} = zone, shift: nil} = value) do
+    case extent(%{value | zone: nil}) do
+      {:ok, {wall, _stop}} when is_integer(wall) -> skipped_at?(value, zone, wall)
+      _no_reading -> false
+    end
+  end
+
+  def starts_skipped?(_shown) do
+    false
+  end
+
+  @doc """
+  A span a selection placed, with its readings those its zone's clock shows,
+  as one placed by a window has them: none where it starts at a reading the
+  clock skips, and where it ends at one, the end a window finds.
+  """
+  @spec shown(Tempo.t(), Tempo.t()) :: [Tempo.t()]
+  def shown(%Tempo{form: {:span, from, to}} = placed, %Tempo{form: {:span, first, last}}) do
+    cond do
+      starts_skipped?(placed) -> []
+      not starts_skipped?(to) -> [placed]
+      true -> placed_from(placed, from, end_after(last, from, first))
+    end
+  end
+
+  # A month or a week is not left out with its first day.
+  defp skipped_at?(%Tempo{form: {:value, units}} = value, zone, wall) do
+    cond do
+      clock_resolution?(value) ->
+        Zone.skipped?(zone, wall)
+
+      Unit.resolution(units) in [:day, :day_of_week, :day_of_year] ->
+        Zone.day_skipped?(zone, nil, Integer.floor_div(wall, @day))
+
+      true ->
+        false
     end
   end
 
@@ -1022,8 +1197,8 @@ defmodule Tempo.Spans do
   # against the others' spans, and the whole put in order of start.
   # A window keeps the members of a set that overlap it, a dated member as
   # an occurrence of a recurrence.
-  defp overlapping({:ok, spans}, set, options) do
-    case window_extents(window_in(options[:within], set)) do
+  defp overlapping({:ok, spans}, options) do
+    case window_extents(options[:within]) do
       {:ok, extents} ->
         {:ok, Stream.filter(spans, &in_extents?(&1, extents))}
 
@@ -1032,7 +1207,7 @@ defmodule Tempo.Spans do
     end
   end
 
-  defp overlapping(error, _set, _options) do
+  defp overlapping(error, _options) do
     error
   end
 
@@ -1072,7 +1247,13 @@ defmodule Tempo.Spans do
   end
 
   defp widened_window(%Tempo{calendar: calendar, zone: zone} = window, start, stop) do
-    day = %Tempo{form: {:value, [year: 2000, month: 1, day: 1]}, calendar: calendar, zone: zone}
+    day = %Tempo{
+      form: {:value, [year: 2000, month: 1, day: 1]},
+      calendar: calendar,
+      zone: zone,
+      shift: frame_of(window).shift
+    }
+
     from = at_position(start - 366 * @day, day, :start, calendar, zone)
     to = at_position(stop + 366 * @day, day, :end, calendar, zone)
     %{window | form: {:span, from, to}, metadata: %{}}
@@ -1149,7 +1330,10 @@ defmodule Tempo.Spans do
     if on_the_line?(window) do
       with {:ok, periods} <- window_periods(window),
            {:ok, spans} <- whole_spans_in(value, window, periods, options) do
-        {:ok, cut_to(spans, periods)}
+        {:ok,
+         spans
+         |> Stream.reject(&starts_skipped?(&1.span))
+         |> cut_to(periods)}
       end
     else
       placed(placed_in(value, window), options)

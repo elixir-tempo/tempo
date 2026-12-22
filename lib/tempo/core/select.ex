@@ -21,6 +21,7 @@ defmodule Tempo.Select do
     Duration,
     Event,
     Expand,
+    FrameError,
     Limit,
     Placed,
     Shift,
@@ -1254,6 +1255,7 @@ defmodule Tempo.Select do
           |> containers(unit, extent)
           |> Enum.map(&Spans.placed_in(selector, &1))
           |> Enum.filter(&starts_within?(&1, extent))
+          |> Enum.flat_map(&Spans.shown(&1, selector))
 
         {:ok, Enum.map(placed, &%{&1 | metadata: period.metadata})}
       end
@@ -1345,10 +1347,19 @@ defmodule Tempo.Select do
     {:error, not_a_selector(selector)}
   end
 
+  # A rule with a start and no zone has no place beside a period in one.
   defp occurrences_in(recurrence, period, options) do
+    if Spans.frame(period) == :utc and Spans.floating_date?(recurrence) do
+      {:error, FrameError.exception(a: period, b: recurrence, reason: :floating_and_zoned)}
+    else
+      occurrences_of(recurrence, period, options)
+    end
+  end
+
+  defp occurrences_of(recurrence, period, options) do
     with {:ok, spans} <- Spans.placed(recurrence, Keyword.put(options, :within, period)),
          {:ok, spans} <- Limit.take(spans, recurrence),
-         {:ok, extent} <- bounded_extent(period) do
+         {:ok, extent} <- bounded_extent(Spans.window_in(period, recurrence)) do
       {:ok,
        spans
        |> Enum.filter(&within?(&1, extent))

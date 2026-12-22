@@ -49,9 +49,50 @@ defmodule Tempo.SelectTest do
 
       assert [] = texts(Tempo.select(~o"2024-03-10[America/New_York]", ~o"T02"))
 
-      assert texts(Tempo.select(~o"2024-03-10[America/New_York]", ~o"T02/T04")) == [
-               "2024Y3M10DT2H/T4H[America/New_York]"
-             ]
+      for skipped <- [~o"T02/T04", ~o"T02:30/PT2H", ~o"T02:30", [~o"T02/T04"]] do
+        assert [] = texts(Tempo.select(~o"2024-03-10[America/New_York]", skipped))
+      end
+
+      assert [] = texts(Tempo.select(~o"2011-12[Pacific/Apia]", ~o"30DT9H/T10H"))
+    end
+
+    # One that ends at a skipped reading ends where a shift lands it, and
+    # reads back.
+    test "ends an interval at a skipped reading as a window does" do
+      day = ~o"2024-03-10[America/New_York]"
+
+      for {interval, expected} <- [
+            {~o"T01/T02:30", ~o"{2024-03-10T01/T03:30}[America/New_York]"},
+            {~o"T01/T02", ~o"{2024-03-10T01/T03}[America/New_York]"}
+          ] do
+        assert {:ok, selected} = Tempo.select(day, interval)
+        assert Tempo.equal?(selected, expected)
+        assert Tempo.equal?(selected, Tempo.to_interval!(interval, within: day))
+        assert {:ok, ^selected} = Tempo.from_iso8601(Tempo.to_iso8601!(selected))
+      end
+    end
+
+    # Decision 152: what is selected is in the calendar and the zone of what
+    # it is selected from.
+    test "answers in the base's calendar and zone" do
+      nine = ~o"R/../P1D/FLT9HN"
+
+      assert Tempo.select(~o"2026-06-15[Europe/Paris]", nine) ==
+               {:ok, ~o"{2026-06-15T09/T10}[Europe/Paris]"}
+
+      assert Tempo.select(~o"5786Y7M1D[u-ca=hebrew]", nine) ==
+               {:ok, ~o"{5786Y7M1DT9H/T10H}[u-ca=hebrew]"}
+
+      assert {:ok, ours} =
+               Tempo.select(~o"2026-06-15[Europe/Paris]", ~o"R/2026-06-15T09Z/P1D/FLT9HN")
+
+      assert Tempo.equal?(ours, ~o"{2026-06-15T11/T12}[Europe/Paris]")
+      assert {:ok, ^ours} = Tempo.from_iso8601(Tempo.to_iso8601!(ours))
+
+      for base <- [~o"2026-06-15[Europe/Paris]", ~o"2026-06-15T00Z/2026-06-16T00Z"] do
+        assert {:error, %Tempo.FrameError{reason: :floating_and_zoned}} =
+                 Tempo.select(base, ~o"R/2026-06-15T09/P1D/FLT9HN")
+      end
     end
 
     test "selects by a selection, a recurrence, a list of selectors and a function" do

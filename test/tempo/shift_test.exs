@@ -477,4 +477,22 @@ defmodule Tempo.ShiftTest do
       assert shifted(~o"2026-06-18", day: 3, skipping: weekends) == ~o"2026-06-23"
     end
   end
+
+  describe "a shift by no units" do
+    test "is the expression as it was" do
+      for expression <- [
+            ~o"2026-01-01",
+            ~o"T12",
+            ~o"2026/2027",
+            ~o"{2026,2028}Y",
+            ~o"R3/2026-01-01/P1D",
+            ~o"2026-01-01T10[Europe/Paris]"
+          ] do
+        assert Tempo.shift(expression, []) == {:ok, expression}
+      end
+
+      assert Tempo.shift!(~o"T12", []) == ~o"T12"
+      assert Tempo.shift(~o"2026-01-01", [], skipping: ~o"2026-01-02") == {:ok, ~o"2026-01-01"}
+    end
+  end
 end

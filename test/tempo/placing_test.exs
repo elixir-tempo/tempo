@@ -179,4 +179,82 @@ defmodule Tempo.PlacingTest do
       end
     end
   end
+
+  # Decision 152: what a window places is in the window's calendar and zone,
+  # and so is the set of it.
+  describe "a set placed by a :within window" do
+    test "is written, and reads back" do
+      for window <- [
+            ~o"2026-06-15/2026-06-16[Europe/Paris]",
+            ~o"{2026-06-15,2026-06-17}[Europe/Paris]",
+            ~o"2026-06-15T00+02:00/2026-06-17T00+02:00",
+            ~o"5786Y7M1D/5786Y7M2D[u-ca=hebrew]",
+            ~o"5786Y7M1D/5786Y7M2D[Asia/Jerusalem][u-ca=hebrew]"
+          ],
+          expression <- [
+            ~o"T09",
+            ~o"T09/T10",
+            ~o"PT1H/T10",
+            ~o"T{9,11}H",
+            ~o"{T09,T11/T12}",
+            ~o"R/../P1D/FLT9HN"
+          ] do
+        placed = Tempo.to_interval!(expression, within: window)
+        assert {expression, {:ok, placed}} == {expression, read_back(placed)}
+      end
+    end
+
+    test "is at the window's own times of day" do
+      paris = ~o"2026-06-15/2026-06-16[Europe/Paris]"
+      nine = ~o"{2026-06-15T09,2026-06-16T09}[Europe/Paris]"
+
+      for expression <- [~o"T09", ~o"T09/T10", ~o"R/../P1D/FLT9HN"] do
+        assert Tempo.equal?(Tempo.to_interval!(expression, within: paris), nine)
+        assert Tempo.equal?(Tempo.intersection!(paris, expression), nine)
+        assert Tempo.equal?(Tempo.intersection!(expression, expression, within: paris), nine)
+        assert Tempo.equal?(Tempo.select!(paris, expression), nine)
+      end
+
+      shifted =
+        Tempo.to_interval!(~o"T09/T10", within: ~o"2026-06-15T00+02:00/2026-06-17T00+02:00")
+
+      assert Tempo.equal?(shifted, ~o"{2026-06-15T09+02:00,2026-06-16T09+02:00}")
+    end
+
+    test "leaves out a reading the clock skips" do
+      spring = ~o"2026-03-29[Europe/Paris]"
+
+      for skipped <- [~o"T02:30", ~o"T02", ~o"T02:30/T04"] do
+        assert {:ok, placed} = Tempo.to_interval(skipped, within: spring)
+        assert Tempo.members(placed) == {:ok, []}
+      end
+    end
+  end
+
+  describe "a zoned window beside dates with no zone" do
+    test "is read as its clock shows" do
+      new_york = ~o"2026-06-15[America/New_York]"
+
+      for dated <- [~o"R/2026-06-01/P1D", ~o"{2026-06-14,2026-06-15,2026-06-16}"] do
+        assert Tempo.to_interval(dated, within: new_york) == {:ok, ~o"{2026-06-15/2026-06-15}"}
+      end
+
+      assert Tempo.to_interval(~o"{T09,2026-06-15}", within: new_york) ==
+               {:ok, ~o"{2026-06-15/2026-06-15,2026-06-15T09/T10}"}
+    end
+
+    test "is on another line in a set operation" do
+      for floating <- [~o"2026-06-15", ~o"{T09,2026-06-15}", ~o"R/2026-06-15/P1D"] do
+        assert {:error, %Tempo.FrameError{reason: :floating_and_zoned}} =
+                 Tempo.intersection(~o"2026-06-15[Europe/Paris]", floating)
+      end
+
+      assert {:error, %Tempo.FrameError{reason: :floating_and_zoned}} =
+               Tempo.intersection(~o"R/../P1D/FLT9HN[Europe/Paris]", ~o"2026-06-15")
+    end
+  end
+
+  defp read_back(expression) do
+    with {:ok, text} <- Tempo.to_iso8601(expression), do: Tempo.from_iso8601(text)
+  end
 end

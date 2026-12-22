@@ -159,6 +159,13 @@ iex> Tempo.to_interval(~o"PT12H/T09", within: ~o"2026-06-01")
 {:ok, ~o"2026Y6M1DT21H/2DT9H"}
 ```
 
+What a window places is in the window's calendar and zone (decision 152), a rule with no start as much as a time of day:
+
+```elixir
+iex> Tempo.to_interval(~o"R/../P1D/FLT9HN", within: ~o"2026-06-01/2026-06-02[Europe/Paris]")
+{:ok, ~o"{2026Y6M1DT9H,2026Y6M2DT9H}[Europe/Paris]"}
+```
+
 ### A span of one period (decision 115)
 
 **The question.** A day made an interval is the span of the day. How is it shown and written?
@@ -608,7 +615,7 @@ iex> Tempo.duration(second_showing)
 
 * Every moment the clock shows it, everywhere, so that a daily rule has two occurrences that day.
 
-**Tempo's choice.** The first. A reading the clock skips is no value. The second showing is kept only where a period holds it and not the first, as an hour of an hourly rule does, so an hourly rule still gives each hour that passes.
+**Tempo's choice.** The first. A reading the clock skips is no value, and an interval that starts at one is not selected (decision 153). The second showing is kept only where a period holds it and not the first, as an hour of an hourly rule does, so an hourly rule still gives each hour that passes.
 
 ```elixir
 iex> {:ok, half_past_one} = Tempo.selection(hour: 1, minute: 30)

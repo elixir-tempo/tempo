@@ -245,4 +245,16 @@ defmodule Tempo.BuildTest do
       assert {:error, %ArgumentError{}} = Tempo.every(~o"P1W", select: [day_of_week: :funday])
     end
   end
+
+  describe "Tempo.every/2 with an end that is no value" do
+    test "is an error that names what was given" do
+      for given <- [~o"PT1H", [], "2026-06-01", ~D[2026-06-01], 3] do
+        for options <- [[from: ~o"2026", to: given], [to: given]] do
+          assert {:error, %ArgumentError{message: message}} = Tempo.every(~o"P1D", options)
+          assert message =~ ":to is the value a recurrence ends with"
+          assert message =~ inspect(given)
+        end
+      end
+    end
+  end
 end

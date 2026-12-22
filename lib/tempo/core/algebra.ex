@@ -201,6 +201,11 @@ defmodule Tempo.Algebra do
   # window's one value, or else on each of the window's periods, as its spans
   # are (`Spans.placed/2`), which puts it on the window's line.
   defp placed(%Tempo{} = expression, %Tempo{} = window) do
+    expression =
+      expression
+      |> dated_members()
+      |> Spans.beside(window)
+
     if anchored?(expression) do
       expression
     else
@@ -212,6 +217,27 @@ defmodule Tempo.Algebra do
 
   defp placed(expression, _window) do
     expression
+  end
+
+  # A set of times of day and dates is on the line its dates are on: the
+  # window places the times, and the dates have their own place.
+  defp dated_members(%Tempo{form: {:all, [_ | _] = members}} = set) do
+    case Enum.filter(members, &dated_member?/1) do
+      [] -> set
+      dated -> %{set | form: {:all, dated}}
+    end
+  end
+
+  defp dated_members(expression) do
+    expression
+  end
+
+  defp dated_member?(%Tempo{} = member) do
+    anchored?(member) and not placeless_member?(member)
+  end
+
+  defp dated_member?(_exclusion_or_duration) do
+    false
   end
 
   defp on_the_line_of(placed, window) do
@@ -266,8 +292,9 @@ defmodule Tempo.Algebra do
     expression
   end
 
-  defp placeless?(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _bound, _rule}}) do
-    true
+  # One written in a zone is on that zone's clock, and has its place there.
+  defp placeless?(%Tempo{form: {:every, %Tempo{form: {:span, :open, _}}, _, _}} = rule) do
+    Spans.frame(rule) != :utc
   end
 
   defp placeless?(%Tempo{form: {:all, [_ | _] = members}}) do
@@ -297,6 +324,7 @@ defmodule Tempo.Algebra do
     end
   end
 
+  # What a window places is in the window's zone where it has none of its own.
   defp frame_of(placed, original) do
     frame = Spans.frame(placed)
 
@@ -312,7 +340,13 @@ defmodule Tempo.Algebra do
           nil
       end
 
-    {:ok, %{frame: frame, calendar: original.calendar, zone: original.zone, length: length}}
+    {:ok,
+     %{
+       frame: frame,
+       calendar: original.calendar,
+       zone: original.zone || placed.zone,
+       length: length
+     }}
   end
 
   # On a cycle a span that runs through the cycle's end is two for the sweep,

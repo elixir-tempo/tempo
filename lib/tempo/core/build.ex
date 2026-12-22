@@ -271,8 +271,12 @@ defmodule Tempo.Build do
     {:ok, %Tempo{form: {:span, from, cadence}, calendar: from.calendar, zone: from.zone}}
   end
 
-  defp first(_from, %Tempo{}, _cadence) do
+  defp first(from, %Tempo{}, _cadence) when not is_nil(from) do
     {:error, argument("a recurrence starts at :from or ends at :to, not both")}
+  end
+
+  defp first(_from, other, _cadence) when not is_nil(other) do
+    {:error, argument(":to is the value a recurrence ends with, not #{inspect(other)}")}
   end
 
   defp first(other, nil, _cadence) do

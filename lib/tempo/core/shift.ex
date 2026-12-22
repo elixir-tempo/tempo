@@ -70,6 +70,11 @@ defmodule Tempo.Shift do
   @spec shift(expression(), Duration.t(), atom()) :: {:ok, expression()} | {:error, Exception.t()}
   def shift(expression, by, mode \\ :compatible)
 
+  # A duration of no units is no length, and moves nothing.
+  def shift(%Tempo{} = expression, %Duration{units: []}, _mode) do
+    {:ok, expression}
+  end
+
   # A season moved by whole years is the season of another year. It has no
   # other move that is a season: a month on from a season is no season.
   def shift(
@@ -869,6 +874,12 @@ defmodule Tempo.Shift do
   """
   @spec skipping(expression(), Duration.t(), expression()) ::
           {:ok, expression()} | {:error, Exception.t()}
+  def skipping(expression, by, busy)
+
+  def skipping(%Tempo{} = expression, %Duration{units: []}, %Tempo{}) do
+    {:ok, expression}
+  end
+
   # A busy set with no end is read only as far as the shift can reach.
   def skipping(
         %Tempo{form: {:value, units}} = value,

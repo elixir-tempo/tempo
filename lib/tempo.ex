@@ -1240,7 +1240,7 @@ defmodule Tempo do
     with {:ok, spans} <- Spans.spans(expression, options) do
       case Enum.to_list(spans) do
         [span] -> {:ok, span}
-        spans -> {:ok, set_of(spans, expression)}
+        spans -> one_set(spans, expression)
       end
     end
   end
@@ -1248,7 +1248,7 @@ defmodule Tempo do
   defp plural_interval(expression, options) do
     with {:ok, spans} <- Spans.spans(expression, options),
          {:ok, spans} <- bounded(spans, expression) do
-      {:ok, set_of(spans, expression)}
+      one_set(spans, expression)
     end
   end
 
@@ -1263,6 +1263,53 @@ defmodule Tempo do
       zone: expression.zone,
       metadata: expression.metadata
     }
+  end
+
+  # The answers an expression has, as one set in one calendar and one zone:
+  # the expression's own, or those of the window that placed it where it has
+  # no year.
+  defp one_set(spans, %__MODULE__{calendar: calendar, zone: zone} = expression)
+       when is_list(spans) do
+    if Enum.all?(spans, &(&1.calendar == calendar and &1.zone == zone)) do
+      {:ok, set_of(spans, expression)}
+    else
+      Algebra.gathered(spans,
+        calendar: set_calendar(spans, expression),
+        zone: zone,
+        metadata: expression.metadata
+      )
+    end
+  end
+
+  # A set with no end brings each answer to its calendar and zone as it is
+  # asked for.
+  defp one_set(spans, expression) do
+    frame = %{calendar: expression.calendar, zone: expression.zone}
+
+    {:ok,
+     %__MODULE__{
+       form: {:all, Stream.map(spans, &Algebra.brought!(&1, frame))},
+       calendar: expression.calendar,
+       zone: expression.zone,
+       metadata: expression.metadata
+     }}
+  end
+
+  defp set_calendar(spans, %__MODULE__{calendar: calendar} = expression) do
+    if match?({:cycle, _}, Spans.frame(expression)) and
+         not Enum.any?(spans, &(&1.calendar == calendar)) do
+      first_calendar(spans, calendar)
+    else
+      calendar
+    end
+  end
+
+  defp first_calendar([%__MODULE__{calendar: calendar} | _], _none) do
+    calendar
+  end
+
+  defp first_calendar([], calendar) do
+    calendar
   end
 
   @doc """
@@ -4887,7 +4934,7 @@ defmodule Tempo do
          :ok <- locale_with_territory(options),
          {:ok, selector} <- selector(selector),
          {:ok, values} <- Select.select(base, selector, options) do
-      {:ok, set_of(values, base)}
+      one_set(values, base)
     end
   end
 

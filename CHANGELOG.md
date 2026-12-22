@@ -68,6 +68,14 @@
 
 * A length before an end with no year (`~o"PT12H/T09"`) is placed by a `:within` window, selects, walks and compares as `~o"T21/T09"` does, and one of more than a turn (`~o"T09/PT25H"`) keeps its length (decision 151).
 
+* A set a `:within` window places is in the window's calendar and zone, so it is written and read back; a rule with no start (`R/../P1D/FLT9HN`) is at nine in a Paris window, where it was at nine UTC (decision 152).
+
+* A zoned window beside dates with no zone is read as its clock shows, and `Tempo.select/2` answers in its base's calendar and zone, a dated rule with no zone beside a zoned base being a `Tempo.FrameError` (decision 152).
+
+* `Tempo.select/2` leaves out an interval that starts at a reading the clock skips, and ends one that ends at such a reading where a shift lands it, as a `:within` window does (decision 153).
+
+* `Tempo.shift/2` by no units (`[]`) is the expression as it was, and `Tempo.every/2` and `Tempo.Builder.ending/2` return an error for an end that is not a value, where each raised.
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).

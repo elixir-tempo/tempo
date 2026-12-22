@@ -6,6 +6,8 @@ defmodule Tempo.BuilderTest do
   # through the steps after it.
 
   import Tempo.Sigils
+
+  alias Tempo.Builder
   import Tempo.Builder
 
   alias Tempo.{Interval, IntervalSet, RRule}
@@ -753,6 +755,14 @@ defmodule Tempo.BuilderTest do
 
       assert {:error, %Tempo.ConversionError{reason: :not_an_expression}} =
                on(~D[2026-06-01], :monday)
+    end
+  end
+
+  describe "ending/2 given no value" do
+    test "is an error" do
+      for given <- [~o"PT1H", [], "2026-06-01", 3] do
+        assert {:error, %ArgumentError{}} = Builder.ending(~o"R3/2026-01-01/P1D", given)
+      end
     end
   end
 end
