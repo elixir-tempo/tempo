@@ -642,6 +642,31 @@ defmodule Tempo.Build do
   # ── A value's shapes ──────────────────────────────────────────────────
 
   @doc """
+  A value with the hour or the minute it leaves out, which is zero
+  (`Tempo.Unit.zeros_filled/1`). A mark on every unit written is on the
+  whole value, and so on a zero it leaves out.
+  """
+  @spec zeros_filled(Tempo.t()) :: Tempo.t()
+  def zeros_filled(%Tempo{form: {:value, units}, qualifications: marks} = value) do
+    filled = Unit.zeros_filled(units)
+    %{value | form: {:value, filled}, qualifications: marked_whole(marks, units, filled)}
+  end
+
+  defp marked_whole(marks, units, filled) when is_map(marks) and length(filled) > length(units) do
+    case Enum.uniq_by(units, fn {unit, _held} -> marks[unit] end) do
+      [{unit, _held}] when is_map_key(marks, unit) ->
+        Map.new(filled, fn {filled_unit, _held} -> {filled_unit, marks[unit]} end)
+
+      _marked_in_part ->
+        marks
+    end
+  end
+
+  defp marked_whole(marks, _units, _filled) do
+    marks
+  end
+
+  @doc """
   A value marked as ISO 8601-2's `?` and `~` mark one: every unit it has
   where `units` is `:all`, as a mark after the value does, or the units
   named, as a mark on each does. A unit marked both ways is `:both` (`%`).
@@ -751,7 +776,7 @@ defmodule Tempo.Build do
   @spec unspecifying(Tempo.t(), Tempo.unit()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
   def unspecifying(%Tempo{form: {:value, units}} = value, unit) when is_atom(unit) do
     with {:ok, units} <- Unit.ordered(units ++ [{unit, :any}]),
-         do: Validate.run(%{value | form: {:value, units}})
+         do: Validate.run(zeros_filled(%{value | form: {:value, units}}))
   end
 
   def unspecifying(%Tempo{form: {kind, members}} = set, unit)

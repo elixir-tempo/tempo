@@ -56,6 +56,10 @@
 
 * A week with a time of day (`~o"R/2026-01-05/P1Y/FL10WT10HN"`) lost the time, an hourly rule of a day of the year gave one hour of it, and a selection of over 10,000 values was cut to that many (decision 146).
 
+* `Tempo.RRule.parse/2` of a rule that steps by less than its start's unit steps by it: `FREQ=HOURLY` from `~o"2026-01-05"` is each hour from midnight, where it was each day, and likewise with a `:duration` (decision 147).
+
+* An hour or a minute left out of a value is zero, as ISO 8601-2 §7.10 has it: `~o"2018Y8M8DT30M"` is half past midnight, `~o"2018Y8M8DT0H30M"`, where it was half past every hour (decision 148).
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).

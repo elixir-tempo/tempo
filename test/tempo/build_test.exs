@@ -14,6 +14,25 @@ defmodule Tempo.BuildTest do
      quote(do: Tempo.every(~o"P1D", from: ~o"2026-01-01T00:30+02:00", until: ~o"2026-01-05"))},
     {"2026Y34M1M5D", quote(do: Tempo.new(year: 2026, quarter: 2, month: 1, day: 5))},
     {"2026Y34M50D", quote(do: Tempo.new(year: 2026, quarter: 2, day: 50))},
+    {"2026Y1M5DT30M", quote(do: Tempo.new(year: 2026, month: 1, day: 5, minute: 30))},
+    {"T10H30S", quote(do: Tempo.new(hour: 10, second: 30))},
+    {"T30M", quote(do: Tempo.new(minute: 30))},
+    {"2026Y1M5DT30M?",
+     quote(
+       do:
+         Tempo.new(
+           year: 2026,
+           month: 1,
+           day: 5,
+           minute: 30,
+           qualifications: %{
+             year: :uncertain,
+             month: :uncertain,
+             day: :uncertain,
+             minute: :uncertain
+           }
+         )
+     )},
     {"2026Y2G3MU1M", quote(do: Tempo.new(year: 2026, group: {2, [month: 3]}, month: 1))},
     {"R/2025-01-01/P1M/FL1K2IN",
      quote(do: Tempo.every(~o"P1M", from: ~o"2025-01-01", select: [day_of_week: 1, instance: 2]))},

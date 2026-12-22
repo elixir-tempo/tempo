@@ -648,7 +648,8 @@ defmodule Tempo do
   # ── Construction ──────────────────────────────────────────────────────
 
   @doc """
-  Builds a value from its units.
+  Builds a value from its units. An hour or a minute left out above a finer
+  unit is zero, as it is in text: a day and a minute are in its first hour.
 
   ### Arguments
 
@@ -774,6 +775,7 @@ defmodule Tempo do
       }
 
       value
+      |> Build.zeros_filled()
       |> Offset.resolved(offset)
       |> Disambiguation.resolved(disambiguation)
       |> resolved_validated()

@@ -785,4 +785,73 @@ defmodule Tempo.RRuleTest do
       assert IntervalSet.map(set, &Interval.from/1) == [~o"2026-06-30T10:00"]
     end
   end
+
+  describe "a rule that steps by less than the unit of its start" do
+    # An occurrence is written to the unit its start is, so an hourly rule
+    # from a date was once a day.
+    test "begins in the first of its periods" do
+      for {rule, from, starts} <- [
+            {"FREQ=HOURLY;COUNT=3", ~o"2026-01-05",
+             [~o"2026-01-05T00", ~o"2026-01-05T01", ~o"2026-01-05T02"]},
+            {"FREQ=HOURLY;INTERVAL=2;COUNT=3", ~o"2026-01-05",
+             [~o"2026-01-05T00", ~o"2026-01-05T02", ~o"2026-01-05T04"]},
+            {"FREQ=MINUTELY;COUNT=2", ~o"2026-01-05",
+             [~o"2026-01-05T00:00", ~o"2026-01-05T00:01"]},
+            {"FREQ=MINUTELY;INTERVAL=15;COUNT=2", ~o"2026-01-05T09",
+             [~o"2026-01-05T09:00", ~o"2026-01-05T09:15"]},
+            {"FREQ=HOURLY;COUNT=2", ~o"2026-01-05[Europe/Paris]",
+             [~o"2026-01-05T00[Europe/Paris]", ~o"2026-01-05T01[Europe/Paris]"]},
+            {"FREQ=DAILY;COUNT=2", ~o"2026-01", [~o"2026-01-01", ~o"2026-01-02"]},
+            {"FREQ=DAILY;COUNT=2", ~o"2026-W02", [~o"2026-01-05", ~o"2026-01-06"]},
+            {"FREQ=MONTHLY;COUNT=2", ~o"2026", [~o"2026-01", ~o"2026-02"]},
+            {"FREQ=WEEKLY;COUNT=2", ~o"2026-01", [~o"2026-01-01", ~o"2026-01-08"]}
+          ] do
+        occurrences = first_instants(RRule.parse!(rule, from: from))
+        assert {rule, from, occurrences} == {rule, from, Enum.map(starts, &first_instant/1)}
+      end
+    end
+
+    test "that is a whole number of its start's unit keeps its start as written" do
+      assert [first, second] =
+               members(RRule.parse!("FREQ=DAILY;COUNT=2", from: ~o"2026-01-05"))
+
+      assert Tempo.equal?(first, ~o"2026-01-05")
+      assert Tempo.equal?(second, ~o"2026-01-06")
+    end
+  end
+
+  describe "a rule given a duration" do
+    # An hourly rule was once a day, and one of Mondays once a Monday.
+    test "starts when it does with none" do
+      for frequency <- ["DAILY", "HOURLY", "MINUTELY"],
+          part <- ["", ";INTERVAL=2", ";BYDAY=MO", ";BYMONTH=1,3", ";BYMONTHDAY=5,6", ";BYHOUR=9"],
+          from <- [~o"2026-01-05", ~o"2026-01-05T09", ~o"2026-01-05T09:15"] do
+        rule = "FREQ=#{frequency}#{part};COUNT=4"
+        alone = RRule.parse!(rule, from: from)
+        lasting = RRule.parse!(rule, from: from, duration: ~o"PT5M")
+
+        assert {rule, from, first_instants(lasting)} == {rule, from, first_instants(alone)}
+      end
+    end
+
+    test "is that long at each step of an hourly rule" do
+      rule = RRule.parse!("FREQ=HOURLY;COUNT=2", from: ~o"2026-01-05T09", duration: ~o"PT30M")
+
+      assert members(rule) == [
+               ~o"2026Y1M5DT9H/T9H30M",
+               ~o"2026Y1M5DT10H/T10H30M"
+             ]
+    end
+  end
+
+  defp members(recurrence) do
+    {:ok, members} = Tempo.members(recurrence)
+    Enum.to_list(members)
+  end
+
+  defp first_instant(value) do
+    {:ok, interval} = Tempo.to_interval(value)
+    {:ok, {first, _last}} = Interval.instants(interval)
+    first
+  end
 end

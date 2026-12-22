@@ -27,7 +27,7 @@ defmodule Tempo.RRule do
   alias Tempo.Build
   alias Tempo.Calendar, as: Calendars
   alias Tempo.{ConversionError, Duration, Options, Recurrence, Scale, Spans, Unit, Validate}
-  alias Tempo.{Walk, Zone}
+  alias Tempo.{Shift, Walk, Zone}
 
   @skips %{"OMIT" => :omit, "BACKWARD" => :backward, "FORWARD" => :forward}
   @weekdays %{"MO" => 1, "TU" => 2, "WE" => 3, "TH" => 4, "FR" => 5, "SA" => 6, "SU" => 7}
@@ -110,9 +110,10 @@ defmodule Tempo.RRule do
 
   ### Options
 
-  * `:from` is the recurrence's start (`DTSTART`), a `t:Tempo.t/0`. Without
-    one the recurrence has an open start, which writes back to text but
-    gives no occurrences.
+  * `:from` is the recurrence's start (`DTSTART`), a `t:Tempo.t/0`. One
+    wider than the rule's step begins in the first of its steps: an hourly
+    rule from a date begins at midnight. Without one the recurrence has an
+    open start, which writes back to text but gives no occurrences.
 
   * `:duration` is each occurrence's length, a `t:Tempo.Duration.t/0`
     (iCalendar's `DURATION`, or `DTEND` less `DTSTART`); without one an
@@ -536,7 +537,7 @@ defmodule Tempo.RRule do
     bound = bound(rule)
 
     with {:ok, parts} <- parts,
-         {:ok, first} <- first_span(from, cadence),
+         {:ok, first} <- first_span(first_step(from, cadence, parts), cadence),
          {:ok, bound} <- Build.bound_in_frame(bound, first) do
       recurrence = %Tempo{
         form: {:every, first, bound, in_calendar(parts, first.calendar, rule)},
@@ -637,6 +638,53 @@ defmodule Tempo.RRule do
 
   defp each_day(held, _numbered) do
     held
+  end
+
+  # A rule counts from an exact start, and an occurrence is written to the
+  # unit its start is: an hourly rule from a date begins in its first hour,
+  # and a daily one from a month on its first day. One that selects is
+  # begun in the first of its periods as it is walked.
+  defp first_step(%Tempo{form: {:value, _}} = from, %Duration{units: [step]}, parts) do
+    if selects?(parts) or whole_step?(step, resolution(from), from) do
+      from
+    else
+      first_of(from, step_unit(step, resolution(from)))
+    end
+  end
+
+  defp first_step(from, _cadence, _parts) do
+    from
+  end
+
+  defp selects?(selection: [], window: _length) do
+    false
+  end
+
+  defp selects?(parts) do
+    not is_nil(parts)
+  end
+
+  # Weeks are counted from a day, and so are months and years from a week.
+  defp step_unit({unit, _n}, resolution) when unit == :week or resolution == :week do
+    if Unit.clock?(unit) do
+      unit
+    else
+      :day
+    end
+  end
+
+  defp step_unit({unit, _n}, _resolution) do
+    unit
+  end
+
+  defp first_of(from, unit) do
+    case Spans.extent(from) do
+      {:ok, {start, _stop}} when is_integer(start) ->
+        %{from | form: {:value, Shift.period_units(start, unit, Spans.frame_of(from))}}
+
+      _no_place ->
+        from
+    end
   end
 
   defp first_span(nil, cadence) do

@@ -272,12 +272,12 @@ A set holds expressions of different precisions (§6.1 Example 2) and durations 
 
 ```abnf
 dateE           = yearE [monthE [dayE]] / yearE dayoE / yearE [weekE [daykE]] / decE / centE   ; §7.2, §7.8, §7.9, with reduced precision (§7.13)
-timeE           = "T" [hourE] [minE] [secE]                  ; §7.3: T23H20M50S, T23H20M, T30M (hour omitted as zero, §7.10)
+timeE           = "T" [hourE] [minE] [secE]                  ; §7.3: T23H20M50S, T23H20M, T30M
 shiftE          = "Z" [["-"] [hourE] [minE] [secE]]          ; §7.4: Z, Z-5H, Z8H, Z7H33M14S
 datetimeE       = dateE [timeE] [shiftE] / timeE [shiftE] / dateE shiftE   ; §7.5 to §7.7: 1985Y4M12DT23H20M30SZ8H, 1985Y4M12DZ-5H
 ```
 
-A zero-valued component of higher order than the lowest written may be omitted (§7.10): `T30M0S` is 00:30:00 at second precision. The lowest written component is the precision (§7.11). A fraction may follow the hour, the minute or the second (§7.12). Tempo writes every value in this form: `2026Y6M15DT10H30M`.
+A zero-valued component of higher order than the lowest written may be omitted (§7.10): `2018Y8M8DT30M0S` is 00:30:00 at second precision, and Tempo writes it `2018Y8M8DT0H30M0S`. A minute with nothing coarser written (`T30M`) is kept as written, so that `Tempo.select/2` can ask it of any hour. The lowest written component is the precision (§7.11). A fraction may follow the hour, the minute or the second (§7.12). Tempo writes every value in this form: `2026Y6M15DT10H30M`.
 
 ```abnf
 duration-unitsE = [yearE] [monthE] [weekE] [dayE] ["T" [hourE] [minE] [secE]]   ; §11.2, higher order first; weeks beside other units (§11.3.2 Example 3)

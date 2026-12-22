@@ -1040,6 +1040,27 @@ iex> Tempo.to_date(thanksgiving)
 
 ## Building expressions
 
+### An hour or a minute left out of a value (decision 148)
+
+**The question.** `2018Y8M8DT30M` names a day and a minute and no hour. Which hour is it?
+
+**The alternatives.**
+
+* Every hour, so that it is twenty-four values, as the same minute is in a selection.
+
+* Midnight's, the hour left out being zero.
+
+**The choice.** Midnight's, in a value with something coarser written. A selection's minute is of each hour, and a minute alone (`T30M`) is of whatever it is asked of.
+
+```elixir
+iex> ~o"2018Y8M8DT30M"
+~o"2018Y8M8DT0H30M"
+iex> Tempo.select(~o"2026-06-15T14", ~o"T30M")
+{:ok, ~o"{2026Y6M15DT14H30M}"}
+```
+
+**Why.** ISO 8601-2 §7.10 reads a component left out of a written date and time as zero where it can be, with this expression as its example. Its rules for a selection (§12) count minutes in an hour, whichever hour that is.
+
 ### How a built expression composes (decisions 45, 46 and 47)
 
 **The question.** Each builder made a whole expression in one call from keyword parts: `Tempo.every/2` took the cadence, the start, the end and the selection at once. How does an expression said a piece at a time, every week, on Mondays, at nine, from June, ten times, get built?

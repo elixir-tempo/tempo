@@ -107,4 +107,59 @@ defmodule Tempo.Reader.WrittenFormsTest do
                Tempo.from_iso8601("2026-06-15[u-ca=klingon]")
     end
   end
+
+  describe "an hour or a minute left out above a finer unit" do
+    # ISO 8601-2 §7.10: a component of a higher order than the lowest
+    # written, left out, is zero where it can be.
+    test "is zero in a value with a coarser unit written" do
+      for {text, written} <- [
+            {"2018Y8M8DT30M0SZ", "2018Y8M8DT0H30M0SZ"},
+            {"1985Y4M15DT15H10S", "1985Y4M15DT15H0M10S"},
+            {"2018Y8M8DT30M", "2018Y8M8DT0H30M"},
+            {"2018Y8M8DT0S", "2018Y8M8DT0H0M0S"},
+            {"2018Y8M8DT{0,30}M", "2018Y8M8DT0H{0,30}M"},
+            {"2018Y8M8DTX5M", "2018Y8M8DT0HX5M"},
+            {"2018Y40OT30M", "2018Y40OT0H30M"},
+            {"2018Y2W1KT30M", "2018Y2W1KT0H30M"},
+            {"8M8DT30M", "8M8DT0H30M"},
+            {"T10H30S", "T10H0M30S"},
+            {"2018Y8M8DT30M?", "2018Y8M8DT0H30M?"},
+            {"2018Y8M8DT30?M", "2018Y8M8DT0H30?M"},
+            {"{2018Y8M8DT30M,2018Y8M9DT45M}", "{2018Y8M8DT0H30M,2018Y8M9DT0H45M}"},
+            {"R3/2018Y8M8DT30M/P1D", "R3/2018Y8M8DT0H30M/P1D"}
+          ] do
+        assert {:ok, value} = Tempo.from_iso8601(text)
+        assert {text, Tempo.to_iso8601(value)} == {text, {:ok, written}}
+        assert {text, Tempo.from_iso8601(written)} == {text, {:ok, value}}
+      end
+    end
+
+    test "is one value, not one in each hour" do
+      {:ok, value} = Tempo.from_iso8601("2018Y8M8DT30M")
+      {:ok, exact} = Tempo.from_iso8601("2018-08-08T00:30")
+
+      assert value == exact
+      assert {:ok, [_one]} = Tempo.members(value)
+    end
+
+    test "is the start's at the end of an interval, and zero where the start has none" do
+      for {text, written} <- [
+            {"2026Y1M5DT9H15M/T30M", "2026Y1M5DT9H15M/T9H30M"},
+            {"2026Y1M5DT9H15M/2026Y1M6DT30M", "2026Y1M5DT9H15M/6DT0H30M"},
+            {"2026Y1M5DT30M/T45M", "2026Y1M5DT0H30M/T0H45M"}
+          ] do
+        assert {:ok, interval} = Tempo.from_iso8601(text)
+        assert {text, Tempo.to_iso8601(interval)} == {text, {:ok, written}}
+      end
+    end
+
+    # A minute alone is one of whatever hour it is asked of, a selection's is
+    # of each hour, and a group of minutes is counted in the day.
+    test "is left out as written where nothing coarser is, in a selection and of a group" do
+      for text <- ["T30M", "T30M0S", "LT30MN", "T20GT30MU", "2018Y8M8DT20GT30MU"] do
+        assert {:ok, value} = Tempo.from_iso8601(text)
+        assert {text, Tempo.to_iso8601(value)} == {text, {:ok, text}}
+      end
+    end
+  end
 end

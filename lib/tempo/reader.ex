@@ -393,7 +393,14 @@ defmodule Tempo.Reader do
     explicit
   end
 
-  defp build(%{units: units, qualifications: qualifications, shift: shift}) do
+  # A value with the hour or the minute it leaves out, which is zero.
+  defp build(read) do
+    read
+    |> as_written()
+    |> Build.zeros_filled()
+  end
+
+  defp as_written(%{units: units, qualifications: qualifications, shift: shift}) do
     %Tempo{form: {:value, units}, qualifications: qualifications, shift: shift}
   end
 
@@ -427,13 +434,13 @@ defmodule Tempo.Reader do
   defp value_end(body, %Tempo{form: {:value, start_units}} = start, text) do
     case {Value.read(body), Implied.read_abbreviated(body, start_units), Implied.read(body)} do
       {{:ok, read, ""}, _, _} ->
-        {:ok, inherit(build(read), start)}
+        {:ok, ended(read, start)}
 
       {_, {:ok, read, ""}, _} ->
-        {:ok, inherit(build(read), start)}
+        {:ok, ended(read, start)}
 
       {_, _, {:ok, read, ""}} ->
-        {:ok, inherit(build(read), start)}
+        {:ok, ended(read, start)}
 
       _ ->
         {:error,
@@ -450,6 +457,15 @@ defmodule Tempo.Reader do
         {:error,
          ParseError.exception(text: text, rest: body, reason: "not an end of an interval")}
     end
+  end
+
+  # An end takes the units it leaves out from its start (ISO 8601-2 §7.14.2),
+  # and an hour or a minute its start does not have is zero.
+  defp ended(read, start) do
+    read
+    |> as_written()
+    |> inherit(start)
+    |> Build.zeros_filled()
   end
 
   # An end written to fewer units than its start inherits the start's coarser

@@ -107,7 +107,7 @@ iex> Tempo.RRule.parse!("FREQ=YEARLY;BYWEEKNO=20", from: ~o"2026-05-11")
 
 > *"The **Monday of week 20**, the start being a Monday."*
 
-A time of day in the start is kept by every occurrence. A rule with no start (`:from` not given) is read, written and listed within a window, taking nothing from a start: `FREQ=YEARLY;BYWEEKNO=24` is week 24 of each year.
+A time of day in the start is kept by every occurrence. A start wider than the rule's step begins the rule in the first of its steps: `FREQ=HOURLY` from a date is each hour from midnight. A rule with no start (`:from` not given) is read, written and listed within a window, taking nothing from a start: `FREQ=YEARLY;BYWEEKNO=24` is week 24 of each year.
 
 ### How long an occurrence is
 

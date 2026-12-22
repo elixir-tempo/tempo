@@ -272,6 +272,61 @@ defmodule Tempo.Unit do
     end
   end
 
+  @doc """
+  A value's units with the hour or the minute it leaves out above a finer
+  one, which is zero (ISO 8601-2 §7.10): `2018Y8M8DT30M` is half past
+  midnight. A date's units are never zero, and are left out as written. A
+  time with nothing coarser written (`T30M`) is left as it is: it is a
+  minute of whatever hour it is asked of, as `Tempo.select/2` asks it. A
+  group of a unit of the clock counts it in the day, and leaves none out.
+
+  ### Examples
+
+      iex> Tempo.Unit.zeros_filled(day: 8, minute: 30)
+      [day: 8, hour: 0, minute: 30]
+
+      iex> Tempo.Unit.zeros_filled(hour: 10, second: 30)
+      [hour: 10, minute: 0, second: 30]
+
+      iex> Tempo.Unit.zeros_filled(minute: 30)
+      [minute: 30]
+
+  """
+  @spec zeros_filled(units()) :: units()
+  def zeros_filled([{unit, _held} | _finer] = units) when unit in [:minute, :second] do
+    units
+  end
+
+  def zeros_filled(units) do
+    if Enum.any?(units, &clock_group?/1) do
+      units
+    else
+      Enum.reduce([:hour, :minute], units, &zero_filled/2)
+    end
+  end
+
+  defp zero_filled(unit, units) do
+    {coarser, finer} = Enum.split_while(units, &(not finer_time?(&1, unit)))
+
+    if Enum.empty?(finer) or Keyword.has_key?(units, unit) do
+      units
+    else
+      coarser ++ [{unit, 0} | finer]
+    end
+  end
+
+  defp finer_time?({key, _held}, unit) do
+    clock?(key) and compare(key, unit) == :gt
+  end
+
+  defp clock_group?({:group, {_nth, sizes}}) do
+    Enum.any?(sizes, fn {unit, _size} -> clock?(unit) end)
+  end
+
+  defp clock_group?(_part) do
+    false
+  end
+
   # A group comes before the unit counted in it (`2026Y2G3MU1M`).
   defp place({key, _held} = part) do
     {rank(ordered_as(part)), key != :group}

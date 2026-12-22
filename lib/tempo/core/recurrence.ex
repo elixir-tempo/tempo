@@ -1022,15 +1022,11 @@ defmodule Tempo.Recurrence do
 
     finest =
       case rule_parts do
-        [] ->
-          :day
-
-        parts ->
-          parts
-          |> Unit.resolution()
-          |> Unit.grain()
-          |> finer_of(cadence_unit(first))
+        [] -> :day
+        parts -> Unit.grain(Unit.resolution(parts))
       end
+
+    finest = finer_of(finest, cadence_unit(first))
 
     units
     |> Enum.filter(fn {unit, _} ->
@@ -1109,7 +1105,7 @@ defmodule Tempo.Recurrence do
   end
 
   defp in_rule_period(period, %{parts: parts, options: options, first: first}) do
-    case Select.in_period(period, parts, options) do
+    case picked_in(period, parts, options, cadence_unit(first)) do
       {:ok, picked} ->
         Enum.flat_map(picked, fn value ->
           value
@@ -1120,6 +1116,23 @@ defmodule Tempo.Recurrence do
       {:error, _} ->
         []
     end
+  end
+
+  # A window is opened from what is selected. Where that is no finer than a
+  # day and the periods are of the clock, it is opened from the period, as
+  # the period is what is selected with no window (`no_wider/3`).
+  defp picked_in(period, [selection: [_ | _] = parts, window: window] = rule, options, unit)
+       when unit in [:hour, :minute, :second] do
+    if Enum.all?(parts, fn {part, _held} -> part in @rule_units and not Unit.clock?(part) end) do
+      with {:ok, [_ | _]} <- Select.in_period(period, parts, options),
+           do: Select.in_period(period, [selection: [], window: window], options)
+    else
+      Select.in_period(period, rule, options)
+    end
+  end
+
+  defp picked_in(period, rule, options, _unit) do
+    Select.in_period(period, rule, options)
   end
 
   # An hour on a day the parts name is that hour, not its day: an hourly rule

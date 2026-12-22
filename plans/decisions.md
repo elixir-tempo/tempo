@@ -1544,6 +1544,32 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **By the standard.** A selection rule for minutes is a set of minutes within an hour (ISO 8601-2 §12), and takes no zero for an hour it leaves out: §7.10 has that of a written date and time.
 
-* **Found, not changed.** The written value is by §7.10 half past midnight (`2018Y8M8DT30M`, its example), and Tempo reads it as the minute of every hour.
+* **Found, not changed.** The written value is by §7.10 half past midnight (`2018Y8M8DT30M`, its example), and Tempo reads it as the minute of every hour. Changed since, in decision 148, as the 6 rules are in decision 147.
 
 * **State.** Built: `every_time/3` in `Tempo.Select`, `clock_of_day/1` in `Tempo.Matcher`, `with_times_of_start/2` and `times_named/3` in `Tempo.RRule`, and `no_finer_than_period/2` in `Tempo.Recurrence`, which leaves out of the look-ahead what every period holds.
+
+## 147. An RRULE that steps by less than its start's unit begins in the first of its steps
+
+* **Question.** `FREQ=HOURLY` from `2026-01-05` gave a day at each step, 5, 6 and 7 January: an occurrence is written to its start's unit, so 01:00 was written as the day again. `Tempo.RRule.to_string/1` refuses such a recurrence (decision 143).
+
+* **Decision (2026-12-22, the user asked for the fix; the form Claude's, for review).** `Tempo.RRule.parse/2` writes the start to the unit the rule steps by: an hourly rule from a date begins at `T00`, a daily one from a month on its first day, and a weekly one from a month or a year, or a monthly or yearly one from a week, on the first day of it. A step that is a whole number of the start's unit keeps the start as given (`FREQ=HOURLY;INTERVAL=24` from a date), and a rule with parts was right already.
+
+* **Why.** An RRULE counts from an exact start (RFC 5545 §3.8.5.3), and a date given for one begins at midnight. Refusing it was the alternative; a caller who gives a date for an hourly rule has said enough to answer.
+
+* **Found with it, and changed.** A rule with a `:duration` opens a window from what it selects. An hourly one that selected nothing, or only a day or a month, opened it from the day, so `FREQ=HOURLY;BYDAY=MO` with half an hour's length was once a Monday. It is opened from the hour, in the written form too (`R/2026-01-05T09/PT1H/FLL1KN/PT30MN`).
+
+* **How it was checked.** The 2,208 rules of decision 146 against python-dateutil: none differ, where 6 did. 58 are rules dateutil finds empty and 22 take Tempo over 2.5 s, as before. 288 rules start at the same moments with a duration as with none, where 35 of them did not.
+
+* **State.** Built: `first_step/3` in `Tempo.RRule`, `picked_in/4` and `inherited_units/3` in `Tempo.Recurrence`.
+
+## 148. An hour or a minute left out of a value is zero
+
+* **Question.** `2018Y8M8DT30M` was half past every hour of the day, 24 values. ISO 8601-2 §7.10 has a component left out above the lowest written be zero where it can be, and its examples are `2018Y8M8DT30M0SZ`, 00:30:00, and `1985Y4M15DT15H10S`, 15:00:10.
+
+* **Decision (2026-12-22, the user asked for the fix; the form Claude's, for review).** The reader and `Tempo.new/1` put the zero in the value, so `~o"2018Y8M8DT30M"` is `~o"2018Y8M8DT0H30M"`, `==` to `~o"2018-08-08T00:30"`. A list, a mask or a count from the end in the minute is of that hour (`T{0,30}M` is 00:00 and 00:30). A mark on the whole value is on the zero, and a mark on one unit is not.
+
+* **What is not filled.** An end of an interval takes its start's hour first (§7.14.2: `T9H15M/T30M` ends at 09:30). A selection's minute is of each hour (decision 146). A group of minutes is counted in the day (`T20GT30MU`). A month, a week or a day has no zero, and is left out as written.
+
+* **A minute with nothing coarser written is as written.** `T30M` alone is by the letter of §7.10 00:30. `Tempo.select/2` takes it as the half hour of whatever it is asked of, and the cookbook's `Tempo.select(hour, ~o"T-1M")` is the last minute of any hour, so it is kept; placed on a day with `Tempo.on/2` it is 00:30.
+
+* **State.** Built: `Tempo.Unit.zeros_filled/1` and `Tempo.Build.zeros_filled/1`, which the reader, `Tempo.new/1` and `Tempo.Build.unspecifying/2` share.
