@@ -408,6 +408,20 @@ defmodule Tempo.Zone.Table do
     {start, stop, offset}
   end
 
+  @doc "Where a table's changes are known until: its last change, for one with no more to come."
+  @spec known_until(t()) :: tick()
+  def known_until(%__MODULE__{known_until: :infinity, ticks: {}}) do
+    0
+  end
+
+  def known_until(%__MODULE__{known_until: :infinity, ticks: ticks}) do
+    whole(elem(ticks, tuple_size(ticks) - 1)) + 1
+  end
+
+  def known_until(%__MODULE__{known_until: tick}) do
+    whole(tick)
+  end
+
   @doc """
   The offset in force at `start` where it keeps through to `stop`:
   `{:ok, offset}`, or `:changes` where the offset changes between the two.

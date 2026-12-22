@@ -538,7 +538,7 @@ defmodule Tempo.RRule do
 
     with {:ok, parts} <- parts,
          {:ok, first} <- first_span(first_step(from, cadence, parts), cadence),
-         {:ok, bound} <- Build.bound_in_frame(bound, first) do
+         {:ok, bound} <- Build.bound_in_frame(until_as_start(bound, first), first) do
       recurrence = %Tempo{
         form: {:every, first, bound, in_calendar(parts, first.calendar, rule)},
         calendar: first.calendar,
@@ -548,6 +548,22 @@ defmodule Tempo.RRule do
 
       Validate.run(recurrence)
     end
+  end
+
+  # RFC 5545 section 3.3.10 has an `UNTIL` in local time where its `DTSTART`
+  # is, and feeds write one in UTC all the same (`UNTIL=20260630T000000Z` on
+  # an all-day event). Its reading is taken as one of the start's clock: the
+  # recurrence is on one line, as every expression is.
+  defp until_as_start(%Tempo{form: {:value, _}, zone: nil, shift: [_ | _]} = until, first) do
+    if Spans.floating_date?(first) do
+      %{until | shift: nil}
+    else
+      until
+    end
+  end
+
+  defp until_as_start(bound, _first) do
+    bound
   end
 
   # A rule's parts as its calendar counts them: a month by its name where

@@ -1015,11 +1015,14 @@ defmodule Tempo.Select do
   end
 
   # The nth of the candidates, counting from the end when negative.
-  defp positioned(candidates, nil) do
+  @doc "The values at the positions a selection counts, each from the start or, negative, from the end."
+  @spec positioned([value], [integer() | Range.t()] | integer() | Range.t() | nil) :: [value]
+        when value: term()
+  def positioned(candidates, nil) do
     candidates
   end
 
-  defp positioned(candidates, instances) do
+  def positioned(candidates, instances) do
     count = length(candidates)
 
     instances

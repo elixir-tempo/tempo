@@ -1228,6 +1228,21 @@ iex> {:error, %Tempo.ConversionError{reason: {:not_written_in, :season}}} =
 
 **Why.** A date is in summer in London and in winter in Sydney, and the answer was the month, a value of another unit. Where a value is extended to a unit on another axis than its own, as a month to its weeks, Tempo answers with the period of that unit it starts in, as `trunc/2` does: June 2026 at the week is the week of 1 June.
 
+### A length that runs back, and an end on another line (decisions 155 and 156)
+
+**The question.** What is an interval whose length is negative, `T09/PT-3H`? And what is a recurrence that starts at nine with no zone and ends at nine UTC?
+
+**The alternatives.** For the length: the three hours before nine; an error. For the end: read it on the start's clock; an error.
+
+**The choice.** An error for each, the one two written ends give.
+
+```elixir
+iex> {:error, %Tempo.IntervalEndpointsError{reason: :order}} = Tempo.from_iso8601("T09/PT-3H")
+iex> {:error, %Tempo.FrameError{}} = Tempo.from_iso8601("R/2026-06-15T09/P1D/2026-06-20T09Z")
+```
+
+**Why.** An interval runs from its start to its end, and one that ends first is refused however its end is written; the three hours before nine are `PT3H/T09`. A recurrence is one expression on one line, as an interval is. An iCalendar `UNTIL` in UTC beside a start with no zone is read on the start's clock, since calendars write it on all-day events.
+
 ## Decisions about the project
 
 Some decisions concern the project rather than the meaning of a date, and are recorded here briefly:

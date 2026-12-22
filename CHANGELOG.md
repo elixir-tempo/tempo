@@ -90,6 +90,14 @@
 
 * A member opened at the same position as another, January in `Tempo.intersection(~o"2026", ~o"2026Y{1,3}M")`, was written as a span (`2026Y/1M`) rather than as written.
 
+* A rule whose interval never comes to what it names (`FREQ=MINUTELY;INTERVAL=2;BYMINUTE=15` from midnight), or that names a date no year has, searched for seconds or minutes; it answers in milliseconds (decision 154).
+
+* A rule of many times over a long period, `~o"R6/2026-01-05/P1Y/FLT0SN"`, made every one before it gave the first; it makes them a day at a time: 10 ms, where it took 4 s (decision 154).
+
+* A recurrence that starts with no zone and ends at a shift (`R/2026-06-15T09/P1D/2026-06-20T09Z`) was accepted; it is a `Tempo.FrameError`, as an interval is. An RRULE's `UNTIL` in UTC is read on its start's clock (decision 155).
+
+* An interval or a cadence of a negative length (`T09/PT-3H`) ran backwards; it is a `Tempo.IntervalEndpointsError` (decision 156).
+
 ## [v2.12.0] — 2026-12-21
 
 ### Changed

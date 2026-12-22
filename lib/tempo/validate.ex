@@ -75,8 +75,9 @@ defmodule Tempo.Validate do
   defp form({:every, first, bound, rule}, expression) do
     with :ok <- form(first.form, first),
          :ok <- events(rule || [], expression),
-         :ok <- parts_within(rule || [], expression) do
-      upper_end(bound, expression)
+         :ok <- parts_within(rule || [], expression),
+         :ok <- upper_end(bound, expression) do
+      bound_on_line(first, bound)
     end
   end
 
@@ -103,6 +104,29 @@ defmodule Tempo.Validate do
 
   defp one_line(result, _members, _expression) do
     result
+  end
+
+  # A recurrence is one expression, on one line: one that starts on a date
+  # with no zone does not end at a moment written with a shift, as an
+  # interval does not. A bound with no shift has taken its start's.
+  defp bound_on_line(first, %Tempo{} = bound) do
+    if Spans.floating_date?(first) and Spans.frame(bound) == :utc do
+      {:error, FrameError.exception(a: first_of(first), b: bound, reason: :floating_and_zoned)}
+    else
+      :ok
+    end
+  end
+
+  defp bound_on_line(_first, _count_or_none) do
+    :ok
+  end
+
+  defp first_of(%Tempo{form: {:span, %Tempo{} = from, _to}}) do
+    from
+  end
+
+  defp first_of(first) do
+    first
   end
 
   # No span has zero extent (law 2): an end given as a duration of nothing
@@ -791,8 +815,67 @@ defmodule Tempo.Validate do
     end
   end
 
+  # A length runs forward from its start or back from its end, so one of less
+  # than nothing makes a span that ends before it starts, and a cadence that
+  # is one steps nowhere a recurrence goes.
+  defp ordered(from, %Duration{units: units} = length, expression) do
+    runs_forward(units, from, length, expression)
+  end
+
+  defp ordered(%Duration{units: units} = length, to, expression) do
+    runs_forward(units, length, to, expression)
+  end
+
   defp ordered(_from, _to, _expression) do
     :ok
+  end
+
+  defp runs_forward(units, from, to, expression) do
+    amounts = Enum.map(units, &amount/1)
+
+    cond do
+      Enum.all?(amounts, &(&1 >= 0)) -> :ok
+      Enum.all?(amounts, &(&1 <= 0)) -> backward(from, to, :order)
+      true -> mixed_length(length_of(units, expression), from, to)
+    end
+  end
+
+  # A length with parts of either sign (`P1DT-3H`, `P1M-40D`) is forward or
+  # not by what it comes to: where it has a date, from where it is; else by
+  # its parts, where they have lengths of their own, as a clock comes round. One of months with no
+  # place comes to nothing that can be told, and has no extent to be wrong.
+  defp mixed_length(length, from, to) when is_integer(length) and length < 0 do
+    backward(from, to, :order)
+  end
+
+  defp mixed_length(0, from, to) do
+    backward(from, to, :empty)
+  end
+
+  defp mixed_length(_forward_or_unknown, _from, _to) do
+    :ok
+  end
+
+  defp length_of(units, expression) do
+    case {Spans.frame(expression), Spans.extent(expression)} do
+      {line, {:ok, {start, stop}}}
+      when line in [:utc, :floating] and is_integer(start) and is_integer(stop) ->
+        stop - start
+
+      _on_a_cycle_or_no_place ->
+        exact_length(%Duration{units: units})
+    end
+  end
+
+  defp exact_length(duration) do
+    case Duration.to_microseconds(duration) do
+      {:ok, microseconds} -> microseconds
+      {:error, _} -> nil
+    end
+  end
+
+  defp backward(from, to, reason) do
+    {:error, IntervalEndpointsError.exception(from: from, to: to, reason: reason)}
   end
 
   # A start with no zone and no shift before an end with a shift is on no

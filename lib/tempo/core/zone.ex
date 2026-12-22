@@ -520,6 +520,23 @@ defmodule Tempo.Zone do
   end
 
   @doc """
+  The offsets a named zone's clock has from a UTC tick on, each once: those
+  of its table from there to where the table ends, and of the three years
+  from the tick where it ends sooner. A change past the end of a table is
+  one a rule makes each year, so its offsets are among those of any year.
+  """
+  @spec offsets_from(t(), tick()) :: [tick(), ...]
+  def offsets_from(%__MODULE__{name: name}, tick) when is_binary(name) do
+    until = tick + 3 * 366 * @day
+    table = table(name, until)
+
+    table
+    |> Table.stretches(tick, max(until, Table.known_until(table)))
+    |> Enum.map(&elem(&1, 2))
+    |> Enum.uniq()
+  end
+
+  @doc """
   The offset a named zone's clock keeps through a span, where it keeps one:
   `{:ok, offset}`, or `:changes` where the clock changes within it. A shift
   that is not the zone's own says a moment the clock did not show so, and

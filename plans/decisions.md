@@ -1641,3 +1641,39 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-22, Claude's, for review).** Decision 36's rule: a reading the clock skips is no value, so an interval that starts at one is not selected. What was given could not be read back. An interval that ends at one ends where a shift lands it (decision 151), 03:30, where `select/2` wrote 02:30 and measured an hour for the hour and a half a window gave. The other choice was to begin the interval where the clock comes back, at 03:00, which keeps the hour to 04:00 that does pass; it would be the one place a selection answers a reading it was not asked for.
 
 * **State.** Built: `starts_skipped?/1` and `shown/2` in `Tempo.Spans`, and the same test of a value a window places. A day a zone leaves out whole (Pacific/Apia, 30 December 2011) is left out too.
+
+## 154. A rule that selects nothing, and one that selects a great deal
+
+* **Question.** `FREQ=MINUTELY;INTERVAL=2;BYDAY=MO;BYMINUTE=15` from midnight took 8.6 seconds to find that it has no occurrences, and the first six minutes of `~o"R6/2026-01-05/P1Y/FLT0SN"` took 4.2. The user asked for both to be fixed.
+
+* **What was slow.** Three things. A walk looked for a reading its interval never comes to through every year of its horizon. It looked for a date no year has (30 February) through as many cycles of 400 years as the interval takes to come round: 5,200 years for every thirteenth month. A year's times of day were all made before the first was handed back.
+
+* **Decision (2026-12-22, Claude's).** Three answers, none of which changes what a rule selects.
+
+  * An interval of days or of a clock's unit moves round the day, or the week where a weekday is named, by a fixed step, so whether it comes to a reading is arithmetic, asked before the walk. In a named zone it is asked at each offset the zone has from the start on. An interval of months moves round the year alike (every second month from June never comes to March), in a calendar whose years all have as many. A part it cannot count is taken to be reached.
+
+  * A search in which nothing at all has been named stops after one cycle of the calendar's years. Once a date is named the search goes on to the horizon of decision 83, for the interval to come round to it. The look-ahead of a cadence of days or longer looks for the dates a rule names and not for every time of each.
+
+  * A rule of 2,000 or more times in a week, a month or a year is picked a day at a time, as it is asked for, and the days before a window are passed over. With fewer, the engine makes them all in a few milliseconds and picking by day cost up to a quarter more. Positions are found from the first days and the last. A range of positions from one end to the other still needs every time.
+
+* **How it was checked.** 1,656 rules of times (six starts, twenty-seven rules, seven cadences, with a length and without, counted and in windows) and 111 intervals were answered before and after, and every answer that came back in time before is the same. The tests hold each module to the engine and to stepping through every place.
+
+* **What it bought.** 8.6 s to under 15 ms, and 4.2 s to 10 ms. The first search for a date that does not exist in a named zone still takes about a second, once for each zone, as the zone's table is grown over the 400 years; after it, 11 ms. Ordinary rules take what they took (within 4%, the best of three runs of each version in turn).
+
+* **State.** Built: `Tempo.Reached`, `Tempo.DayByDay`, `cycle/1` and `named_on/7` in `Tempo.Recurrence`, `offsets_from/2` in `Tempo.Zone`.
+
+## 155. The end of a recurrence is on its start's line
+
+* **Question.** `R/2026-06-15T09/P1D/2026-06-20T09Z` was accepted, where `2026-06-15T09/2026-06-15T10Z` is a `Tempo.FrameError`. The end was compared as though UTC were the start's clock.
+
+* **Decision (2026-12-22, the user's to fix; the RRULE reading is Claude's, for review).** A recurrence is one expression, so an end with a shift on a start with none is the interval's error, read or built. An `UNTIL` in UTC beside a start with no zone is the exception: RFC 5545 §3.3.10 forbids it, calendars write it all the same on all-day events, and refusing it would refuse the event. Its reading is taken on the start's clock, which gives the occurrences it gave before, and the recurrence holds no shift.
+
+* **State.** Built: `bound_on_line/2` in `Tempo.Validate`, `until_as_start/2` in `Tempo.RRule`.
+
+## 156. A length that runs back makes no interval
+
+* **Question.** `T09/PT-3H` read as an interval from nine to six, `T9H/T6H`, which is 21 hours, and `2026-06-15/P-3D` as one that ended before it started. ISO 8601-2 §4.4.1.9 and §11.3 allow a negative duration and do not say what an interval of one is.
+
+* **Decision (2026-12-22, Claude's, for review).** It is an `IntervalEndpointsError`, "ends before it starts", as `2026-06-15/2026-06-10` is, for an interval and for the cadence of a recurrence. A length with parts of either sign is told by what it comes to: `P1DT-3H` is 21 hours and an interval, `P1M-40D` is not. The other choice was to read it as the three hours before nine, `T06/T09`, which is written `PT3H/T09`. A negative duration is still a length to shift by, and a selection's window still runs back from the date it is opened at (§12.10).
+
+* **State.** Built: `runs_forward/4` in `Tempo.Validate`.

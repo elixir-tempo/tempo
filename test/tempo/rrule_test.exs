@@ -854,4 +854,39 @@ defmodule Tempo.RRuleTest do
     {:ok, {first, _last}} = Interval.instants(interval)
     first
   end
+
+  describe "a rule whose interval seldom or never comes to what it names" do
+    # Each took seconds to minutes; the timeout is far past what they take.
+    @describetag timeout: 20_000
+
+    test "an interval that never comes to the reading it names has no occurrences" do
+      for rule <- [
+            "FREQ=MINUTELY;INTERVAL=2;BYDAY=MO;BYMINUTE=15",
+            "FREQ=SECONDLY;INTERVAL=2;BYSECOND=15",
+            "FREQ=SECONDLY;INTERVAL=3600;BYDAY=TU;BYMINUTE=15",
+            "FREQ=DAILY;INTERVAL=14;BYDAY=TU;BYMINUTE=15",
+            "FREQ=MONTHLY;INTERVAL=2;BYMONTH=6;BYSECOND=0"
+          ],
+          from <- [~o"2026-01-05T00:00:00", ~o"2026-01-05T00:00:00[Europe/Paris]"] do
+        assert {^rule, []} = {rule, rule |> RRule.parse!(from: from) |> Enum.take(1)}
+      end
+    end
+
+    test "a date no year has ends a search, whatever the interval" do
+      for rule <- [
+            "FREQ=MONTHLY;INTERVAL=13;BYMONTH=2;BYMONTHDAY=30",
+            "FREQ=WEEKLY;INTERVAL=5;BYMONTH=6;BYMONTHDAY=31",
+            "FREQ=MINUTELY;INTERVAL=1441;BYMONTH=6;BYMONTHDAY=31"
+          ] do
+        assert {^rule, []} =
+                 {rule, rule |> RRule.parse!(from: ~o"2026-01-05T00:00") |> Enum.take(1)}
+      end
+    end
+
+    test "an interval that comes to a rare date is followed to it" do
+      rule = "FREQ=MONTHLY;INTERVAL=13;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO"
+      assert [first] = rule |> RRule.parse!(from: ~o"2026-01-05") |> Enum.take(1)
+      assert Tempo.equal?(first, ~o"2196-02-29")
+    end
+  end
 end

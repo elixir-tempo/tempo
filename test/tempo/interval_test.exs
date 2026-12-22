@@ -304,4 +304,51 @@ defmodule Tempo.IntervalTest do
       assert Tempo.members(~o"R2/PT25H/T09") == {:ok, [~o"T07/PT25H", ~o"T08/PT25H"]}
     end
   end
+
+  describe "a length that does not run forward" do
+    test "makes an interval that ends before it starts, which is none" do
+      for text <- [
+            "T09/PT-3H",
+            "T09/-PT3H",
+            "PT-3H/T09",
+            "2026-06-15T09/PT-3H",
+            "2026-06-15/P-3D",
+            "P-3D/2026-06-15",
+            "1M/P-1M",
+            "R3/2026-06-15/P-1D",
+            "R3/2026-06-15T09/PT-3H/F1D",
+            "R/../P-1D/FLT9HN"
+          ] do
+        assert {^text, {:error, %IntervalEndpointsError{reason: :order}}} =
+                 {text, Tempo.from_iso8601(text)}
+      end
+
+      assert {:error, %IntervalEndpointsError{reason: :order}} =
+               Interval.new(from: ~o"T09", to: ~o"PT-3H")
+
+      assert {:error, %IntervalEndpointsError{reason: :order}} =
+               Tempo.every([day: -1], from: ~o"2026-06-15")
+    end
+
+    test "is told by what parts of either sign come to" do
+      assert Tempo.duration(~o"2026-06-15T09/P1DT-3H") == ~o"PT21H"
+      assert {:ok, _} = Tempo.from_iso8601("2026-06-15/P1M-7D")
+
+      assert {:error, %IntervalEndpointsError{reason: :order}} =
+               Tempo.from_iso8601("2026-06-15/P1M-40D")
+
+      assert {:error, %IntervalEndpointsError{reason: :order}} =
+               Tempo.from_iso8601("T09/PT1H-90M")
+
+      assert {:error, %IntervalEndpointsError{reason: :empty}} =
+               Tempo.from_iso8601("2026-06-15T09/P1DT-24H")
+    end
+
+    test "is still a length, and a window a selection opens back from a date" do
+      assert Tempo.shift(~o"2026-06-15T09", ~o"PT-3H") == {:ok, ~o"2026-06-15T06"}
+
+      assert Tempo.to_interval(~o"2026YLL(easter)eN/-P7DN") ==
+               {:ok, ~o"{2026Y3M29D/4M4D}"}
+    end
+  end
 end

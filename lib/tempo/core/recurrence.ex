@@ -12,11 +12,13 @@ defmodule Tempo.Recurrence do
   alias Tempo.Calendar
   alias Tempo.Children
   alias Tempo.ConversionError
+  alias Tempo.DayByDay
   alias Tempo.Duration
   alias Tempo.Exclusions
   alias Tempo.Limit
   alias Tempo.Matcher
   alias Tempo.Placed
+  alias Tempo.Reached
   alias Tempo.Scale
   alias Tempo.Select
   alias Tempo.Shift
@@ -69,13 +71,16 @@ defmodule Tempo.Recurrence do
       stepped = stepped_first(first, range_start(from))
 
       # A plain rule is compiled once to a matcher of day numbers, taken in
-      # each period in front of the engine (decision 76).
+      # each period in front of the engine (decision 76), and one of many
+      # times a day is picked a day at a time (decision 154).
       walk = %{
         first: stepped,
         parts: parts,
         begins: start_of_rule(from),
         options: options,
-        matcher: Matcher.compile(parts, period_unit(first), first.calendar)
+        matcher: Matcher.compile(parts, period_unit(first), first.calendar),
+        by_day: DayByDay.compile(parts, period_unit(first)),
+        unseen: unseen(bound, options)
       }
 
       stream =
@@ -89,6 +94,19 @@ defmodule Tempo.Recurrence do
         |> bounded(bound, until, options)
 
       {:ok, stream}
+    end
+  end
+
+  # Where a window begins, for a rule whose occurrences before it need not be
+  # made: every one of a rule that is counted must be.
+  defp unseen(count, _options) when is_integer(count) do
+    nil
+  end
+
+  defp unseen(_bound, options) do
+    case Spans.window_extent(options[:within]) do
+      {:ok, {start, _stop}} when is_integer(start) -> start
+      _none -> nil
     end
   end
 
@@ -110,11 +128,24 @@ defmodule Tempo.Recurrence do
   # periods the rule selects nothing in is passed over to the next value its
   # parts name, and a rule that selects nothing in a whole cycle of its
   # calendar's years comes to an end.
-  defp selected_in({:steps, period_at}, walk, first_step) do
+  #
+  # An interval whose periods never come to a reading the rule names (every
+  # second minute from midnight, at a quarter past) selects nothing, and is
+  # not walked (decision 154).
+  defp selected_in({:steps, period_at} = steps, %{first: first, parts: parts} = walk, first_step) do
+    if Reached.any?(picking(parts), elem(first.form, 2), fn -> period_at.(0) end) do
+      walked(steps, walk, first_step)
+    else
+      []
+    end
+  end
+
+  defp walked({:steps, period_at}, walk, first_step) do
     walk =
       Map.merge(walk, %{
         period_at: period_at,
         horizon: horizon(walk),
+        cycle: cycle(walk),
         interval?: by_interval?(walk.first)
       })
 
@@ -131,6 +162,11 @@ defmodule Tempo.Recurrence do
   # What a period selects, from where the rule begins: a period that begins
   # there or later selects only from there, and the first is filtered. Each
   # occurrence goes on with its extent, reckoned once as its span is made.
+  defp picked_in(period, _extent, %{by_day: %DayByDay{} = by_day, options: options} = walk) do
+    options = Keyword.put(options, :unseen, walk.unseen)
+    DayByDay.picked(by_day, period, walk.begins, &with_extent/1, options)
+  end
+
   defp picked_in(period, {start, _stop} = extent, %{begins: begins} = walk)
        when start >= begins do
     in_rule_period(Placed.new(period, extent), walk)
@@ -159,10 +195,6 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp step([_ | _] = picked, _period, k, _quiet_since, carried, _walk) do
-    {picked, {k + 1, nil, carried}}
-  end
-
   # A day or a finer period that selects nothing is followed by the next,
   # for a few: a weekend in a daily rule of weekdays is passed over a day at
   # a time, each day's weekday asked of it. A longer quiet, and a quiet of
@@ -187,6 +219,11 @@ defmodule Tempo.Recurrence do
           walk
         )
     end
+  end
+
+  # What is picked is a list, or a stream that holds an occurrence.
+  defp step(picked, _period, k, _quiet_since, carried, _walk) do
+    {picked, {k + 1, nil, carried}}
   end
 
   defp stepped_on(nil, _k, _quiet_since, _carried, _walk) do
@@ -303,18 +340,16 @@ defmodule Tempo.Recurrence do
     case {every_period?, Select.probe(no_finer_than_period(parts, cadence_unit(walk.first)))} do
       {true, _probe} -> tick
       {false, nil} -> nil
-      {false, probe} -> named_from(tick, tick, probe, period, place, walk)
+      {false, probe} -> named_from(tick, {tick, walk.cycle}, probe, period, place, walk)
     end
   end
 
   # A reading finer than a period of the clock is in every one of them (a
   # quarter past, in each hour), so where the parts name a coarser one, that
-  # says which period is next.
-  defp no_finer_than_period(parts, unit) when unit in [:hour, :minute, :second] do
-    {finer, kept} =
-      Enum.split_with(parts, fn {part, _held} ->
-        Unit.clock?(part) and Unit.compare(part, unit) == :gt
-      end)
+  # says which period is next. A time of day is in every day, so where the
+  # periods are days or longer and the parts name a date, the date says it.
+  defp no_finer_than_period(parts, unit) do
+    {finer, kept} = Enum.split_with(parts, fn {part, _held} -> finer_reading?(part, unit) end)
 
     if Enum.empty?(finer) or not Enum.any?(kept, fn {part, _held} -> part in @rule_units end) do
       parts
@@ -323,13 +358,20 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp no_finer_than_period(parts, _unit) do
-    parts
+  defp finer_reading?(part, unit) when unit in [:hour, :minute, :second] do
+    Unit.clock?(part) and Unit.compare(part, unit) == :gt
+  end
+
+  defp finer_reading?(part, unit) do
+    unit in [:day, :week, :month, :year] and Unit.clock?(part)
   end
 
   # A search of many years carries its place among the periods from one of
-  # its spans to the next, so that each period it passes is placed once.
-  defp named_from(tick, from, {unit, search} = probe, period, place, walk) do
+  # its spans to the next, so that each period it passes is placed once. It
+  # looks as far as a cycle of its calendar's years for a value of any kind,
+  # as a date no year of the cycle has (30 February) is in none, and as far
+  # as the horizon once there is one, for the interval to come round to it.
+  defp named_from(tick, {from, limit}, {unit, search} = probe, period, place, walk) do
     span = %{period | form: {:value, Shift.period_units(tick, unit, Spans.frame_of(period))}}
     {_start, stop} = ends_of(span)
 
@@ -337,12 +379,19 @@ defmodule Tempo.Recurrence do
       {:ok, found} ->
         found
 
+      {:nothing, place} ->
+        named_on(tick, stop, {from, limit}, probe, period, place, walk)
+
       {:none, place} ->
-        if stop <= tick or stop - from > walk.horizon do
-          nil
-        else
-          named_from(stop, from, probe, period, place, walk)
-        end
+        named_on(tick, stop, {from, walk.horizon}, probe, period, place, walk)
+    end
+  end
+
+  defp named_on(tick, stop, {from, limit}, probe, period, place, walk) do
+    if stop <= tick or stop - from > limit do
+      nil
+    else
+      named_from(stop, {from, limit}, probe, period, place, walk)
     end
   end
 
@@ -352,6 +401,9 @@ defmodule Tempo.Recurrence do
     case {Select.in_period(span, search, walk.options), Keyword.has_key?(search, :selection)} do
       {{:ok, [_ | _]}, true} ->
         {:ok, max(from, Spans.start_position(span))}
+
+      {{:ok, []}, _windowed?} ->
+        {:nothing, place}
 
       {{:ok, picked}, _windowed?} ->
         named =
@@ -518,6 +570,13 @@ defmodule Tempo.Recurrence do
       end
 
     years * 366 * @day
+  end
+
+  # How long a rule's parts may name nothing before they name nothing at all,
+  # whatever the interval: a cycle of the calendar's years, or a thousand
+  # years in a calendar with none.
+  defp cycle(%{first: first}) do
+    (Calendar.years_in_cycle(first.calendar) || 1000) * 366 * @day
   end
 
   defp times_of_day_alone?(parts) do
