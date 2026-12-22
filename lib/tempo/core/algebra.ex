@@ -699,7 +699,11 @@ defmodule Tempo.Algebra do
   are come to one at a time: what `gathered/2` does for each member of a
   list. A member that cannot be brought there raises its error.
   """
-  @spec brought!(Tempo.t(), frame()) :: Tempo.t()
+  @spec brought!(Tempo.t(), %{
+          :calendar => module(),
+          :zone => Tempo.Zone.t() | nil,
+          optional(atom()) => term()
+        }) :: Tempo.t()
   def brought!(%Tempo{} = member, %{calendar: calendar, zone: zone}) do
     with {:ok, member} <- in_calendar(member, calendar) do
       in_zone(member, zone, {nil, member})

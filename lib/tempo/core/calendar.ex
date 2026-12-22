@@ -736,7 +736,7 @@ defmodule Tempo.Calendar do
   def count_in_year(calendar, year, :month) do
     months = months_in_year(calendar, year)
 
-    if is_integer(months) and Enum.all?(1..months//1, &valid_date?(calendar, year, &1, 1)) do
+    if Enum.all?(1..months//1, &valid_date?(calendar, year, &1, 1)) do
       counted(months)
     else
       :walk

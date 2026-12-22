@@ -363,7 +363,7 @@ defmodule Tempo.Recurrence do
   end
 
   defp finer_reading?(part, unit) do
-    unit in [:day, :week, :month, :year] and Unit.clock?(part)
+    unit in [:day, :month, :year] and Unit.clock?(part)
   end
 
   # A search of many years carries its place among the periods from one of
@@ -1032,7 +1032,7 @@ defmodule Tempo.Recurrence do
   # own: the window gives the periods, and what the exclusions name is left out.
   # The cadence's periods by number: the first, and each a cadence on.
   defp steps(%Tempo{form: {:span, from, to}} = first, recurrence) do
-    with {:ok, [base]} <- one_base(first, recurrence),
+    with {:ok, base} <- one_base(first, recurrence),
          {:ok, cadence} <- cadence(from, to, base, recurrence) do
       # `{:with_extent, k, carried}` gives the period with the extent it was
       # built from, where that is known, so that a walk need not reckon it
@@ -1065,7 +1065,7 @@ defmodule Tempo.Recurrence do
   defp one_base(first, recurrence) do
     with {:ok, bases} <- Spans.spans(first, []) do
       case Enum.take(bases, 2) do
-        [base] -> {:ok, [base]}
+        [base] -> {:ok, base}
         _none_or_several -> {:error, conversion(recurrence, :several)}
       end
     end
@@ -1612,7 +1612,7 @@ defmodule Tempo.Recurrence do
   @spec step(Tempo.t()) :: {:ok, Duration.t()} | {:error, Exception.t()}
   def step(%Tempo{form: {:every, %Tempo{form: {:span, from, to}} = first, _, _}} = recurrence) do
     if match?(%Tempo{}, from) and match?(%Tempo{}, to) do
-      with {:ok, [base]} <- one_base(first, recurrence),
+      with {:ok, base} <- one_base(first, recurrence),
            do: cadence(from, to, base, recurrence)
     else
       cadence(from, to, first, recurrence)
@@ -1627,7 +1627,7 @@ defmodule Tempo.Recurrence do
   @spec first_occurrence(Tempo.t()) ::
           {:ok, Tempo.t() | :open, Duration.t()} | {:error, Exception.t()}
   def first_occurrence(%Tempo{form: {:span, %Duration{} = length, %Tempo{}}} = first) do
-    with {:ok, [base]} <- one_base(first, first) do
+    with {:ok, base} <- one_base(first, first) do
       %Tempo{form: {:span, from, _to}} = spanned(base)
       {:ok, from, length}
     end
@@ -1639,7 +1639,7 @@ defmodule Tempo.Recurrence do
   end
 
   def first_occurrence(%Tempo{form: {:span, %Tempo{} = from, %Tempo{} = to}} = first) do
-    with {:ok, [base]} <- one_base(first, first),
+    with {:ok, base} <- one_base(first, first),
          {:ok, length} <- cadence(from, to, base, first),
          {:ok, length} <- Duration.canonical(length, largest: largest_unit(length)) do
       {:ok, from, length}

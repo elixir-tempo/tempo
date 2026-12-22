@@ -6,7 +6,7 @@ defmodule Tempo.MixProject do
     Mix.raise("ex_tempo requires Erlang/OTP 27 or later: OTP #{System.otp_release()} detected.")
   end
 
-  @version "2.12.0"
+  @version "2.13.0"
 
   def project do
     [
@@ -186,7 +186,7 @@ defmodule Tempo.MixProject do
 
   defp deps do
     [
-      {:localize, path: "../../localize/localize", override: true},
+      {:localize, "~> 1.14 and >= 1.14.4"},
       {:calendrical, "~> 2.6"},
       {:astro, "~> 2.10"},
       {:ical, "~> 3.2 and >= 3.2.2", optional: true},

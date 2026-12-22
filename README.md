@@ -39,7 +39,7 @@ Tempo supports **Elixir 1.17** and later on **Erlang/OTP 27** and later; OTP 26 
 ```elixir
 def deps do
   [
-    {:ex_tempo, "~> 2.12"},
+    {:ex_tempo, "~> 2.13"},
     # Optional but recommended - needed for iCalendar import.
     {:ical, "~> 3.2"}
   ]
@@ -232,7 +232,7 @@ Tempo's application starts its supervision tree, [`Tempo.Supervisor`](https://he
 
 ```elixir
 def deps do
-  [{:ex_tempo, "~> 2.12", runtime: false}]
+  [{:ex_tempo, "~> 2.13", runtime: false}]
 end
 
 def application do
