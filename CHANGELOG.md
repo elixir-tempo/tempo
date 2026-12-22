@@ -72,7 +72,7 @@
 
 * A zoned window beside dates with no zone is read as its clock shows, and `Tempo.select/2` answers in its base's calendar and zone, a dated rule with no zone beside a zoned base being a `Tempo.FrameError` (decision 152).
 
-* `Tempo.select/2` leaves out an interval that starts at a reading the clock skips, and ends one that ends at such a reading where a shift lands it, as a `:within` window does (decision 153).
+* An interval that starts at a reading the clock skips begins as the clock comes back: `T02:30/T04` on the night Paris goes forward is 03:00 to 04:00, which `difference/2` left free. One that ends at such a reading ends where a shift lands it (decision 153).
 
 * `Tempo.shift/2` by no units (`[]`) is the expression as it was, and `Tempo.every/2` and `Tempo.Builder.ending/2` return an error for an end that is not a value, where each raised.
 

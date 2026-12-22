@@ -224,10 +224,44 @@ defmodule Tempo.PlacingTest do
     test "leaves out a reading the clock skips" do
       spring = ~o"2026-03-29[Europe/Paris]"
 
-      for skipped <- [~o"T02:30", ~o"T02", ~o"T02:30/T04"] do
+      for skipped <- [~o"T02:30", ~o"T02", ~o"T02:15/T02:45"] do
         assert {:ok, placed} = Tempo.to_interval(skipped, within: spring)
         assert Tempo.members(placed) == {:ok, []}
       end
+    end
+
+    # Decision 153: the hour that passes is taken, and not left free.
+    test "places what the clock shows of an interval that starts at one" do
+      spring = ~o"2026-03-29[Europe/Paris]"
+      upkeep = ~o"T02:30/T04"
+
+      assert {:ok, taken} = Tempo.intersection(spring, upkeep)
+      assert Tempo.equal?(taken, ~o"2026-03-29T03/T04[Europe/Paris]")
+
+      assert {:ok, free} = Tempo.difference(spring, upkeep)
+
+      assert Tempo.equal?(
+               free,
+               ~o"{2026-03-29T00/2026-03-29T03,2026-03-29T04/2026-03-30T00}[Europe/Paris]"
+             )
+
+      assert {:ok, nights} = Tempo.to_interval(upkeep, within: ~o"2026[Europe/Paris]")
+      assert {:ok, members} = Tempo.members(nights)
+      assert Tempo.count(~o"2026", :day) == {:ok, length(members)}
+      assert members == Enum.sort(members, Tempo)
+    end
+
+    test "places one by the window that holds where the clock comes back" do
+      upkeep = ~o"T02:30/T04"
+      after_it = ~o"2026-03-29T03/T05[Europe/Paris]"
+
+      assert Tempo.equal?(
+               Tempo.to_interval!(upkeep, within: after_it),
+               ~o"2026-03-29T03/T04[Europe/Paris]"
+             )
+
+      before_it = ~o"2026-03-29T00/T01[Europe/Paris]"
+      assert Tempo.members(Tempo.to_interval!(upkeep, within: before_it)) == {:ok, []}
     end
   end
 

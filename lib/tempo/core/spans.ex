@@ -833,9 +833,13 @@ defmodule Tempo.Spans do
   end
 
   defp each_placed_span(%Tempo{form: {:span, %Tempo{} = from, to}} = span, window, options) do
-    with {:ok, starts} <- held_in(from, window, options) do
-      starts
-      |> Enum.flat_map(&placed_from(span, &1, end_after(to, &1, from)))
+    with {:ok, starts} <- held_in(from, window, options),
+         {:ok, skipped} <- skipped_in(from, window) do
+      shown = Enum.flat_map(starts, &placed_from(span, &1, end_after(to, &1, from)))
+      begun = Enum.flat_map(skipped -- starts, &begun_after_skip(span, &1, to, from))
+
+      shown
+      |> in_order_with(begun)
       |> each_spans_of(open_end_options(to, window))
     end
   end
@@ -873,6 +877,65 @@ defmodule Tempo.Spans do
 
   defp each_placed_span(%Tempo{form: {:span, from, to}} = span, _window, options) do
     written_spans(span, from, to, options)
+  end
+
+  # The readings of a start that a zone's clock skips where it goes forward
+  # within a window. No selection answers one, and a span is shown from
+  # there on.
+  defp skipped_in(from, window) do
+    with {:ok, periods} <- window_periods(window) do
+      {:ok,
+       periods
+       |> Enum.flat_map(&skips_in/1)
+       |> Enum.uniq()
+       |> Enum.flat_map(&readings_skipped(from, &1))}
+    end
+  end
+
+  defp skips_in(%Placed{start: start, stop: stop, span: %Tempo{zone: %Zone{}} = span})
+       when is_integer(start) and is_integer(stop) do
+    %{zone: zone, shift: shift} = frame_of(span)
+
+    if is_nil(shift) do
+      zone
+      |> Zone.skips(start, stop)
+      |> Enum.map(fn {_change, first, last} -> {first, last, span} end)
+    else
+      []
+    end
+  end
+
+  defp skips_in(_on_no_clock_that_changes) do
+    []
+  end
+
+  defp readings_skipped(from, {first, last, %Tempo{zone: zone} = span}) do
+    wall = %{span | zone: nil}
+
+    with {:ok, readings} <-
+           readings(from, stretch(first, last, %Duration{units: [second: 0]}, from, wall), []) do
+      readings
+      |> Enum.filter(&(start_position(&1) in first..(last - 1)//1))
+      |> Enum.map(&%{&1 | zone: zone})
+      |> Enum.filter(&starts_skipped?/1)
+    end
+    |> found_readings()
+  end
+
+  defp found_readings(readings) when is_list(readings) do
+    readings
+  end
+
+  defp found_readings({:error, _exception}) do
+    []
+  end
+
+  defp in_order_with(spans, []) do
+    spans
+  end
+
+  defp in_order_with(spans, more) do
+    Enum.sort_by(spans ++ more, &start_position(first_of(&1)))
   end
 
   defp closed(periods, window) do
@@ -1051,15 +1114,71 @@ defmodule Tempo.Spans do
 
   @doc """
   A span a selection placed, with its readings those its zone's clock shows,
-  as one placed by a window has them: none where it starts at a reading the
-  clock skips, and where it ends at one, the end a window finds.
+  as one placed by a window has them: where it starts at a reading the clock
+  skips it begins as the clock comes back (decision 153), none where all of
+  it is skipped, and where it ends at one, the end a window finds.
   """
   @spec shown(Tempo.t(), Tempo.t()) :: [Tempo.t()]
   def shown(%Tempo{form: {:span, from, to}} = placed, %Tempo{form: {:span, first, last}}) do
     cond do
-      starts_skipped?(placed) -> []
-      not starts_skipped?(to) -> [placed]
-      true -> placed_from(placed, from, end_after(last, from, first))
+      starts_skipped?(placed) ->
+        placed
+        |> begun_after_skip(from, last, first)
+        |> Enum.map(&ended_as(&1, to))
+
+      not starts_skipped?(to) ->
+        [placed]
+
+      true ->
+        placed
+        |> placed_from(from, end_after(last, from, first))
+        |> Enum.map(&ended_as(&1, to))
+    end
+  end
+
+  # An end found anew is a date, and is written as the selection placed it:
+  # a week date beside a week date.
+  defp ended_as(%Tempo{form: {:span, from, %Tempo{} = found}} = span, %Tempo{} = to) do
+    case end_position(found) do
+      {:ok, stop} when is_integer(stop) ->
+        %{span | form: {:span, from, value_at(stop, to, :end, from)}}
+
+      _no_place ->
+        span
+    end
+  end
+
+  defp ended_as(span, _length_or_open) do
+    span
+  end
+
+  # A span whose start the clock skips is what the clock shows of it: it
+  # begins as the clock comes back, and keeps its length or the end written.
+  # The end is looked for on the wall, where the start has a place: one that
+  # is skipped too, or comes no later than the clock does, leaves nothing.
+  defp begun_after_skip(span, from, to, written) do
+    begun = value_at(start_position(from), from, :start, from)
+    on_the_wall = %{from | zone: nil}
+
+    case end_after(on_the_wall(to), on_the_wall, written) do
+      %Tempo{} = wall_end -> ended_after_skip(span, begun, %{wall_end | zone: from.zone})
+      length_open_or_none -> placed_from(span, begun, length_open_or_none)
+    end
+  end
+
+  defp on_the_wall(%Tempo{} = to) do
+    %{to | zone: nil}
+  end
+
+  defp on_the_wall(length_or_open) do
+    length_or_open
+  end
+
+  defp ended_after_skip(span, begun, to) do
+    if not starts_skipped?(to) and ends_after?(to, start_position(begun)) do
+      placed_from(span, begun, to)
+    else
+      []
     end
   end
 
@@ -1817,7 +1936,7 @@ defmodule Tempo.Spans do
     case {extent(from), end_position(to)} do
       {{:ok, {start, _}}, {:ok, stop}}
       when is_integer(start) and is_integer(stop) and stop <= start ->
-        run_on_to(span, next_end(span, written, stop))
+        run_on_to(span, next_end(span, written, shown_stop(to, stop)))
 
       # A 29th of February the window's year has not.
       {{:ok, _start}, {:error, _exception}} ->
@@ -1830,6 +1949,16 @@ defmodule Tempo.Spans do
 
   defp run_on(span, _written) do
     span
+  end
+
+  # An end the clock skips is placed where the clock comes back, which is no
+  # place to step a turn from: midnight, on a day that begins at one.
+  defp shown_stop(to, stop) do
+    if starts_skipped?(to) do
+      nil
+    else
+      stop
+    end
   end
 
   # A turn of the clock or of the week is a length; a day of a month, and of

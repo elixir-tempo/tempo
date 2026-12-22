@@ -279,6 +279,29 @@ defmodule Tempo.Zone do
     end)
   end
 
+  @doc """
+  Where a zone's clock goes forward from one UTC tick up to another: the
+  tick of each such change, and the wall readings `[from, to)` it skips.
+  """
+  @spec skips(t() | nil, tick(), tick()) :: [{tick(), tick(), tick()}]
+  def skips(%__MODULE__{name: name}, start, stop) when is_binary(name) do
+    name
+    |> table(stop)
+    |> Table.stretches(start - 1, stop)
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.flat_map(fn
+      [{_, change, before}, {change, _, later}] when before < later and change >= start ->
+        [{change, change + before, change + later}]
+
+      _back ->
+        []
+    end)
+  end
+
+  def skips(_zone, _start, _stop) do
+    []
+  end
+
   @doc "Whether a zone's clock skips a wall reading."
   @spec skipped?(t(), tick()) :: boolean()
   def skipped?(%__MODULE__{} = zone, wall) do

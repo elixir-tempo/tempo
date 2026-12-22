@@ -49,11 +49,58 @@ defmodule Tempo.SelectTest do
 
       assert [] = texts(Tempo.select(~o"2024-03-10[America/New_York]", ~o"T02"))
 
-      for skipped <- [~o"T02/T04", ~o"T02:30/PT2H", ~o"T02:30", [~o"T02/T04"]] do
-        assert [] = texts(Tempo.select(~o"2024-03-10[America/New_York]", skipped))
-      end
+      assert [] = texts(Tempo.select(~o"2024-03-10[America/New_York]", ~o"T02:30"))
+    end
 
-      assert [] = texts(Tempo.select(~o"2011-12[Pacific/Apia]", ~o"30DT9H/T10H"))
+    # Decision 153: an interval is what the clock shows of it. One selected
+    # and one a window places are the same, and read back.
+    test "begins an interval at a skipped reading as the clock comes back" do
+      for {base, interval, expected} <- [
+            {~o"2024-03-10[America/New_York]", ~o"T02/T04",
+             ~o"2024-03-10T03/T04[America/New_York]"},
+            {~o"2024-03-10[America/New_York]", ~o"T02:30/T04",
+             ~o"2024-03-10T03/T04[America/New_York]"},
+            {~o"2024-03-10[America/New_York]", ~o"T02:30/T03:15",
+             ~o"2024-03-10T03:00/T03:15[America/New_York]"},
+            {~o"2024-03-10[America/New_York]", ~o"T02:30/PT2H",
+             ~o"2024-03-10T03/T05[America/New_York]"},
+            {~o"2024-03-10[America/New_York]", ~o"T02:30/T02:15",
+             ~o"2024-03-10T03:00/2024-03-11T02:15[America/New_York]"},
+            {~o"2024Y3M[America/New_York]", ~o"10DT2H30M/10DT4H",
+             ~o"2024-03-10T03/T04[America/New_York]"},
+            {~o"2024Y10W[America/New_York]", ~o"7KT2H30M/7KT4H",
+             ~o"2024-03-10T03/T04[America/New_York]"},
+            {~o"2026-10-04[Australia/Lord_Howe]", ~o"T02/T04",
+             ~o"2026-10-04T02:30/T04:00[Australia/Lord_Howe]"},
+            {~o"2011-12[Pacific/Apia]", ~o"30D/31D", ~o"2011-12-31[Pacific/Apia]"},
+            {~o"2011-12[Pacific/Apia]", ~o"30DT22H/31DT2H", ~o"2011-12-31T00/T02[Pacific/Apia]"}
+          ] do
+        assert {:ok, selected} = Tempo.select(base, interval)
+        assert Tempo.equal?(selected, expected), "#{inspect(interval)} in #{inspect(base)}"
+        assert Tempo.equal?(selected, Tempo.to_interval!(interval, within: base))
+        assert {:ok, ^selected} = Tempo.from_iso8601(Tempo.to_iso8601!(selected))
+      end
+    end
+
+    test "gives nothing for an interval the clock skips all of" do
+      for {day, interval} <- [
+            {~o"2024-03-10[America/New_York]", ~o"T02/T03"},
+            {~o"2024-03-10[America/New_York]", ~o"T02:15/T02:45"},
+            {~o"2011-12[Pacific/Apia]", ~o"30DT9H/T10H"},
+            {~o"2011-12[Pacific/Apia]", ~o"30D/30D"}
+          ] do
+        assert [] = texts(Tempo.select(day, interval))
+        assert {:ok, []} = Tempo.members(Tempo.to_interval!(interval, within: day))
+      end
+    end
+
+    test "ends an interval at the next midnight where the day's own is skipped" do
+      day = ~o"2026-09-06[America/Santiago]"
+      expected = ~o"{2026-09-06T01/2026-09-07T00}[America/Santiago]"
+
+      assert {:ok, selected} = Tempo.select(day, ~o"T01/T00")
+      assert Tempo.equal?(selected, expected)
+      assert Tempo.equal?(Tempo.to_interval!(~o"T01/T00", within: day), expected)
     end
 
     # One that ends at a skipped reading ends where a shift lands it, and

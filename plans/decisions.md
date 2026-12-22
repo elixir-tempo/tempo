@@ -1638,9 +1638,17 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **Question.** `Tempo.select(~o"2026-03-29[Europe/Paris]", ~o"T02:30/T04")` gave an interval from 02:30, a reading Paris does not show that day; a `:within` window gave nothing, as `select/2` does for `~o"T02:30"` alone. Two tests held it to the interval.
 
-* **Decision (2026-12-22, Claude's, for review).** Decision 36's rule: a reading the clock skips is no value, so an interval that starts at one is not selected. What was given could not be read back. An interval that ends at one ends where a shift lands it (decision 151), 03:30, where `select/2` wrote 02:30 and measured an hour for the hour and a half a window gave. The other choice was to begin the interval where the clock comes back, at 03:00, which keeps the hour to 04:00 that does pass; it would be the one place a selection answers a reading it was not asked for.
+* **First answer (2026-12-22, Claude's, never released).** Decision 36's rule: a reading the clock skips is no value, so an interval that starts at one is not selected. It made `select/2` agree with a window, and the window was wrong: `Tempo.difference/2` of the day and the interval left all of the day, though 03:00 to 04:00 passes that night and is taken. 2.12.0 did so too.
 
-* **State.** Built: `starts_skipped?/1` and `shown/2` in `Tempo.Spans`, and the same test of a value a window places. A day a zone leaves out whole (Pacific/Apia, 30 December 2011) is left out too.
+* **Decision (2026-12-22, the user's, on review).** The interval is what the clock shows of it. It begins as the clock comes back, 03:00, and keeps the end it was written with, or its length (`T02:30/PT2H` is 03:00 to 05:00). One the clock skips all of (`T02:15/T02:45`, `T02/T03`) is nothing. It is so in `select/2`, in a `:within` window, and so in the set operations, and of a day left out whole (`~o"30D/31D"` in Samoa's December 2011 is the 31st). A window holds it where it holds the moment the clock comes back.
+
+* **Kept.** A time of day alone at a skipped reading is no value (decision 36), and an occurrence of a rule that starts at one is ignored, as RFC 5545 §3.3.10 has it. An interval that ends at one ends where a shift lands it (decision 151), 03:30, where `select/2` once wrote 02:30.
+
+* **Found with it, and fixed.** On a day that begins at a skipped midnight (Santiago, Beirut), `T01/T00` selected ended at 01:00 the next day: a turn was stepped from where the clock came back. The end of one ending at a skipped reading is written as the selection's is, a week date beside a week date.
+
+* **How it was checked.** 1,456 intervals over eight days in seven zones, selected and placed by a window, against the moments `DateTime` gives their readings: 642 of the 2,912 answers differed, and 3 do. Those are one question, not changed: on the night the clock goes back, a window ends `T02:30/T02:15` at the second showing of 02:15, and a selection the next day.
+
+* **State.** Built: `begun_after_skip/4`, `skipped_in/2` and `shown_stop/2` in `Tempo.Spans`, `skips/3` in `Tempo.Zone`.
 
 ## 154. A rule that selects nothing, and one that selects a great deal
 
