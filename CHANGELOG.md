@@ -60,6 +60,10 @@
 
 * An hour or a minute left out of a value is zero, as ISO 8601-2 §7.10 has it: `~o"2018Y8M8DT30M"` is half past midnight, `~o"2018Y8M8DT0H30M"`, where it was half past every hour (decision 148).
 
+* A repeat rule's frequency is read, and the interval before it is each occurrence's length (ISO 8601-2 §13): `~o"R/2018-01-01/P1D/F3M"` is a day every three months. It was dropped, and the day repeated daily (decision 149).
+
+* An interval that starts at a wider unit than its length keeps its length: `Tempo.to_interval(~o"2018-01/P1D")` is the first of January, where it was the whole month (decision 150).
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).

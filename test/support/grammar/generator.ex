@@ -304,10 +304,12 @@ defmodule Tempo.Grammar.Generator do
   end
 
   def text(:repeat_rule) do
-    case pick(1..3) do
+    case pick(1..5) do
       1 -> "R/#{year()}-01-01/P1Y/FL#{month()}M#{day()}DN"
       2 -> "R#{pick(1..10)}/#{year()}-#{two(month())}-01/P1M/FL#{pick(1..7)}K#{pick(1..4)}IN"
-      3 -> "R/#{year()}-01-01/P1Y/F1YL#{month()}M#{day()}DN"
+      3 -> "R/#{year()}-01-01/P1D/F1YL#{month()}M#{day()}DN"
+      4 -> "R/#{year()}-01-01/P#{pick(1..3)}D/F#{pick(1..12)}M"
+      5 -> "R/#{year()}-01-01T09/PT5M/FT#{pick(6..59)}M"
     end
   end
 

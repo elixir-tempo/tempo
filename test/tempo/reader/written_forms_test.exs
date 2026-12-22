@@ -162,4 +162,106 @@ defmodule Tempo.Reader.WrittenFormsTest do
       end
     end
   end
+
+  # ISO 8601-2 §13: `F` is how often a recurrence repeats, and the interval
+  # before it how long each occurrence is.
+  describe "a repeat rule's frequency" do
+    test "gives the occurrences of the standard's examples" do
+      for {text, occurrences} <- [
+            # §13.6.2, Examples 1 to 3.
+            {"R3/2018Y1M/P1M/F3M", ["2018-01", "2018-04", "2018-07"]},
+            {"R3/2018Y1M1D/P1D/F3M", ["2018-01-01", "2018-04-01", "2018-07-01"]},
+            {"R2/2018Y1M1DT0M/PT10M/F1M",
+             ["2018-01-01T00:00/2018-01-01T00:10", "2018-02-01T00:00/2018-02-01T00:10"]},
+            # §13.5, Examples 1 and 3.
+            {"R2/20150929T140000/20150929T153000/F2W",
+             ["2015-09-29T14:00/2015-09-29T15:30", "2015-10-13T14:00/2015-10-13T15:30"]},
+            {"R2/PT2H30M0S/20150929T153000/F2W",
+             ["2015-09-29T13:00/2015-09-29T15:30", "2015-10-13T13:00/2015-10-13T15:30"]},
+            # §13.6.1, Examples 1 and 3.
+            {"R3/2018-08-08/P1D/F1YL{3,8}M8DN", ["2018-08-08", "2019-03-08", "2019-08-08"]},
+            {"R3/2018-09-05/P1D/F1YL9M3K1IN", ["2018-09-05", "2019-09-04", "2020-09-02"]},
+            {"R2/2018-08-01T10:20:00/PT10M/F1ML{1,10}DT10H20M0SN",
+             ["2018-08-01T10:20/2018-08-01T10:30", "2018-08-10T10:20/2018-08-10T10:30"]},
+            # §13.6.3, Examples 2 and 3.
+            {"R2/2018-08-01T01:02:03/PT5M/F1D",
+             [
+               "2018-08-01T01:02:03/2018-08-01T01:07:03",
+               "2018-08-02T01:02:03/2018-08-02T01:07:03"
+             ]},
+            {"R3/2018Y8M1DT1H/P1D/F2ML{1,3}DN",
+             [
+               "2018-08-01T01/2018-08-02T01",
+               "2018-08-03T01/2018-08-04T01",
+               "2018-10-01T01/2018-10-02T01"
+             ]}
+          ] do
+        assert_occurrences(text, occurrences)
+      end
+    end
+
+    test "keeps the start's place in each repeat, however the start is written" do
+      for {text, occurrences} <- [
+            {"R2/2018-01-03/P1D/F2W", ["2018-01-03", "2018-01-17"]},
+            {"R2/2018-05-12/P1D/F1Y", ["2018-05-12", "2019-05-12"]},
+            {"R3/2018-01-31/P1D/F1M", ["2018-01-31", "2018-03-31", "2018-05-31"]},
+            {"R2/2018Y40O/P1D/F1M", ["2018-02-09", "2018-03-09"]},
+            {"R2/2018Y2W3K/P1D/F1M", ["2018-01-10", "2018-02-10"]},
+            {"R2/2018Y2W/P1W/F2W", ["2018-W02", "2018-W04"]},
+            {"R2/2018Y34M/P1D/F1Y", ["2018-04-01", "2019-04-01"]},
+            {"R2/2018/P1D/F1M", ["2018-01-01", "2018-02-01"]},
+            {"R2/2018-02-28/2018-03-02/F1M", ["2018-02-28/2018-03-02", "2018-03-28/2018-03-30"]},
+            {"R2/2018-01-01T09/PT5M/FT15M",
+             ["2018-01-01T09:00/2018-01-01T09:05", "2018-01-01T09:15/2018-01-01T09:20"]},
+            {"{R2/2018-01-01/P1D/F1M}", ["2018-01-01", "2018-02-01"]}
+          ] do
+        assert_occurrences(text, occurrences)
+      end
+    end
+
+    test "is written back as it was" do
+      for {text, written} <- [
+            {"R/2018Y1M1D/P1D/F3M", "R/2018Y1M1D/P1D/F3M"},
+            {"R5/2018Y1M1DT0M/PT10M/F1M", "R5/2018Y1M1DT0H0M/PT10M/F1M"},
+            {"R/2018Y1M1D/P1D/2019Y/F3M", "R/2018Y1M1D/P1D/2019Y/F3M"},
+            {"R/2018Y1M1DT9H/PT5M/F1H", "R/2018Y1M1DT9H/PT5M/FT1H"},
+            {"R/2018Y1M1DT9H/PT5M/FT15M", "R/2018Y1M1DT9H/PT5M/FT15M"},
+            {"R/5779Y1M1D/P2D/F1Y[u-ca=hebrew]", "R/5779Y1M1D/P2D/F1Y[u-ca=hebrew]"},
+            {"R/2018Y1M1D/P1D/F1YL7M4DN", "R/2018Y1M1D/P1Y/FLL7M4DN/P1DN"},
+            {"R/2018Y1M1D/P3M/FLLN/P1DN", "R/2018Y1M1D/P1D/F3M"}
+          ] do
+        assert {:ok, recurrence} = Tempo.from_iso8601(text)
+        assert {text, Tempo.to_iso8601(recurrence)} == {text, {:ok, written}}
+        assert {text, Tempo.from_iso8601(written)} == {text, {:ok, recurrence}}
+      end
+    end
+
+    test "is refused where it is none, or the interval has no length" do
+      for text <- [
+            "R/2018-01-01/P1D/F0M",
+            "R/2018-01-01/P1D/F5C",
+            "R/2018-01-01/P1D/FT1D",
+            "R/2018-01-01/P1D/F",
+            "R/2018-01-01/../F1M",
+            "R/../2018-01-01/F1M",
+            "R/2018-01-02/2018-01-01/F1M"
+          ] do
+        assert {^text, {:error, %_{__exception__: true}}} = {text, Tempo.from_iso8601(text)}
+      end
+    end
+  end
+
+  defp assert_occurrences(text, expected) do
+    {:ok, recurrence} = Tempo.from_iso8601(text)
+    {:ok, interval} = Tempo.to_interval(recurrence)
+    {:ok, members} = Tempo.members(interval)
+    members = Enum.to_list(members)
+
+    assert {text, length(members)} == {text, length(expected)}
+
+    for {member, written} <- Enum.zip(members, expected) do
+      assert {text, member, Tempo.equal?(member, Tempo.from_iso8601!(written))} ==
+               {text, member, true}
+    end
+  end
 end

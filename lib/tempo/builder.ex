@@ -217,12 +217,13 @@ defmodule Tempo.Builder do
 
   @doc """
   The days an expression selects, each the start of a stretch of a length:
-  a holiday of several days.
+  a holiday of several days. A recurrence with a start that selects nothing
+  has each of its occurrences that long.
 
   ### Arguments
 
-  * `step` is an expression that selects days, or the result of the step
-    before.
+  * `step` is an expression that selects days, a recurrence with a start, or
+    the result of the step before.
 
   * `length` is a `t:Tempo.Duration.t/0`, or its units (`[day: 8]`).
 
@@ -231,7 +232,7 @@ defmodule Tempo.Builder do
   * `{:ok, expression}`, the expression selecting the stretches.
 
   * `{:error, exception}` for an error passed on, a length that is none,
-    or an expression that selects nothing.
+    or an expression that selects nothing and has no start.
 
   ### Examples
 
@@ -241,12 +242,18 @@ defmodule Tempo.Builder do
       ...> |> lasting(day: 2)
       {:ok, ~o"R/../P1Y/FLL8M16DN/P2DN"}
 
+      iex> import Tempo.Builder
+      iex> every(month: 3)
+      ...> |> starting(~o"2018-01-01")
+      ...> |> lasting(day: 1)
+      {:ok, ~o"R/2018-01-01/P1D/F3M"}
+
   """
   @spec lasting(step(), Duration.t() | keyword()) :: result()
   def lasting(step, length) do
     with {:ok, expression} <- Build.expression(step),
          {:ok, length} <- a_length(length),
-         do: Build.nesting(expression, length)
+         do: Build.lasting(expression, length)
   end
 
   # A day named is the day of the week it is, numbered as the expression's

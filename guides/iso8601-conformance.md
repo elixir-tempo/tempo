@@ -132,7 +132,9 @@ iex> Enum.count(~o"2026-06T17")
 | Margin of error | `2018±2Y` | as written |
 | Selection (§12) | `L1MN`, `2018Y3ML1K1IN`, `L5KT{9,17}H2IN` | as written |
 | Selection with a window (§12.10) | `LL(easter)eN/-P7DN`, `L11MLL1K1IN/P9DN2K1IN` | as written |
-| Repeat rule (§13) | `R/2026-01-01/P1M/FL1K2IN` | as written |
+| Repeat rule (§13) | `R/2026-01-01/P1D/F3M` | as written |
+| Repeat rule with a selection (§13.4.3) | `R/2026-01-01/P1D/F1ML1K2IN` | `R/2026Y1M1D/P1M/FLL1K2IN/P1DN` |
+| Repeat rule with no frequency (Tempo's own) | `R/2026-01-01/P1M/FL1K2IN` | as written |
 | Explicit time shift (§7.4) | `Z`, `Z8H`, `Z-5H30M` | as written |
 
 ### Qualification

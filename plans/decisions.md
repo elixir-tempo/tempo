@@ -1573,3 +1573,31 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **A minute with nothing coarser written is as written.** `T30M` alone is by the letter of §7.10 00:30. `Tempo.select/2` takes it as the half hour of whatever it is asked of, and the cookbook's `Tempo.select(hour, ~o"T-1M")` is the last minute of any hour, so it is kept; placed on a day with `Tempo.on/2` it is 00:30.
 
 * **State.** Built: `Tempo.Unit.zeros_filled/1` and `Tempo.Build.zeros_filled/1`, which the reader, `Tempo.new/1` and `Tempo.Build.unspecifying/2` share.
+
+## 149. A repeat rule's frequency is the cadence, and the interval before it the length
+
+* **Question.** `R/2018Y1M1D/P1D/F3M` was read as every day: the reader took the cadence from the interval and set the `F3M` aside, and the writer had none to write. ISO 8601-2 §13.4.2 has `F3M` say how often the interval repeats, and the interval say when the first occurrence starts and how long each is.
+
+* **Decision (2026-12-22, the user asked for the fix; the form Claude's, for review).** Read as the standard has it. The expression is the one `Tempo.RRule.parse/2` makes of a rule with a `:duration`: the cadence, and a selection that opens a window of the length. The length of an interval of two ends is the exact one (decision 142), and an interval written as a length and its end starts that long before it.
+
+* **With no selection** an occurrence keeps its start's place in each repeat (§13.6.3): the day of the month in a rule of months, the weekday in one of weeks. It is written as the standard writes it, `R/2018Y1M1D/P1D/F3M`. With one it is written as a rule with a length already was, `R/2018Y8M8D/P1Y/FLL{3,8}M8DN/P1DN` for `R/2018-08-08/P1D/F1YL{3,8}M8DN`; the two read to one expression.
+
+* **What changes.** `R/2018-01-01/P1Y/F1YL7M4DN` is a year from each 4 July, since its interval is a year; `P1D/F1YL7M4DN` is the day. A rule with no frequency (`P1Y/FL7M4DN`) is Tempo's own form, repeats by its interval and is as it was.
+
+* **Written.** A unit of the clock follows a `T` (`FT15M`, `FT1H`), as in a duration, so that a minute is not a month. `F1H` and `F30S` are read too.
+
+* **Built.** `Tempo.every/2` takes `select: [selection: [], window: length]`, and `Tempo.Builder.lasting/2` a recurrence with a start that selects nothing. With no start it is still an error.
+
+* **How it was checked.** The examples of §13.5, §13.6.1, §13.6.2 and §13.6.3, as tests, save Example 1 of §13.6.3: it calls `1K` Sunday, where ISO 8601-1 has Monday, and gives the standard's dates with `7K`. Two of its own lists skip an occurrence or misprint a month (§13.6.1, Examples 2 and 3).
+
+* **State.** Built: `repeated/1` in `Tempo.Reader`, `first_occurrence/1` and `place_of_start/2` in `Tempo.Recurrence`, `Tempo.Build.lasting/2`.
+
+## 150. An interval keeps its length where its start is written to a wider unit
+
+* **Question.** Found with decision 149. `Tempo.to_interval(~o"2018-01/P1D")` was the whole of January, and `~o"2018/P2M"` the whole of 2018: the end a duration gives was written to the start's unit, which cannot say it. The interval's own extent was right, so `Tempo.relation/2` and `Tempo.to_interval/2` disagreed.
+
+* **Decision (2026-12-22, Claude's, for review).** The end is written to the start's unit where that names it (`2018-01/P31D` is January), else to the month where that does, else to the day: `~o"2018Y1M/1D"`. A week's end is a day of a week.
+
+* **How it was checked.** 672 intervals, 21 starts by 16 lengths, each both ways: 205 changed their extent when resolved, and one does, `PT24H/T09`, a whole turn of a day with no date. None that kept its extent is lost.
+
+* **State.** Built: `duration_end/5` in `Tempo.Spans`.

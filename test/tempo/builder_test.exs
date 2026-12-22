@@ -646,6 +646,16 @@ defmodule Tempo.BuilderTest do
                {:ok, Tempo.from_iso8601!("{2026YLL12M25DN/P2DN,2026YLL1M1DN/P2DN}")}
     end
 
+    test "a recurrence with a start lasts the length in each repeat" do
+      quarterly =
+        every(month: 3)
+        |> starting(~o"2018-01-01")
+        |> lasting(day: 1)
+
+      assert quarterly == Tempo.from_iso8601("R/2018-01-01/P1D/F3M")
+      assert times(quarterly, 4) == Tempo.from_iso8601("R4/2018-01-01/P1D/F3M")
+    end
+
     test "what selects nothing has no stretch" do
       assert {:error, %ArgumentError{message: message}} =
                every(:year)

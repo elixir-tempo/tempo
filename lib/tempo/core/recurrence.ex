@@ -1012,9 +1012,46 @@ defmodule Tempo.Recurrence do
     end
   end
 
-  defp inherited_units(%Tempo{form: {:value, units}} = from, rule, first) do
-    rule = picking(rule)
+  defp inherited_units(%Tempo{form: {:value, _units}} = from, rule, first) do
+    case picking(rule) do
+      [] -> place_of_start(from, period_unit(first))
+      rule -> unnamed_units(from, rule, first)
+    end
+  end
 
+  defp inherited_units(_from, _rule, _first) do
+    []
+  end
+
+  # A rule that names nothing is at its start's own place in each period
+  # (ISO 8601-2 §13.6.3): the day of the month in a rule of months, the
+  # weekday in one of weeks. A start written on another axis than a date's
+  # (a day of the year, a quarter) is read as the date it is or begins on.
+  defp place_of_start(%Tempo{form: {:value, units}} = from, :week) do
+    if Unit.resolution(units) == :week do
+      []
+    else
+      [{:day_of_week, Tempo.day_of_week(first_day(from))} | Unit.clock_units(units)]
+    end
+  end
+
+  defp place_of_start(%Tempo{form: {:value, units}} = from, unit) do
+    %Tempo{form: {:value, units}} =
+      if Enum.all?(Unit.date_units(units), fn {held, _} -> held in [:year, :month, :day] end) do
+        from
+      else
+        first_day(from)
+      end
+
+    Enum.filter(units, fn {finer, _held} -> Unit.compare(finer, unit) == :gt end)
+  end
+
+  defp first_day(%Tempo{form: {:value, units}} = from) do
+    day = Shift.period_units(Spans.start_position(from), :day, Spans.frame_of(from))
+    %{from | form: {:value, day ++ Unit.clock_units(units)}}
+  end
+
+  defp unnamed_units(%Tempo{form: {:value, units}} = from, rule, first) do
     rule_parts =
       rule
       |> with_nested()
@@ -1033,10 +1070,6 @@ defmodule Tempo.Recurrence do
       Unit.compare(Unit.grain(unit), finest) == :gt and not Keyword.has_key?(rule, unit)
     end)
     |> weekday_of_week(rule, from)
-  end
-
-  defp inherited_units(_from, _rule, _first) do
-    []
   end
 
   # What a rule names includes what a selection within it names: the last
@@ -1514,6 +1547,46 @@ defmodule Tempo.Recurrence do
     else
       cadence(from, to, first, recurrence)
     end
+  end
+
+  @doc """
+  Where the first of a recurrence's intervals starts and how long it is: its
+  written duration, else the exact length between its ends. One written to
+  its end starts that long before it.
+  """
+  @spec first_occurrence(Tempo.t()) ::
+          {:ok, Tempo.t() | :open, Duration.t()} | {:error, Exception.t()}
+  def first_occurrence(%Tempo{form: {:span, %Duration{} = length, %Tempo{}}} = first) do
+    with {:ok, [base]} <- one_base(first, first) do
+      %Tempo{form: {:span, from, _to}} = spanned(base)
+      {:ok, from, length}
+    end
+  end
+
+  def first_occurrence(%Tempo{form: {:span, from, %Duration{} = length}})
+      when not is_struct(from, Duration) do
+    {:ok, from, length}
+  end
+
+  def first_occurrence(%Tempo{form: {:span, %Tempo{} = from, %Tempo{} = to}} = first) do
+    with {:ok, [base]} <- one_base(first, first),
+         {:ok, length} <- cadence(from, to, base, first),
+         {:ok, length} <- Duration.canonical(length, largest: largest_unit(length)) do
+      {:ok, from, length}
+    end
+  end
+
+  def first_occurrence(first) do
+    {:error, conversion(first, :open)}
+  end
+
+  # An exact length is written in hours, and one of whole days in days.
+  defp largest_unit(%Duration{units: [{:day, _days}]}) do
+    :day
+  end
+
+  defp largest_unit(_elapsed) do
+    :hour
   end
 
   # The cadence of a recurrence: its written duration, else the length of its first span in days or ticks.

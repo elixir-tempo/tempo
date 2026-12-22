@@ -233,4 +233,30 @@ defmodule Tempo.IntervalTest do
                Interval.instants(~D[2026-06-15])
     end
   end
+
+  describe "an interval whose start is written to a wider unit than its length" do
+    # The end was written to the start's unit: a day from January was the
+    # whole of January.
+    test "is as long as its length" do
+      for {interval, expected} <- [
+            {~o"2018-01/P1D", ~o"2018-01-01"},
+            {~o"2018-01/P1W", ~o"2018-01-01/2018-01-07"},
+            {~o"2018/P2M", ~o"2018-01/2018-02"},
+            {~o"2018/P1M1D", ~o"2018-01-01/2018-02-01"},
+            {~o"P1D/2018-01", ~o"2018-01-31"},
+            {~o"P1M/2018", ~o"2018-12"},
+            {~o"2018-W02/P2D", ~o"2018-01-08/2018-01-09"},
+            {~o"2018-W02/PT1H", ~o"2018-01-08T00"},
+            {~o"PT1H/2018-W02", ~o"2018-01-14T23"}
+          ] do
+        {:ok, resolved} = Tempo.to_interval(interval)
+        assert {interval, Tempo.equal?(resolved, expected)} == {interval, true}
+      end
+    end
+
+    test "keeps its start's unit where the length fills it" do
+      assert Tempo.to_interval(~o"2018-01/P31D") == Tempo.to_interval(~o"2018-01")
+      assert Tempo.to_interval(~o"2018/P12M") == Tempo.to_interval(~o"2018")
+    end
+  end
 end

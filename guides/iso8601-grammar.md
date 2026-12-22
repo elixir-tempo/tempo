@@ -329,12 +329,13 @@ Rules are written higher order first (§12.1) and each kind at most once. A posi
 ### 3.14 Repeat rules (§13)
 
 ```abnf
-eligibility     = "F" integer ("Y" / "M" / "W" / "D" / "H" / "M" / "S")   ; §13.4.2: F2W, F1Y; the unit after T is a minute
+eligibility     = "F" integer ("Y" / "M" / "W" / "D" / "H" / "S")   ; §13.4.2: F2W, F1Y
+                / "FT" integer ("H" / "M" / "S")             ; the unit after T is a minute: FT15M
 repeat-rule     = eligibility [selection]                    ; §13.4.1
 recurrence-rule = "R" [integer] "/" (interval / intervalE) "/" repeat-rule   ; §13.5: R12/20150929T140000/P1H30M0S/F2W
 ```
 
-The eligibility part sets the cadence and the eligible interval (the last unit of each repeating interval, §13.4.2 c)); the selection part selects within each eligible interval (§13.4.3); components of the start of lower order than the eligibility's unit that the selection does not name are inherited from it (§13.6.3). Tempo reads a repeat rule with or without `F`: `R/2026-01-01/P1Y/FL12M25DN`, and reads the cadence from the interval's duration where `F` is absent.
+The interval is each occurrence's start and length, and the eligibility part sets the cadence and the eligible interval (the last unit of each repeating interval, §13.4.2 c)); the selection part selects within each eligible interval (§13.4.3); components of the start of lower order than the eligibility's unit that the selection does not name are inherited from it (§13.6.3). Tempo also reads a repeat rule with no frequency, `R/2026-01-01/P1Y/FL12M25DN`, which repeats by its interval's duration and lasts one unit of what it selects.
 
 ## 4. RFC 9557, the IXDTF suffix
 

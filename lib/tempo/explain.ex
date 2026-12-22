@@ -151,6 +151,11 @@ defmodule Tempo.Explain do
     ""
   end
 
+  # A rule that selects nothing keeps its start's place in each repeat.
+  defp rule_words([selection: [], window: %Duration{} = length], first) do
+    ". It repeats every#{String.replace_prefix(cadence_words(first), " of", "")}, each lasting #{words(length)}"
+  end
+
   defp rule_words(rule, %Tempo{calendar: calendar} = first) do
     ". In each repeat#{cadence_words(first)} it selects #{parts_words(rule, calendar)}"
   end

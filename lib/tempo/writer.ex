@@ -34,6 +34,9 @@ defmodule Tempo.Writer do
     season: "M"
   }
 
+  # The units an `F` rule repeats by (ISO 8601-2 §13.4.2).
+  @frequencies [:year, :month, :week, :day, :hour, :minute, :second]
+
   @qualifier_marks %{uncertain: "?", approximate: "~", both: "%"}
 
   @doc "An expression or a duration as ISO 8601 text."
@@ -137,6 +140,31 @@ defmodule Tempo.Writer do
 
   def body(%Tempo{form: {:span, from, to}}) do
     [body(from), "/", body(abbreviated(to, from))]
+  end
+
+  # A recurrence that selects nothing and has a length of its own is written
+  # as ISO 8601-2 §13.5 has it: the interval of an occurrence, then how often
+  # it repeats (`R/2018Y1M1D/P1D/F3M`).
+  def body(%Tempo{
+        form:
+          {:every, %Tempo{form: {:span, from, %Duration{units: [{unit, n}]}}} = first, bound,
+           [selection: [], window: %Duration{} = length]}
+      })
+      when unit in @frequencies and is_integer(n) and n > 0 and
+             not is_struct(from, Duration) do
+    interval = body(%{first | form: {:span, from, length}})
+
+    [
+      "R",
+      count(bound),
+      "/",
+      interval,
+      until(bound),
+      "/F",
+      frequency(unit),
+      Integer.to_string(n),
+      @designators[unit]
+    ]
   end
 
   def body(%Tempo{form: {:every, first, bound, rule}}) do
@@ -619,6 +647,15 @@ defmodule Tempo.Writer do
 
   defp count(_bound) do
     ""
+  end
+
+  # A unit of the clock is written after a `T`, as in a duration.
+  defp frequency(unit) do
+    if Unit.clock?(unit) do
+      "T"
+    else
+      ""
+    end
   end
 
   defp until(%Tempo{} = until) do

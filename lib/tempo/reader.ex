@@ -18,11 +18,23 @@ defmodule Tempo.Reader do
   alias Tempo.Reader.Selection
   alias Tempo.Reader.Suffix
   alias Tempo.Reader.Value
+  alias Tempo.Recurrence
   alias Tempo.Season
   alias Tempo.Shift
   alias Tempo.Spans
   alias Tempo.Unit
   alias Tempo.Validate
+
+  # The units a repeat rule's frequency is written in, before a `T` and after.
+  @frequencies %{
+    "Y" => :year,
+    "M" => :month,
+    "W" => :week,
+    "D" => :day,
+    "H" => :hour,
+    "S" => :second
+  }
+  @clock_frequencies %{"H" => :hour, "M" => :minute, "S" => :second}
 
   @suffix_inside "a zone, a calendar or a tag is written once, after the whole expression"
 
@@ -48,7 +60,8 @@ defmodule Tempo.Reader do
          framed = in_frame(expression, calendar, suffix),
          {:ok, expression} <- overflow(framed, options[:overflow]),
          offsets_resolved = Offset.resolved(expression, Keyword.get(options, :offset, :reject)),
-         {:ok, expression} <- Disambiguation.resolved(offsets_resolved, options[:disambiguation]) do
+         {:ok, expression} <- Disambiguation.resolved(offsets_resolved, options[:disambiguation]),
+         {:ok, expression} <- repeated(expression) do
       expression
       |> seasons_placed(options[:territory])
       |> validated()
@@ -63,6 +76,53 @@ defmodule Tempo.Reader do
 
   defp overflow(expression, _refuse) do
     {:ok, expression}
+  end
+
+  # `F3M` is how often a recurrence repeats, and the interval before it how
+  # long each occurrence is (ISO 8601-2 §13.4.2, §13.5). An interval's length
+  # is measured in its calendar and its zone, and so once it has them.
+  defp repeated(%Tempo{form: {:every, first, bound, {:frequency, cadence, parts}}} = recurrence) do
+    with {:ok, first} <- Validate.run(first),
+         {:ok, from, length} <- Recurrence.first_occurrence(first) do
+      first = %{first | form: {:span, from, cadence}}
+      rule = [selection: parts, window: length]
+      {:ok, %{recurrence | form: {:every, first, bound, rule}}}
+    end
+  end
+
+  defp repeated(%Tempo{form: {kind, members}} = set) when kind in [:all, :one] do
+    with {:ok, members} <- repeated_members(members), do: {:ok, %{set | form: {kind, members}}}
+  end
+
+  defp repeated(expression) do
+    {:ok, expression}
+  end
+
+  defp repeated_members(members) do
+    members
+    |> Enum.reduce_while({:ok, []}, fn member, {:ok, read} ->
+      case repeated_member(member) do
+        {:ok, member} -> {:cont, {:ok, [member | read]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> in_order()
+  end
+
+  defp repeated_member({:except, member}) do
+    with {:ok, member} <- repeated(member), do: {:ok, {:except, member}}
+  end
+
+  defp repeated_member(member) do
+    repeated(member)
+  end
+
+  defp in_order({:ok, members}) do
+    {:ok, Enum.reverse(members)}
+  end
+
+  defp in_order(error) do
+    error
   end
 
   # With a territory named, a season of 21 to 24 is given its months there
@@ -599,16 +659,20 @@ defmodule Tempo.Reader do
 
   defp rule(rule, text) do
     case eligibility(rule) do
-      {:ok, _eligibility, rest} -> rule_parts(selection_or_none(rest), rule, text)
+      {:ok, cadence, rest} -> rule_parts(selection_or_none(rest), cadence, rule, text)
       :error -> rule_error(rule, text)
     end
   end
 
-  defp rule_parts({:ok, parts, ""}, _rule, _text) do
+  defp rule_parts({:ok, parts, ""}, nil, _rule, _text) do
     {:ok, parts}
   end
 
-  defp rule_parts(_read, rule, text) do
+  defp rule_parts({:ok, parts, ""}, cadence, _rule, _text) do
+    {:ok, {:frequency, cadence, parts || []}}
+  end
+
+  defp rule_parts(_read, _cadence, rule, text) do
     rule_error(rule, text)
   end
 
@@ -621,19 +685,29 @@ defmodule Tempo.Reader do
      )}
   end
 
-  # `F2W`: the eligible intervals. Tempo reads the cadence from the interval,
-  # so the count and the unit are accepted and set aside.
+  # `F2W`: the eligible intervals, which are the cadence (`repeated/1`). A
+  # rule with none (`FL12M25DN`) is Tempo's own, and takes its cadence from
+  # the interval. A unit of the clock is written after a `T`, as in a
+  # duration, and `F1H` and `F30S`, which nothing else can be, without one.
   defp eligibility(<<"L", _::binary>> = rest) do
     {:ok, nil, rest}
   end
 
+  defp eligibility(<<"T", rest::binary>>) do
+    frequency(rest, @clock_frequencies)
+  end
+
   defp eligibility(rest) do
+    frequency(rest, @frequencies)
+  end
+
+  defp frequency(rest, units) do
     case Number.digits(rest) do
       {:ok, count, <<designator::binary-size(1), rest::binary>>}
-      when designator in ["Y", "M", "W", "D", "H", "S"] ->
-        {:ok, {count, designator}, rest}
+      when count > 0 and is_map_key(units, designator) ->
+        {:ok, %Duration{units: [{units[designator], count}]}, rest}
 
-      _ ->
+      _none ->
         :error
     end
   end

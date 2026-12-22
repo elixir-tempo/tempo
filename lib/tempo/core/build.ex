@@ -82,6 +82,9 @@ defmodule Tempo.Build do
       Keyword.has_key?(parts, :window) and not Keyword.has_key?(parts, :selection) ->
         {:error, argument("a :window is the length of what a nested :selection selects")}
 
+      parts[:selection] == [] and not Keyword.has_key?(parts, :window) ->
+        {:error, argument("a nested :selection with no :window selects something, not []")}
+
       true ->
         :ok
     end
@@ -134,6 +137,12 @@ defmodule Tempo.Build do
          ":roll of a selection is one of #{inspect(Workdays.conventions())}, not #{inspect(convention)}"
        )}
     end
+  end
+
+  # A window from a selection of nothing is the length of an occurrence that
+  # keeps its start's place (`R/2018Y1M1D/P1D/F3M`).
+  defp part({:selection, []}, _calendar) do
+    {:ok, {:selection, []}}
   end
 
   defp part({:selection, nested}, calendar) do
@@ -495,6 +504,30 @@ defmodule Tempo.Build do
        "a selection refines a value, a recurrence or a set of them, not #{inspect(other)}; " <>
          "select in an interval with Tempo.select/3"
      )}
+  end
+
+  @doc """
+  An expression each of whose occurrences is of a length: a window opened
+  from what it selects (`nesting/2`), or, for a recurrence with a start that
+  selects nothing, from its start's place in each repeat
+  (`R/2018Y1M1D/P1D/F3M`).
+  """
+  @spec lasting(Tempo.t(), Duration.t()) :: {:ok, Tempo.t()} | {:error, Exception.t()}
+  def lasting(
+        %Tempo{
+          form: {:every, %Tempo{form: {:span, %Tempo{form: {:value, _}}, _}} = first, bound, nil}
+        } =
+          recurrence,
+        %Duration{} = length
+      ) do
+    Validate.run(%{
+      recurrence
+      | form: {:every, first, bound, [selection: [], window: length]}
+    })
+  end
+
+  def lasting(%Tempo{} = expression, %Duration{} = length) do
+    nesting(expression, length)
   end
 
   @doc """

@@ -540,6 +540,27 @@ iex> Tempo.Cron.parse("0 9 * * 1")
 
 **Why.** A fixed start is an invented fact, and the present moment makes reading text depend on the clock. A rule with no start is what the text says, and it is the same as an RRULE read with none.
 
+### How often a recurrence repeats and how long it lasts (decision 149)
+
+**The question.** `R4/2018-01-01/P1D/F3M` has two durations, a day and three months. Which does it repeat by?
+
+**The alternatives.**
+
+* The interval's, as a recurrence with no rule does, the `F3M` being read and left out.
+
+* The rule's, the interval being the length of each occurrence.
+
+**The choice.** The rule's. A recurrence with no `F` frequency repeats by its interval, as before.
+
+```elixir
+iex> Enum.to_list(~o"R4/2018-01-01/P1D/F3M")
+[~o"2018Y1M1D", ~o"2018Y4M1D", ~o"2018Y7M1D", ~o"2018Y10M1D"]
+```
+
+> *"A **day**, every **three months**, four times from the first of January."*
+
+**Why.** It is what ISO 8601-2 §13 says of the two, and it keeps apart what an RRULE keeps apart: `FREQ` and `INTERVAL` are how often, and an event's `DURATION` is how long.
+
 ## Time zones and offsets
 
 Tempo holds an hour, a minute or a day in a named zone as the time that zone's clock shows it, and a time shift written beside a zone (`+02:00[Europe/Paris]`) as saying which of two showings is meant. These decisions are where that rule met the edges of the time zone database.

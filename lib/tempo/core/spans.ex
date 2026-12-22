@@ -1699,12 +1699,12 @@ defmodule Tempo.Spans do
   # A duration end is the period, at the other end's resolution, where the span begins or ends.
   defp resolved_end(%Duration{} = duration, _start, stop, :to, span, _options) do
     %Tempo{form: {:span, from, _}} = span
-    {:ok, value_at(stop, finer_model(from, duration), :end, span), stop}
+    {:ok, duration_end(stop, from, duration, :end, span), stop}
   end
 
   defp resolved_end(%Duration{} = duration, start, _stop, :from, span, _options) do
     %Tempo{form: {:span, _, to}} = span
-    {:ok, value_at(start, finer_model(to, duration), :start, span), start}
+    {:ok, duration_end(start, to, duration, :start, span), start}
   end
 
   defp resolved_end(:open, _start, _stop, side, span, options) do
@@ -1800,14 +1800,70 @@ defmodule Tempo.Spans do
     first_value([from, to])
   end
 
+  # A duration may end within the period the other end is written to: a day
+  # from January is its first, where January itself would be the month. The
+  # end is then written to the duration's own unit, or else to the day.
+  defp duration_end(position, %Tempo{form: {:value, units}} = other, duration, kind, span) do
+    {finest, _} = List.last(duration.units)
+    value = value_at(position, finer_model(other, duration), kind, span)
+
+    if Unit.clock?(finest) or not wider_than_a_day?(units) or
+         reads_back?(value, position, kind) do
+      value
+    else
+      [month_units(units), day_units(units)]
+      |> Enum.map(&value_at(position, %{other | form: {:value, &1}}, kind, span))
+      |> first_reading_back(position, kind)
+    end
+  end
+
+  defp wider_than_a_day?(units) do
+    Unit.compare(Unit.grain(Unit.resolution(units)), :day) == :lt
+  end
+
+  defp first_reading_back([month, day], position, kind) do
+    if reads_back?(month, position, kind) do
+      month
+    else
+      day
+    end
+  end
+
+  # The day of a week is one of its days of the week, and any other day is
+  # one of its month's.
+  defp day_units(units) do
+    if Keyword.has_key?(units, :week) do
+      Keyword.take(units, [:year, :week]) ++ [day_of_week: 1]
+    else
+      month_units(units) ++ [day: 1]
+    end
+  end
+
+  defp month_units(units) do
+    if Enum.any?(units, fn {unit, _held} -> Unit.compare(unit, :month) == :lt end) do
+      [year: 1, month: 1]
+    else
+      [month: 1]
+    end
+  end
+
   # A duration of hours from a date ends at a time of day: the model takes the duration's finest unit when finer.
   defp finer_model(%Tempo{form: {:value, units}} = model, %Duration{units: duration_units}) do
     {finest, _} = List.last(duration_units)
 
     if Unit.compare(Unit.resolution(units), finest) == :lt and Unit.clock?(finest) do
-      %{model | form: {:value, Unit.date_units(units) ++ clock_minima(finest)}}
+      %{model | form: {:value, dated_units(units) ++ clock_minima(finest)}}
     else
       %{model | form: {:value, Shift.finer_fraction(units, duration_units)}}
+    end
+  end
+
+  # A time of day is on a day, which a week alone does not name.
+  defp dated_units(units) do
+    if Unit.resolution(units) == :week do
+      day_units(units)
+    else
+      Unit.date_units(units)
     end
   end
 
