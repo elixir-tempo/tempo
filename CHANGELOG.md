@@ -1,6 +1,6 @@
 # Changelog
 
-## [v2.13.0] — 2026-12-22
+## [v2.13.0] — 2026-12-23
 
 ### Changed
 
@@ -24,6 +24,8 @@
 
 * `Tempo.select/3` returns a `:group_of_what` error for a group of days, weeks or hours with no year (`~o"1G10DU"`), where it selected nothing or, in a base with no end, never returned (decision 158).
 
+* `Tempo.at/2` and `Tempo.on/2` of two values that name one unit, a zone or a shift differently are a `Tempo.FrameError`, where a part was dropped: `~o"10M5D"` on `~o"11M"`, and `~o"2026-01-04T09:30"` at `~o"T10:30"` (decision 160).
+
 ### Added
 
 * `Tempo.new/1` takes a month or a day beside a quarter or a group, and a week beside a quarter: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
@@ -31,6 +33,10 @@
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.
 
 ### Fixed
+
+* `Tempo.at/2` and `Tempo.on/2` give one answer in either order where neither value has a year: `Tempo.at(~o"5D", ~o"10M")` is `~o"10M5D"`, where it was `~o"10M"` (decision 160).
+
+* `Tempo.at/2` keeps a half or another group and a qualification, places a month in a decade as an error where it raised, and gives a placed interval or set the calendar and zone of its parts.
 
 * A window and a set operation answer what `Tempo.select/3` does in a quarter, a week or a season: the 15th in the second quarter is three days, and in week 25 is 15 June, where they raised or were an error (decision 158).
 

@@ -5,14 +5,24 @@ defmodule Tempo.FrameError do
   without and no `:within` window to place it by, or two with no year on
   different cycles. Or one expression in the wrong frame for what was asked
   of it: a zoned one to be placed in a zone, a floating one to be moved to
-  another.
+  another. Or two that `Tempo.at/2` cannot make one value of: both name a
+  unit, a zone or a shift and differ (`{:both_name, :month}`), or one names a
+  date by its month and the other by its week (`:two_ways`).
 
   """
 
   defexception [:a, :b, :reason]
 
   @type reason ::
-          :floating_and_zoned | :needs_a_year | :cycles | :open | :several | :zoned | :floating
+          :floating_and_zoned
+          | :needs_a_year
+          | :cycles
+          | :open
+          | :several
+          | :zoned
+          | :floating
+          | {:both_name, atom()}
+          | :two_ways
   @type t :: %__MODULE__{a: term(), b: term(), reason: reason()}
 
   @impl true
@@ -51,6 +61,14 @@ defmodule Tempo.FrameError do
 
   defp describe(:several) do
     "cannot be related: a plural expression has several spans; use the set operations or Tempo.IntervalSet.relation_matrix/2"
+  end
+
+  defp describe({:both_name, named}) do
+    "cannot be one value: both name the #{String.replace(Atom.to_string(named), "_", " ")}, and they differ"
+  end
+
+  defp describe(:two_ways) do
+    "cannot be one value: together they name a date two ways, and a value is written one way"
   end
 
   defp describe(reason) do

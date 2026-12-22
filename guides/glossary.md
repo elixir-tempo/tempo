@@ -123,7 +123,7 @@ A function that can fail returns `{:error, exception}`, and its `!` form, a pred
 | `Tempo.ParseError` | A text that is not ISO 8601 as Tempo reads it. It says where the reading stopped. | |
 | `Tempo.InvalidDateError` | A text that is well formed and names no date or time: a thirteenth month, the 30th of February, an event no resolver knows. | `:unit` names the unit at fault |
 | `Tempo.ZoneError` | A zone Tempo cannot use. | `:unknown`, a name the database lacks; `:gap`, a reading the zone's clock skips; `:fold`, one it shows twice where `disambiguation: :reject` refuses it |
-| `Tempo.FrameError` | Two expressions that share no frame to be related or combined on, or one in the wrong frame for what was asked. | `:floating_and_zoned`, `:needs_a_year`, `:cycles`, `:open`, `:several`, `:zoned`, `:floating` |
+| `Tempo.FrameError` | Two expressions that share no frame to be related or combined on, one in the wrong frame for what was asked, or two values `Tempo.at/2` cannot make one of. | `:floating_and_zoned`, `:needs_a_year`, `:cycles`, `:open`, `:several`, `:zoned`, `:floating`, `{:both_name, unit}`, `:two_ways` |
 | `Tempo.IntervalEndpointsError` | Ends that make no interval. | `:order`, `:calendars`, `:zones`, `:not_values` |
 | `Tempo.ConversionError` | An expression that has no form in what was asked for. | `:unbounded`, a recurrence with no end and no window; `:needs_a_year`; `:open`; `:one_of`; `:too_many_values`; `:season`; `{:no_rrule, why}`; `:not_an_elixir_value` |
 | `Tempo.Iso8601EncodeError` | An expression ISO 8601 has no text for: a set read from a stream, a value in a calendar no name reads back to, a member with conditions on the others of its set. | `:lazy_set`, `{:calendar, module}`, `:conditions` |

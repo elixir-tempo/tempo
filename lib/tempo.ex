@@ -32,11 +32,11 @@ defmodule Tempo do
   alias Tempo.Allen
   alias Tempo.Build
   alias Tempo.Children
+  alias Tempo.Compose
   alias Tempo.ConversionError
   alias Tempo.DayStart
   alias Tempo.Disambiguation
   alias Tempo.Duration
-  alias Tempo.Expand
   alias Tempo.Explain
   alias Tempo.Format
   alias Tempo.FrameError
@@ -3245,11 +3245,15 @@ defmodule Tempo do
 
   @doc """
   One value placed on another: a date at a time of day, a time of day on a
-  date, a month and a day. The value with a year keeps it and the other
-  supplies the finer units it lacks; a unit between the two that neither
-  names is its first. An interval is placed end by end. A selection selects
-  within the units before it, so it follows the other's units and finer
-  units follow it, with nothing filled beside it.
+  date, a month and a day. The two are given in either order, and the result
+  has every unit either names; a unit between the two that neither names is
+  its first. A unit both name is written once where they agree on it, and is
+  an error where they do not: nothing is dropped. An interval is placed end
+  by end. A selection selects within the units before it, so it follows the
+  other's units and finer units follow it, with nothing filled beside it.
+
+  To put a value at another time of day, take it to its day first:
+  `value |> Tempo.at_resolution!(:day) |> Tempo.at!(time)`.
 
   ### Arguments
 
@@ -3260,9 +3264,11 @@ defmodule Tempo do
 
   * `{:ok, placed}`, a `t:t/0`.
 
-  * `{:error, exception}` when both have a year, both hold a selection,
-    either is not a `t:t/0`, or the result is no date or time the calendar
-    and zone have.
+  * `{:error, exception}` when both have a year or both hold a selection;
+    when both name a unit, a zone or a shift and differ, or name a date two
+    ways, one by its month and one by its week (a `Tempo.FrameError`); when
+    either is not a `t:t/0`; or when the result is no date or time the
+    calendar and zone have.
 
   ### Examples
 
@@ -3274,6 +3280,12 @@ defmodule Tempo do
 
       iex> Tempo.at(~o"3M", ~o"2D")
       {:ok, ~o"3M2D"}
+
+      iex> Tempo.at(~o"2D", ~o"3M")
+      {:ok, ~o"3M2D"}
+
+      iex> {:error, %Tempo.FrameError{reason: {:both_name, :month}}} =
+      ...>   Tempo.at(~o"3M2D", ~o"4M")
 
       iex> Tempo.at(~o"2026-06-15", ~o"T09/T17")
       {:ok, ~o"2026-06-15T09/2026-06-15T17"}
@@ -3289,14 +3301,7 @@ defmodule Tempo do
   def at(%__MODULE__{form: {:span, from, to}} = span, %__MODULE__{form: {:value, _}} = other) do
     with {:ok, from} <- placed_end(from, other),
          {:ok, to} <- placed_end(to, other) do
-      placed = %{
-        span
-        | form: {:span, from, to},
-          calendar: other.calendar,
-          zone: span.zone || other.zone
-      }
-
-      Validate.run(placed)
+      Validate.run(as_its_parts(%{span | form: {:span, from, to}}, [from, to], other))
     end
   end
 
@@ -3307,17 +3312,16 @@ defmodule Tempo do
   def at(%__MODULE__{form: {:value, a}} = value, %__MODULE__{form: {:value, b}} = other) do
     case {Unit.anchored?(a), Unit.anchored?(b)} do
       {true, true} -> {:error, FrameError.exception(a: value, b: other, reason: :several)}
-      {false, true} -> at(other, value)
-      _ when value == other -> {:ok, value}
-      _ -> composed(value, other)
+      _one_or_neither -> Compose.composed(value, other)
     end
   end
 
   def at(%__MODULE__{form: {:every, first, bound, rule}} = recurrence, %__MODULE__{} = other) do
     with {:ok, first} <- at(first, other),
          {:ok, bound} <- placed_end(bound, other) do
-      rule = rule && Select.weekdays_in(rule, recurrence.calendar, other.calendar)
-      Validate.run(%{recurrence | form: {:every, first, bound, rule}, calendar: other.calendar})
+      placed = as_its_parts(recurrence, [first], other)
+      rule = rule && Select.weekdays_in(rule, recurrence.calendar, placed.calendar)
+      Validate.run(%{placed | form: {:every, first, bound, rule}})
     end
   end
 
@@ -3325,7 +3329,7 @@ defmodule Tempo do
       when kind in [:all, :one] do
     with :ok <- Spans.whole(set),
          {:ok, members} <- each_at(members, other) do
-      Validate.run(%{set | form: {kind, members}, calendar: other.calendar})
+      Validate.run(as_its_parts(%{set | form: {kind, members}}, members, other))
     end
   end
 
@@ -3359,73 +3363,22 @@ defmodule Tempo do
     end)
   end
 
+  # What is placed is in the calendar and the zone its parts are in: a time
+  # of day takes the calendar of the date it is placed on, whichever of them
+  # is the interval or the set.
+  defp as_its_parts(placed, parts, other) do
+    case Enum.find(parts, &is_struct(&1, __MODULE__)) do
+      %__MODULE__{calendar: calendar, zone: zone} -> %{placed | calendar: calendar, zone: zone}
+      nil -> %{placed | calendar: other.calendar, zone: placed.zone || other.zone}
+    end
+  end
+
   defp placed_end(%__MODULE__{} = value, other) do
     at(other, value)
   end
 
   defp placed_end(other, _value) do
     {:ok, other}
-  end
-
-  # The coarser value's units above the finer's first unit, the chain between
-  # filled with its first values, then the finer's units whole. A finer value
-  # of any year alone (`X*Y`) adds nothing to the other. A selection selects
-  # within the units before it, so nothing is filled beside one: a selection
-  # follows the coarser value's units, and finer units follow a selection.
-  # A day of the week the other names is the same day in the value's
-  # calendar, numbered as that calendar numbers it (decision 80), as in
-  # `select/3` and `to_calendar/2`; its other units are the value's
-  # calendar's units, as written.
-  defp composed(
-         %__MODULE__{form: {:value, coarse}} = value,
-         %__MODULE__{form: {:value, b}} = other
-       ) do
-    fine =
-      b
-      |> Unit.cyclic()
-      |> Select.weekdays_in(other.calendar, value.calendar)
-
-    composed(value, other, coarse, fine)
-  end
-
-  defp composed(value, _other, _coarse, []) do
-    {:ok, value}
-  end
-
-  defp composed(value, other, coarse, fine) do
-    first = Unit.coarsest(fine)
-    selects? = Keyword.has_key?(coarse, :selection)
-
-    cond do
-      selects? and Keyword.has_key?(fine, :selection) ->
-        {:error, ConversionError.exception(value: other, reason: :selection)}
-
-      selects? or first == :selection ->
-        placed_units(value, other, coarse ++ fine)
-
-      Unit.label?(first) and not Expand.one_span?(coarse ++ fine) ->
-        {:error, ConversionError.exception(value: other, reason: :selection)}
-
-      true ->
-        composed_units(value, other, coarse, fine, first)
-    end
-  end
-
-  defp composed_units(value, other, coarse, fine, first) do
-    coarse
-    |> Enum.take_while(fn {unit, _} -> Unit.compare(unit, first) == :lt end)
-    |> Expand.filled_to(first)
-    |> Kernel.++(fine)
-    |> then(&placed_units(value, other, &1))
-  end
-
-  defp placed_units(value, other, filled) do
-    Validate.run(%{
-      value
-      | form: {:value, filled},
-        zone: value.zone || other.zone,
-        shift: value.shift || other.shift
-    })
   end
 
   @doc """

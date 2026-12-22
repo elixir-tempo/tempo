@@ -421,7 +421,7 @@ Every function that can fail returns an error value; a predicate, an accessor an
 | `ParseError` | what was expected or refused, and where in the text | text the grammar does not accept, or a suffix written inside an expression |
 | `InvalidDateError` | the unit and why: out of range, no such date, skipped by the clock | a value the calendar or the zone has no reading for |
 | `IntervalEndpointsError` | order, two calendars, two zones | an interval whose ends cannot be one expression (law 5) |
-| `FrameError` | the two expressions and the frame each lies on | two expressions related or combined across frames (law 4) |
+| `FrameError` | the two expressions and the frame each lies on | two expressions related or combined across frames (law 4), or two values `Tempo.at/2` cannot make one of |
 | `ZoneError` | unknown, no database, gap, mixed, critical, inconsistent | a zone the database lacks, a reading in a gap, a shift that disagrees with its zone |
 | `InvalidCalendarError` | the calendar | a module that is not a calendar, or one that IXDTF cannot name |
 | `ConversionError` | needs a year, open, unbounded, several, no such value, one of, bare duration, not an expression, too many values, among others | what the laws give no answer for: a value with no year asked where it lies, a sequence with no end asked for all of it, a one-of set asked for its spans, more values than the bound on work |

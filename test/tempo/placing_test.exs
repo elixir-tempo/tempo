@@ -8,6 +8,39 @@ defmodule Tempo.PlacingTest do
 
   alias Tempo.Interval
 
+  # Values of every unit, to be placed on one another.
+  @placed [
+    ~o"10M",
+    ~o"5D",
+    ~o"10M5D",
+    ~o"11M",
+    ~o"T09",
+    ~o"T09:30",
+    ~o"T30M",
+    ~o"1K",
+    ~o"25W",
+    ~o"25W1K",
+    ~o"166O",
+    ~o"2q",
+    ~o"25M",
+    ~o"1h",
+    ~o"{1,15}D",
+    ~o"L1K1IN",
+    ~o"L(easter)eN",
+    ~o"10ML1K1IN",
+    ~o"T09[Europe/Paris]",
+    ~o"T09Z",
+    ~o"X*Y10M",
+    ~o"202J",
+    ~o"2026",
+    ~o"2026-10",
+    ~o"2026-10-05",
+    ~o"2026-W25",
+    ~o"2026Y2q",
+    ~o"2026-10-05T09",
+    ~o"2026-06-15[Asia/Tokyo]"
+  ]
+
   # Windows of every date unit, and what is asked for in each.
   @windows [
     ~o"2026",
@@ -129,6 +162,111 @@ defmodule Tempo.PlacingTest do
     test "is not placed by a window with no year" do
       assert Tempo.to_interval(~o"T22/T02", within: ~o"6M") == {:ok, ~o"T22/T02"}
     end
+  end
+
+  describe "two values placed on one another" do
+    # Decision 160: either order gives one answer, and nothing is dropped.
+    test "give one answer in either order" do
+      assert Tempo.at(~o"10M", ~o"5D") == {:ok, ~o"10M5D"}
+      assert Tempo.at(~o"5D", ~o"10M") == {:ok, ~o"10M5D"}
+      assert Tempo.at(~o"T09", ~o"5D") == {:ok, ~o"5DT9H"}
+      assert Tempo.at(~o"T09", ~o"10M5D") == {:ok, ~o"10M5DT9H"}
+      assert Tempo.at(~o"1K", ~o"25W") == {:ok, ~o"25W1K"}
+      assert Tempo.at(~o"L1K1IN", ~o"10M") == {:ok, ~o"10ML1K1IN"}
+      assert Tempo.at(~o"T09", ~o"L1K1IN") == {:ok, ~o"L1K1INT9H"}
+
+      for a <- @placed, b <- @placed do
+        assert outcome(Tempo.at(a, b)) == outcome(Tempo.at(b, a)),
+               "#{inspect(a)} and #{inspect(b)}"
+      end
+    end
+
+    test "keep every unit either names" do
+      for a <- @placed, b <- @placed, {:ok, placed} <- [Tempo.at(a, b)] do
+        for %Tempo{form: {:value, units}} <- [a, b], {unit, held} <- units, held != :any do
+          assert {unit, held} in elem(placed.form, 1),
+                 "#{inspect(a)} and #{inspect(b)} lost the #{unit}"
+        end
+      end
+    end
+
+    test "write a unit both name once where they agree on it" do
+      assert Tempo.at(~o"10M", ~o"10M5D") == {:ok, ~o"10M5D"}
+      assert Tempo.at(~o"2026-10-05T09", ~o"10M") == {:ok, ~o"2026-10-05T09"}
+      assert Tempo.at(~o"2026-10-05/2026-10-09", ~o"10M") == {:ok, ~o"2026-10-05/2026-10-09"}
+      assert Tempo.at(~o"T09", ~o"T09:30") == {:ok, ~o"T09:30"}
+    end
+
+    test "are an error where both name a unit, a zone or a shift and differ" do
+      for {a, b, named} <- [
+            {~o"10M5D", ~o"11M", :month},
+            {~o"2026-10-05", ~o"11M", :month},
+            {~o"2026-10-05T09", ~o"T10", :hour},
+            {~o"10M/11M", ~o"10M", :month},
+            {~o"{10M,12M}", ~o"2026-10", :month},
+            {~o"2026-06-15[Asia/Tokyo]", ~o"T09[Europe/Paris]", :zone},
+            {~o"T09Z", ~o"T09:30+02:00", :shift},
+            {~o"10M[u-ca=hebrew]", ~o"10M5D", :calendar}
+          ] do
+        assert {:error, %Tempo.FrameError{reason: {:both_name, ^named}} = error} = Tempo.at(a, b)
+        assert Exception.message(error) =~ "both name the #{named}"
+        assert {:error, %Tempo.FrameError{reason: {:both_name, ^named}}} = Tempo.at(b, a)
+      end
+    end
+
+    test "are an error where they name a date two ways" do
+      for {a, b} <- [
+            {~o"5D", ~o"25W"},
+            {~o"10M5D", ~o"2026-W25"},
+            {~o"2026-W25", ~o"10M"},
+            {~o"2026-02", ~o"2q"},
+            {~o"2026-02", ~o"1h"},
+            {~o"10M5D", ~o"10ML1K1IN"}
+          ] do
+        assert {:error, %Tempo.FrameError{reason: :two_ways} = error} = Tempo.at(a, b)
+        assert Exception.message(error) =~ "two ways"
+      end
+    end
+
+    test "keep a unit written with a gap above it as it is said" do
+      assert Tempo.at(~o"2026YT9H", ~o"10M") == {:ok, ~o"2026Y10MT9H"}
+      assert Tempo.at(~o"2026Y5D", ~o"10M") == {:ok, ~o"2026-10-05"}
+    end
+
+    test "keep a group, and a qualification of either" do
+      assert Tempo.at(~o"2026Y1h", ~o"T09") == {:ok, ~o"2026Y1G6MUT9H"}
+      assert Tempo.at(~o"2026Y1h", ~o"2M") == {:ok, ~o"2026Y1G6MU2M"}
+      assert Tempo.at(~o"2026-10", ~o"5D?") == {:ok, ~o"2026Y10M5?D"}
+    end
+
+    test "are an error, not a raise, in a decade with no year named" do
+      assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} =
+               Tempo.at(~o"202J", ~o"10M")
+    end
+
+    test "give an interval, a set and a recurrence the calendar and zone of their parts" do
+      time = ~o"T09[Europe/Paris]"
+
+      for dated <- [
+            ~o"5786Y1M1D/5D[u-ca=hebrew]",
+            ~o"{5786Y1M1D,5786Y1M5D}[u-ca=hebrew]",
+            ~o"R/5786Y1M1D/P1M[u-ca=hebrew]"
+          ] do
+        assert {:ok, placed} = Tempo.at(dated, time)
+        assert placed.calendar == Calendrical.Hebrew
+        assert placed == Tempo.on!(dated, time)
+        assert placed == Tempo.from_iso8601!(Tempo.to_iso8601!(placed))
+      end
+    end
+  end
+
+  # What an answer is, or which error: its two values are named as given.
+  defp outcome({:ok, placed}) do
+    placed
+  end
+
+  defp outcome({:error, error}) do
+    {error.__struct__, Map.get(error, :reason)}
   end
 
   describe "what cannot be placed" do

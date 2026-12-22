@@ -327,9 +327,32 @@ defmodule Tempo.Unit do
     false
   end
 
-  # A group comes before the unit counted in it (`2026Y2G3MU1M`).
-  defp place({key, _held} = part) do
-    {rank(ordered_as(part)), key != :group}
+  @doc """
+  Where a part of a value is written among the others, to compare two by: a
+  group comes before the unit counted in it (`2026Y2G3MU1M`), and a selection
+  after the units it may select within, before the finer ones that apply to
+  each value it picks (`2026Y10ML1K1INT9H`).
+  """
+  @spec place({t(), held()}) :: {non_neg_integer() | nil, 0..2}
+  def place({:selection, _parts} = selection) do
+    {rank(selected(selection)), 2}
+  end
+
+  def place({:group, _held} = group) do
+    {rank(ordered_as(group)), 0}
+  end
+
+  def place(part) do
+    {rank(ordered_as(part)), 1}
+  end
+
+  # What a selection picks: an event with no unit of its own is a day, picked
+  # within any units of a date.
+  defp selected({:selection, parts}) do
+    case Enum.filter(parts, fn {key, _held} -> is_map_key(@rank, key) end) do
+      [] -> :day_of_week
+      units -> resolution(units)
+    end
   end
 
   # A group is written where the unit it groups is (`2026Y2G3MU`, two groups

@@ -162,7 +162,7 @@ The compiler finds every one of these.
 | a set operation's `metadata: :left`, `metadata: {:merge, fun}` | `metadata: :first`, `metadata: fun` |
 | `Tempo.subset?/3` | `Tempo.within?/3` |
 | `Tempo.grounded?/1` | `Tempo.zoned?/1` |
-| `Tempo.anchor/2`, `Tempo.merge/2` | `Tempo.at/2` or `Tempo.on/2`, in either order |
+| `Tempo.anchor/2`, `Tempo.merge/2` | `Tempo.at/2` or `Tempo.on/2`, in either order; a unit both name and differ on is an error |
 | `Tempo.to_date_time/1`, `from_date_time/1` | `Tempo.to_datetime/1`, `from_datetime/1` |
 | `Tempo.to_naive_date_time/1`, `from_naive_date_time/1` | `Tempo.to_naive_datetime/1`, `from_naive_datetime/1` |
 | `Tempo.to_calendar/1` | `Tempo.to_elixir/1` |

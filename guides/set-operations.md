@@ -193,7 +193,7 @@ A window may be several spans, an interval set of two separate days say. A time 
 
 When you want to *compose* a date with a time-of-day rather than intersect them, place one on the other with `at/2` or `on/2`. This is axis composition, not a set operation, and no algebraic laws apply — these are constructors.
 
-The value with a year keeps it, and the other supplies the finer components it lacks, taken whole (a value that was `09:30` becomes exactly `10:30`, not a merge of the two). `at/2` and `on/2` are one function, so the code reads the way English does — *"4 January **at** 10:30"*, *"10:30 **on** 4 January"* — and either order gives the same value.
+The result has every unit either value names. `at/2` and `on/2` are one function, so the code reads the way English does — *"4 January **at** 10:30"*, *"10:30 **on** 4 January"* — and either order gives the same value, with a year or without.
 
 ```elixir
 iex> Tempo.at(~o"2026-01-04", ~o"T10:30")
@@ -201,6 +201,19 @@ iex> Tempo.at(~o"2026-01-04", ~o"T10:30")
 
 iex> Tempo.on(~o"T10:30", ~o"2026-01-04")
 {:ok, ~o"2026Y1M4DT10H30M"}
+
+iex> Tempo.on(~o"5D", ~o"10M")
+{:ok, ~o"10M5D"}
+```
+
+Nothing is dropped. Two values that name the same unit differently, two zones, or a date by its month and by its week, are a `Tempo.FrameError`. To move a value to another time of day, take it to its day first.
+
+```elixir
+iex> {:error, %Tempo.FrameError{reason: {:both_name, :hour}}} =
+...>   Tempo.at(~o"2026-01-04T09:30", ~o"T10:30")
+
+iex> ~o"2026-01-04T09:30" |> Tempo.at_resolution!(:day) |> Tempo.at!(~o"T10:30")
+~o"2026Y1M4DT10H30M"
 ```
 
 ## 3. The operations

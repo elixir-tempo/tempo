@@ -1162,6 +1162,23 @@ iex> ~o"2026-06"
 
 **Why.** One struct means every step can return a real expression: the pipeline can stop at any step and what it holds is usable, inspectable and writable, which a plan is not. A result passed on keeps Tempo's contract of returning its errors while still reading as one pipeline, and a value holds a selection as a recurrence does, so `on` and `at` mean one thing in both. The steps are English words because the test of an example is that it reads as a sentence a product manager would say.
 
+### Two values made one (decision 160)
+
+**The question.** `Tempo.at(~o"10M", ~o"5D")` was `~o"10M5D"`, and with the two the other way round `~o"10M"`: where neither had a year the first given was the coarser, and what did not fit beneath it was left out. A unit both named was taken from one of them, so `~o"2026-10-05T09"` at `~o"10M"` lost its day and its hour. What is the answer in the other order, and where the two disagree?
+
+**The decision.** Either order gives one answer, and nothing is dropped. The coarser value is the one the other is placed on, whichever comes first. A unit both name is written once where they agree on it, and is a `Tempo.FrameError` where they do not; so are two zones, two shifts, and a date named two ways, by its month and by its week.
+
+```elixir
+iex> Tempo.at(~o"5D", ~o"10M")
+{:ok, ~o"10M5D"}
+
+iex> {:error, %Tempo.FrameError{reason: {:both_name, :month}}} = Tempo.at(~o"10M5D", ~o"11M")
+
+iex> {:error, %Tempo.FrameError{reason: :two_ways}} = Tempo.at(~o"2026-02", ~o"2q")
+```
+
+The last is refused because a month written after a quarter is counted in it: `~o"2026Y2q2M"` is May, and `~o"2026-02"` is February.
+
 ### What a value says of itself (decisions 49, 50 and 51)
 
 **The question.** A value can be uncertain or approximate, hold a group ("the second three months"), or leave a unit unspecified. Which of these are steps of the builder?

@@ -1719,3 +1719,15 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **What was left (Claude's, for review).** `Enum` over one season of either kind yields its days, as over a quarter (decision 22); an interval of meteorological seasons yields its months. A quarter and a month cut together meet at the month, being whole months both. The day of an equinox or a solstice is its day in UTC, in every zone.
 
 * **State.** Built: `Tempo.Season.unit/1`, asked by `Tempo.Format`, `Tempo.Children`, `Tempo.Measure`, `Tempo.Shift` and `Tempo.Spans`.
+
+## 160. Two values are placed on one another in either order, and nothing is dropped
+
+* **Question.** `Tempo.at(~o"10M", ~o"5D")` was `~o"10M5D"` and `Tempo.at(~o"5D", ~o"10M")` was `~o"10M"`, where the migration guide says either order. A unit both named was taken from one: `~o"10M5D"` on `~o"11M"` was `~o"10M5D"`. Of 561 pairs of values in both orders, 176 differed.
+
+* **Decision (2026-12-22, the user's).** Either order gives one answer, and two values that name one unit differently are an error, before 2.13.0 is published.
+
+* **What went with it (Claude's, for review).** A unit both name and agree on is written once. The rule holds beside a year too, so `~o"2026-01-04T09:30"` at `~o"T10:30"` is an error where the set operations guide said it took the new time. Two zones or two shifts that differ, two calendars where both begin with one unit of a date, and a date named by its month and by its week are errors. A unit that would change what another is counted in is refused: February of 2026 is not placed in a quarter, where it would be read as May. A group (`~o"1h"`), which was dropped, is kept, and so is a qualification of the finer value. An interval, a recurrence or a set takes the calendar and the zone of its placed parts. A month in a decade is `:needs_a_year`, where it raised. The metadata kept is the coarser value's.
+
+* **Known.** With no year, a month past the end of a quarter (`~o"34M10M"`) is not refused, as it is not when read from text; it is once the year is given.
+
+* **State.** Built: `Tempo.Compose`, `Tempo.Unit.place/1`. Held by a matrix of values in both orders in `test/tempo/placing_test.exs`.
