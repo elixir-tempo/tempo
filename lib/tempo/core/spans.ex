@@ -36,6 +36,17 @@ defmodule Tempo.Spans do
 
   @day Scale.ticks_per_day()
 
+  # The units a bound of a window that falls anywhere is written in.
+  @moment [
+    year: 2000,
+    month: 1,
+    day: 1,
+    hour: 0,
+    minute: 0,
+    second: 0,
+    microsecond: {0, 6}
+  ]
+
   @type frame :: %{
           calendar: module(),
           zone: Zone.t() | nil,
@@ -299,7 +310,9 @@ defmodule Tempo.Spans do
   end
 
   def extent(%Tempo{form: {:span, from, to}} = span) do
-    with {:ok, extent} <- span_extent(from, to, span), do: wrapped(extent, span)
+    with {:ok, extent} <- span_extent(from, to, span),
+         {:ok, extent} <- wrapped(extent, span),
+         do: on_the_cycle(extent, span)
   end
 
   def extent(%Tempo{} = expression) do
@@ -323,6 +336,27 @@ defmodule Tempo.Spans do
   end
 
   defp wrapped(extent, _span) do
+    {:ok, extent}
+  end
+
+  # A span starts within one turn of its cycle: twelve hours to nine in the
+  # morning (`PT12H/T9H`) start at 21:00, and not three hours before midnight.
+  defp on_the_cycle({start, stop}, span) when is_integer(start) and is_integer(stop) do
+    case frame(span) do
+      {:cycle, coarsest} ->
+        with {:ok, length} <-
+               Scale.cycle_length(coarsest, span.calendar)
+               |> cycle_error(span) do
+          turns = Integer.floor_div(start, length) * length
+          {:ok, {start - turns, stop - turns}}
+        end
+
+      _line ->
+        {:ok, {start, stop}}
+    end
+  end
+
+  defp on_the_cycle(extent, _span) do
     {:ok, extent}
   end
 
@@ -680,7 +714,7 @@ defmodule Tempo.Spans do
   defp each_placed_span(%Tempo{form: {:span, %Tempo{} = from, to}} = span, window, options) do
     with {:ok, starts} <- held_in(from, window, options) do
       starts
-      |> Enum.map(&%{span | form: {:span, &1, end_after(to, &1, from)}})
+      |> Enum.flat_map(&placed_from(span, &1, end_after(to, &1, from)))
       |> each_spans_of(open_end_options(to, window))
     end
   end
@@ -695,8 +729,135 @@ defmodule Tempo.Spans do
     end
   end
 
+  # A span written as a length before its end is placed by its end, and held
+  # where the window holds its start: the twelve hours to nine in the morning
+  # that begin on the 15th.
+  defp each_placed_span(
+         %Tempo{form: {:span, %Duration{} = length, %Tempo{} = to}} = span,
+         window,
+         options
+       ) do
+    with {:ok, periods} <- placed(window, []),
+         {:ok, periods} <- Limit.take(periods, window),
+         :ok <- closed(periods, window),
+         {:ok, ends} <- ends_within(periods, to, length, options) do
+      bounds = Enum.map(periods, &{&1.start, &1.stop})
+
+      ends
+      |> Enum.map(&%{span | form: {:span, length, &1}, calendar: &1.calendar, zone: &1.zone})
+      |> Enum.filter(&starts_in?(&1, bounds))
+      |> each_spans_of([])
+    end
+  end
+
   defp each_placed_span(%Tempo{form: {:span, from, to}} = span, _window, options) do
     written_spans(span, from, to, options)
+  end
+
+  defp closed(periods, window) do
+    if Enum.all?(periods, &placed_extent?/1) do
+      :ok
+    else
+      {:error, conversion(window, :open)}
+    end
+  end
+
+  # A placed span is in the zone of its start; one whose end never comes is
+  # no span.
+  defp placed_from(_span, _start, :none) do
+    []
+  end
+
+  defp placed_from(span, start, to) do
+    [%{span | form: {:span, start, to}, calendar: start.calendar, zone: start.zone}]
+  end
+
+  # Each end, whole, that comes within a period of the window or the length
+  # after it.
+  defp ends_within(periods, to, length, options) do
+    stretches =
+      Enum.flat_map(periods, fn %Placed{start: start, stop: stop, span: span} ->
+        stretch(start, stop, length, to, span)
+      end)
+
+    readings(to, stretches, options)
+  end
+
+  # The whole values of an end that a stretch of the line holds. An end at
+  # 24:00 is the first instant of the next day, as one with a date is read.
+  defp readings(_to, [], _options) do
+    {:ok, []}
+  end
+
+  defp readings(to, stretches, options) do
+    to = midnight_begun(to)
+
+    with {:ok, picked} <- in_each_period(to, %Tempo{form: {:all, stretches}}, options) do
+      {:ok,
+       picked
+       |> Enum.flat_map(&whole_or_none(first_of(&1), to))
+       |> Enum.uniq()}
+    end
+  end
+
+  defp midnight_begun(%Tempo{form: {:value, units}} = to) do
+    if Unit.end_of_day?(units) do
+      %{to | form: {:value, List.keyreplace(units, :hour, 0, {:hour, 0})}}
+    else
+      to
+    end
+  end
+
+  # The line from a position to a length after another, with a unit of the
+  # end sought either side, so that an end it holds a part of is held whole.
+  defp stretch(start, stop, length, to, like) when is_integer(start) and is_integer(stop) do
+    unit = one_of(to)
+    frame = frame_of(like)
+
+    reached =
+      with {:ok, from} <- shifted(start, negated(unit), frame, like),
+           {:ok, reached} <- shifted(stop, length, frame, like),
+           {:ok, reached} <- shifted(reached, unit, frame, like) do
+        {from, reached}
+      end
+
+    stretched(reached, like)
+  end
+
+  defp stretch(_start, _stop, _length, _to, _like) do
+    []
+  end
+
+  defp stretched({from, reached}, like) when is_integer(from) and reached > from do
+    moment = %Tempo{form: {:value, @moment}, calendar: like.calendar, zone: like.zone}
+    from = at_position(from, moment, :start, like.calendar, like.zone)
+    to = at_position(reached, moment, :end, like.calendar, like.zone)
+    [%Tempo{form: {:span, from, to}, calendar: like.calendar, zone: like.zone}]
+  end
+
+  defp stretched(_nowhere, _like) do
+    []
+  end
+
+  defp one_of(%Tempo{form: {:value, units}}) do
+    case Unit.grain(Unit.resolution(units)) do
+      :microsecond -> %Duration{units: [second: 1]}
+      unit -> %Duration{units: [{unit, 1}]}
+    end
+  end
+
+  defp whole_or_none(first, to) do
+    case whole_of(first, to) do
+      {:ok, whole, _start} -> [whole]
+      {:error, _exception} -> []
+    end
+  end
+
+  defp starts_in?(span, bounds) do
+    case extent(span) do
+      {:ok, {start, _stop}} when is_integer(start) -> Enum.any?(bounds, &holds?(&1, start))
+      _none -> false
+    end
   end
 
   # An open end of a placed span is placed where the window ends, as the open
@@ -764,20 +925,75 @@ defmodule Tempo.Spans do
     false
   end
 
-  # The end of a placed span is the first reading of its end at or after its
-  # start, within one turn of the cycle they differ on: the Tuesday after a
-  # Friday, the 02:00 after 22:00.
+  # The end of a placed span is the first reading of its end after its
+  # start, within one turn of the cycle it recurs on: the Tuesday after a
+  # Friday, the 02:00 after 22:00, and the next day's 09:00 after 09:00. One
+  # the clock skips is the reading before it a turn on, as a shift lands it,
+  # and a 29th of February may be years off.
   defp end_after(%Tempo{form: {:value, _}} = to, start, from) do
-    turn = %{start | form: {:span, start, cycle_of(differing(from, to))}}
+    position = start_position(start)
+    turn = turn_of(from)
 
-    case in_each_period(to, turn, []) do
-      {:ok, [first | _]} -> first
-      _none -> to
-    end
+    first_reading(to, position, turn, start) ||
+      skipped_reading(to, position, turn, start) ||
+      first_reading(to, position, %Duration{units: [year: 9]}, start) ||
+      :none
   end
 
   defp end_after(duration_or_open, _start, _from) do
     duration_or_open
+  end
+
+  defp first_reading(to, position, turn, start) do
+    case readings(to, stretch(position, position, turn, to, start), []) do
+      {:ok, ends} -> Enum.find(ends, &ends_after?(&1, position))
+      {:error, _exception} -> nil
+    end
+  end
+
+  # A day or a week is a length to step by; a month or a year may not have
+  # the day at all, and its next is looked for.
+  defp skipped_reading(to, position, %Duration{units: [{unit, _one}]} = turn, start)
+       when unit in [:day, :week] do
+    frame = frame_of(start)
+
+    with {:ok, before} <- shifted(position, negated(turn), frame, start),
+         {:ok, ends} <- readings(to, stretch(before, before, turn, to, start), []),
+         [_ | _] = ends <- Enum.reject(ends, &ends_after?(&1, position)),
+         last = List.last(ends),
+         {:ok, stop} <- end_position(last),
+         {:ok, moved} when moved > position <- shifted(stop, turn, frame, start) do
+      value_at(moved, last, :end, start)
+    end
+    |> found()
+  end
+
+  defp skipped_reading(_to, _position, _turn, _start) do
+    nil
+  end
+
+  defp found(%Tempo{} = reading) do
+    reading
+  end
+
+  defp found(_none) do
+    nil
+  end
+
+  defp ends_after?(value, position) do
+    case end_position(value) do
+      {:ok, stop} when is_integer(stop) -> stop > position
+      _none -> false
+    end
+  end
+
+  # One turn of the cycle a value with no year recurs on, that of its
+  # coarsest unit.
+  defp turn_of(%Tempo{form: {:value, units}}) do
+    case Unit.cyclic(units) do
+      [_ | _] = cyclic -> cycle_of(Unit.coarsest(cyclic))
+      [] -> %Duration{units: [year: 1]}
+    end
   end
 
   defp read_in(%Placed{start: start, stop: stop, span: span}, calendar, metadata) do
@@ -1181,7 +1397,11 @@ defmodule Tempo.Spans do
   defp paired(span, from, to, options) do
     with {:ok, froms} <- members(from, options),
          {:ok, tos} <- members(to, options) do
-      pairs = Enum.zip_with(froms, tos, fn f, t -> wrapped(%{span | form: {:span, f, t}}) end)
+      pairs =
+        Enum.zip_with(froms, tos, fn f, t ->
+          run_on(%{span | form: {:span, f, t}}, %{span | form: {:span, f, t}})
+        end)
+
       each_spans_of(pairs, Keyword.delete(options, :within))
     end
   end
@@ -1359,7 +1579,7 @@ defmodule Tempo.Spans do
     else
       placed
       |> in_window(window)
-      |> wrapped()
+      |> run_on(span)
     end
   end
 
@@ -1407,50 +1627,70 @@ defmodule Tempo.Spans do
   end
 
   # A span that ran through its cycle's end (`T22H/T2H`, `12M/2M`) runs into
-  # the next period once placed: its end is moved on by one cycle of the
-  # coarsest unit the two ends differ in.
-  defp wrapped(%Tempo{form: {:span, %Tempo{} = from, %Tempo{} = to}} = span) do
+  # the next period once placed: its end is moved on by one turn of the cycle
+  # the span recurs on, that of its coarsest unit.
+  defp run_on(%Tempo{form: {:span, %Tempo{} = from, %Tempo{} = to}} = span, written) do
     case {extent(from), end_position(to)} do
       {{:ok, {start, _}}, {:ok, stop}}
       when is_integer(start) and is_integer(stop) and stop <= start ->
-        moved = shifted(stop, cycle_of(differing(from, to)), frame_of(span), span)
-        wrapped_to(span, from, to, moved)
+        run_on_to(span, next_end(span, written, stop))
+
+      # A 29th of February the window's year has not.
+      {{:ok, _start}, {:error, _exception}} ->
+        run_on_to(span, next_end(span, written, nil))
 
       _ ->
         span
     end
   end
 
-  defp wrapped(span) do
+  defp run_on(span, _written) do
     span
   end
 
-  defp wrapped_to(span, from, to, {:ok, moved}) do
+  # A turn of the clock or of the week is a length; a day of a month, and of
+  # a year, is found in the next month or year to have it.
+  defp next_end(span, %Tempo{form: {:span, from, to}}, stop) do
+    turn = turn_of(from)
+
+    if is_nil(stop) or Enum.any?(turn.units, fn {unit, _count} -> unit in [:month, :year] end) do
+      {:span, placed_from, _to} = span.form
+
+      case end_after(to, placed_from, from) do
+        %Tempo{} = found -> end_position(found)
+        :none -> {:error, conversion(span, :order)}
+      end
+    else
+      shifted(stop, turn, frame_of(span), span)
+    end
+  end
+
+  defp run_on_to(%Tempo{form: {:span, from, to}} = span, {:ok, moved}) do
     %{span | form: {:span, from, value_at(moved, to, :end, span)}}
   end
 
-  defp wrapped_to(span, _from, _to, {:error, _}) do
+  defp run_on_to(span, {:error, _}) do
     span
   end
 
-  defp differing(%Tempo{form: {:value, a}}, %Tempo{form: {:value, b}}) do
-    Enum.find_value(a, Unit.resolution(a), fn {unit, held} ->
-      if Keyword.get(b, unit) != held do
-        unit
-      end
-    end)
-  end
-
-  defp cycle_of(unit) when unit in [:week, :day_of_week] do
-    %Duration{units: [week: 1]}
-  end
-
-  defp cycle_of(unit) when unit in [:month, :day, :day_of_year] do
+  defp cycle_of(unit) when unit in [:week, :month, :day_of_year] do
     %Duration{units: [year: 1]}
   end
 
-  defp cycle_of(_clock) do
-    %Duration{units: [day: 1]}
+  defp cycle_of(:day_of_week) do
+    %Duration{units: [week: 1]}
+  end
+
+  defp cycle_of(:day) do
+    %Duration{units: [month: 1]}
+  end
+
+  defp cycle_of(unit) do
+    if Unit.clock?(unit) do
+      %Duration{units: [day: 1]}
+    else
+      %Duration{units: [year: 1]}
+    end
   end
 
   defp placed_under(value, cyclic, window_units, window) do
@@ -1668,11 +1908,31 @@ defmodule Tempo.Spans do
   defp resolved_placed(%Tempo{form: {:span, written_from, written_to}} = span, options) do
     with {:ok, {start, stop}} <- extent(span),
          {:ok, from, from_at} <- resolved_end(written_from, start, stop, :from, span, options),
-         {:ok, to, to_at} <- resolved_end(written_to, start, stop, :to, span, options) do
+         {:ok, to, to_at} <- resolved_end(end_of(span, start), start, stop, :to, span, options) do
       placed_open? = :open in [written_from, written_to]
       {from, to} = placed_ends({from, from_at}, {to, to_at}, span, placed_open?)
       {:ok, Placed.new(%{span | form: {:span, from, to}}, {from_at, to_at})}
     end
+  end
+
+  # The end a span is resolved to: its own, or, for a length of more than a
+  # turn before an end with no date, that length after its start.
+  defp end_of(%Tempo{form: {:span, %Duration{} = length, to}} = span, start) do
+    case extent(span) do
+      {:ok, {_start, stop}} when is_integer(stop) ->
+        if past_a_turn?(start, stop, span) do
+          length
+        else
+          to
+        end
+
+      _none ->
+        to
+    end
+  end
+
+  defp end_of(%Tempo{form: {:span, _from, to}}, _start) do
+    to
   end
 
   # An open end a window placed is a cut, written evenly with the other end
@@ -1697,9 +1957,14 @@ defmodule Tempo.Spans do
   end
 
   # A duration end is the period, at the other end's resolution, where the span begins or ends.
-  defp resolved_end(%Duration{} = duration, _start, stop, :to, span, _options) do
+  defp resolved_end(%Duration{} = duration, start, stop, :to, span, _options) do
     %Tempo{form: {:span, from, _}} = span
-    {:ok, duration_end(stop, from, duration, :end, span), stop}
+
+    if past_a_turn?(start, stop, span) do
+      {:ok, duration, stop}
+    else
+      {:ok, duration_end(stop, from, duration, :end, span), stop}
+    end
   end
 
   defp resolved_end(%Duration{} = duration, start, _stop, :from, span, _options) do
@@ -1709,6 +1974,19 @@ defmodule Tempo.Spans do
 
   defp resolved_end(:open, _start, _stop, side, span, options) do
     open_end(Keyword.get(options, :within), side, span)
+  end
+
+  # Two readings of a clock are never more than a turn of it apart, so a
+  # longer span with no date keeps its duration: `T9H/PT25H`.
+  defp past_a_turn?(start, stop, span) do
+    case frame(span) do
+      {:cycle, coarsest} ->
+        {:ok, length} = Scale.cycle_length(coarsest, span.calendar)
+        stop - start > length
+
+      _line ->
+        false
+    end
   end
 
   # An open end stays open, or is placed where the window begins or ends.
@@ -1918,9 +2196,17 @@ defmodule Tempo.Spans do
 
   @doc """
   The value at a position, written to the resolution of a model value: a
-  date end is the period that ends there.
+  date end is the period that ends there. An end that is a length is that
+  length wherever its span is.
   """
-  @spec value_at(Scale.position(), Tempo.t(), :start | :end, Tempo.t()) :: Tempo.t()
+  @spec value_at(Scale.position(), Tempo.t() | Duration.t(), :start | :end, Tempo.t()) ::
+          Tempo.t() | Duration.t()
+  def value_at(position, model, kind, span)
+
+  def value_at(_position, %Duration{} = length, :end, _span) do
+    length
+  end
+
   def value_at(position, %Tempo{form: {:value, _}} = model, kind, %Tempo{} = span)
       when is_integer(position) do
     case frame(span) do
@@ -2050,10 +2336,22 @@ defmodule Tempo.Spans do
   calendar and a zone: how a set operation writes a result's end from the
   operand end that stands there. A model of another calendar is written at
   day resolution, a month of one calendar being no month of another, as is
-  a season, which begins and ends on a day; a clock resolution is kept.
+  a season, which begins and ends on a day; a clock resolution is kept, and
+  so is an end that is a length.
   """
-  @spec at_position(Scale.position(), Tempo.t(), :start | :end, module(), Zone.t() | nil) ::
-          Tempo.t()
+  @spec at_position(
+          Scale.position(),
+          Tempo.t() | Duration.t(),
+          :start | :end,
+          module(),
+          Zone.t() | nil
+        ) :: Tempo.t() | Duration.t()
+  def at_position(position, model, kind, calendar, zone)
+
+  def at_position(_position, %Duration{} = length, :end, _calendar, _zone) do
+    length
+  end
+
   def at_position(position, %Tempo{} = model, kind, calendar, zone) do
     model =
       if model.calendar == calendar and not season?(model) do

@@ -315,17 +315,18 @@ defmodule Tempo.Algebra do
     {:ok, %{frame: frame, calendar: original.calendar, zone: original.zone, length: length}}
   end
 
-  # On a cycle a span that runs through the cycle's end is two for the sweep.
+  # On a cycle a span that runs through the cycle's end is two for the sweep,
+  # and one of more than a turn is all of the cycle, once.
   defp cut(positioned, %{length: nil}) do
     positioned
   end
 
   defp cut(positioned, %{length: length}) do
     Enum.flat_map(positioned, fn
-      %{stop: stop} = p when stop > length ->
+      %{start: start, stop: stop} = p when stop > length ->
         [
           Map.put(%{p | stop: length}, :half, :first),
-          Map.put(%{p | start: 0, stop: stop - length}, :half, :second)
+          Map.put(%{p | start: 0, stop: min(stop - length, start)}, :half, :second)
         ]
 
       p ->

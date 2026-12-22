@@ -410,6 +410,7 @@ Note that `≡` here is covered-instant equality (via `Tempo.equal?/2`), not mem
 | A value with a year and one with none | A `Tempo.FrameError`, reason `:needs_a_year` |
 | A span with no year that runs through its cycle's end (`T23:30/T01:00`) | One member: swept as the two spans it is in one turn of the cycle, and written back as one |
 | A span with no year that ends where it starts (`T00/T00`) | Once round its cycle: the whole day |
+| A span with no year longer than its cycle (`T09/PT25H`) | Once round its cycle, as a set of points; its duration is still 25 hours |
 
 Each error is returned by the operations that return a set, and raised by the predicates, which have only `true` and `false` to give.
 

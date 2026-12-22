@@ -64,6 +64,10 @@
 
 * An interval that starts at a wider unit than its length keeps its length: `Tempo.to_interval(~o"2018-01/P1D")` is the first of January, where it was the whole month (decision 150).
 
+* An interval with no year ends at the first reading of its end after its start: `~o"T09/T09"` within a day is 24 hours, where it was empty, and `~o"T23/T24"` one hour, where it was 25 (decision 151).
+
+* A length before an end with no year (`~o"PT12H/T09"`) is placed by a `:within` window, selects, walks and compares as `~o"T21/T09"` does, and one of more than a turn (`~o"T09/PT25H"`) keeps its length (decision 151).
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).

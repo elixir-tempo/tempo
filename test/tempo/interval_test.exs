@@ -259,4 +259,49 @@ defmodule Tempo.IntervalTest do
       assert Tempo.to_interval(~o"2018/P12M") == Tempo.to_interval(~o"2018")
     end
   end
+
+  describe "a length before a time of day with no date" do
+    test "starts on the clock, and is the span its two readings make" do
+      for {length, readings} <- [
+            {~o"PT12H/T09", ~o"T21/T09"},
+            {~o"PT24H/T09", ~o"T09/T09"},
+            {~o"PT90M/T01", ~o"T23:30/T01:00"},
+            {~o"PT1H/T00", ~o"T23/T24"},
+            {~o"PT25H/T09", ~o"T08/PT25H"},
+            {~o"PT12H/1KT9H", ~o"7KT21H/1KT9H"},
+            {~o"PT12H/1M1DT9H", ~o"12M31DT21H/1M1DT9H"}
+          ] do
+        assert {length, Tempo.equal?(length, readings)} == {length, true}
+        assert {length, Tempo.duration(length)} == {length, Tempo.duration(readings)}
+      end
+
+      assert Enum.take(~o"PT12H/T09", 4) == [~o"T21", ~o"T22", ~o"T23", ~o"T00"]
+      assert Tempo.overlaps?(~o"PT12H/T09", ~o"T22")
+      refute Tempo.overlaps?(~o"PT12H/T09", ~o"T12")
+      assert Tempo.intersection(~o"PT12H/T09", ~o"T22") == {:ok, ~o"{T22}"}
+    end
+  end
+
+  describe "a length of more than a turn of the clock, with no date" do
+    test "is kept, since two readings cannot say it" do
+      assert Tempo.to_interval(~o"T09/PT25H") == {:ok, ~o"T09/PT25H"}
+      assert Tempo.to_interval(~o"PT25H/T09") == {:ok, ~o"T08/PT25H"}
+      assert Tempo.to_interval(~o"T09/PT24H") == {:ok, ~o"T09/T09"}
+      assert Tempo.duration(~o"T09/PT25H") == ~o"PT25H"
+      assert Tempo.duration(~o"T09/PT48H") == ~o"PT48H"
+      assert Tempo.at_least?(~o"T09/PT25H", ~o"PT25H")
+    end
+
+    test "is all of the clock to a set operation, once" do
+      assert Tempo.difference(~o"T00/T24", ~o"T09/PT48H") == {:ok, ~o"{}"}
+      assert Tempo.intersection(~o"T09/PT48H", ~o"T12") == {:ok, ~o"{T12}"}
+    end
+
+    test "is the length of each occurrence of a recurrence" do
+      assert Tempo.members(~o"R2/T09/PT25H") == {:ok, [~o"T09/PT25H", ~o"T10/PT25H"]}
+
+      # One written to its end runs back from it.
+      assert Tempo.members(~o"R2/PT25H/T09") == {:ok, [~o"T07/PT25H", ~o"T08/PT25H"]}
+    end
+  end
 end

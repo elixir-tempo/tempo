@@ -492,10 +492,7 @@ defmodule Tempo.Measure do
 
   defp measured(expression) do
     with {:ok, frame, positioned} <- Algebra.positioned(expression, []) do
-      covered =
-        positioned
-        |> Algebra.covered(1, frame)
-        |> Enum.map(&{&1.start, &1.stop})
+      covered = covered(expression, positioned, frame)
 
       ticks =
         covered
@@ -508,6 +505,25 @@ defmodule Tempo.Measure do
         |> Enum.map(&elem(&1, 0))
         |> Enum.min(fn -> 0 end), frame, covered}}
     end
+  end
+
+  # One span is as long as it is, with a date or without: twenty-five hours
+  # from nine (`T9H/PT25H`) cover the clock once and an hour of it twice.
+  defp covered(%Tempo{form: {:span, _from, _to}} = span, positioned, frame) do
+    case Spans.extent(span) do
+      {:ok, {start, stop}} when is_integer(start) and is_integer(stop) -> [{start, stop}]
+      _several -> covered_once(positioned, frame)
+    end
+  end
+
+  defp covered(_expression, positioned, frame) do
+    covered_once(positioned, frame)
+  end
+
+  defp covered_once(positioned, frame) do
+    positioned
+    |> Algebra.covered(1, frame)
+    |> Enum.map(&{&1.start, &1.stop})
   end
 
   defp open?(%Tempo{form: {:span, from, to}}) do

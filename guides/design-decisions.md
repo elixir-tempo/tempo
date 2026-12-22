@@ -150,6 +150,15 @@ iex> Tempo.to_interval(~o"12M/2M", within: ~o"2026")
 
 **Why.** A window is documented to place an expression with no year, and an interval is one. Its end is the next reading after its start, so a night shift ends the morning after and December to February the February after.
 
+An interval that ends at the reading it starts at goes once round (decision 151), and one written as a length before its end is placed by that end:
+
+```elixir
+iex> Tempo.to_interval(~o"T09/T09", within: ~o"2026-06-01")
+{:ok, ~o"2026Y6M1DT9H/2DT9H"}
+iex> Tempo.to_interval(~o"PT12H/T09", within: ~o"2026-06-01")
+{:ok, ~o"2026Y6M1DT21H/2DT9H"}
+```
+
 ### A span of one period (decision 115)
 
 **The question.** A day made an interval is the span of the day. How is it shown and written?

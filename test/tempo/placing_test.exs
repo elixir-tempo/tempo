@@ -102,4 +102,81 @@ defmodule Tempo.PlacingTest do
       end
     end
   end
+
+  # Decision 151: one with no year ends at the first reading of its end after
+  # its start.
+  describe "the end of an interval with no year in a :within window" do
+    test "is after its start, once round where the two are the same" do
+      for {interval, window, expected} <- [
+            {~o"T09/T09", ~o"2026-06-15", ~o"2026-06-15T09/2026-06-16T09"},
+            {~o"T09:30/T09", ~o"2026-06-15", ~o"2026-06-15T09:30/2026-06-16T09"},
+            {~o"T00/T24", ~o"2026-06-15", ~o"2026-06-15T00/2026-06-16T00"},
+            {~o"T23/T24", ~o"2026-06-15", ~o"2026-06-15T23/2026-06-16T00"},
+            {~o"1KT9H/1KT9H", ~o"2026-06-15", ~o"2026-06-15T09/2026-06-22T09"},
+            {~o"5DT9H/5DT9H", ~o"2026-06", ~o"2026-06-05T09/2026-07-05T09"},
+            {~o"25D/5D", ~o"2026-06", ~o"2026-06-25/2026-07-05"},
+            {~o"30D/29D", ~o"2026-01", ~o"2026-01-30/2026-03-29"},
+            {~o"3M1D/2M29D", ~o"2026", ~o"2026-03-01/2028-02-29"}
+          ] do
+        assert_placed(interval, window, [expected])
+      end
+    end
+
+    test "is where a shift lands it when the clock skips it" do
+      assert_placed(~o"T22/T02:30", ~o"2026-03-28[Europe/Paris]", [
+        ~o"2026-03-28T22/2026-03-29T03:30[Europe/Paris]"
+      ])
+    end
+
+    test "is in the window's calendar and zone" do
+      assert Tempo.to_interval(~o"T09/T10", within: ~o"2026-06-15[Europe/Paris]") ==
+               {:ok, ~o"2026-06-15T09/2026-06-15T10[Europe/Paris]"}
+
+      assert Tempo.to_interval(~o"25D/5D", within: ~o"5786Y7M[u-ca=hebrew]") ==
+               {:ok, ~o"5786Y7M25D/5786Y8M5D[u-ca=hebrew]"}
+    end
+  end
+
+  describe "a length before an end with no year in a :within window" do
+    test "is placed by its end, where the window holds its start" do
+      for {interval, window, expected} <- [
+            {~o"PT3H/T09", ~o"2026-06-15", [~o"2026-06-15T06/2026-06-15T09"]},
+            {~o"PT12H/T09", ~o"2026-06-15/2026-06-16",
+             [~o"2026-06-15T21/2026-06-16T09", ~o"2026-06-16T21/2026-06-17T09"]},
+            {~o"PT90M/T01", ~o"2026-06-15", [~o"2026-06-15T23:30/2026-06-16T01"]},
+            {~o"PT24H/T09", ~o"2026-06-15", [~o"2026-06-15T09/2026-06-16T09"]},
+            {~o"PT25H/T09", ~o"2026-06-15", [~o"2026-06-15T08/2026-06-16T09"]},
+            {~o"P2D/T09", ~o"2026-06-15", [~o"2026-06-15T09/2026-06-17T09"]},
+            {~o"P7D/1K", ~o"2026-06-01/2026-06-14",
+             [~o"2026-06-02/2026-06-08", ~o"2026-06-09/2026-06-15"]},
+            {~o"P1M/6M", ~o"2026", [~o"2026-06"]},
+            {~o"PT12H/T09", ~o"2026-03-28[Europe/Paris]",
+             [~o"2026-03-28T20/2026-03-29T09[Europe/Paris]"]}
+          ] do
+        assert_placed(interval, window, expected)
+      end
+    end
+
+    test "is refused in a window with an open end, as two readings are" do
+      for interval <- [~o"PT12H/T09", ~o"T21/T09"] do
+        assert {:error, %Tempo.ConversionError{reason: :open}} =
+                 Tempo.to_interval(interval, within: ~o"2026-06-15/..")
+      end
+    end
+  end
+
+  # `to_interval/2` places it, and `select/2` picks it, at the same spans.
+  defp assert_placed(interval, window, expected) do
+    for {:ok, placed} <- [
+          Tempo.to_interval(interval, within: window),
+          Tempo.select(window, interval)
+        ] do
+      {:ok, members} = Tempo.members(placed)
+      assert {interval, length(members)} == {interval, length(expected)}
+
+      for {member, span} <- Enum.zip(members, expected) do
+        assert {interval, member, Tempo.equal?(member, span)} == {interval, member, true}
+      end
+    end
+  end
 end

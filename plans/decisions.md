@@ -1601,3 +1601,17 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **How it was checked.** 672 intervals, 21 starts by 16 lengths, each both ways: 205 changed their extent when resolved, and one does, `PT24H/T09`, a whole turn of a day with no date. None that kept its extent is lost.
 
 * **State.** Built: `duration_end/5` in `Tempo.Spans`.
+
+## 151. The end of an interval with no year is the first reading of it after the start
+
+* **Question.** The user asked for `PT24H/T09` to be fixed, which had been reported as empty. It was not: `T9H/T9H` on its own is once round the clock, 24 hours. The intervals that were wrong were beside it. Placed by a `:within` window, `T09/T09` was empty, `T23/T24` was 25 hours, and `T00/T24` and `T09:30/T09` kept an end with no date. `Tempo.select/2` gave `1KT9H/1KT9H` a day where it is a week, and `25D/5D` a year where it is to the next 5th.
+
+* **Decision (2026-12-22, Claude's, for review).** Decision 72's rule, held to everywhere: the end is the first reading of it after the start, a turn of the cycle being that of the interval's coarsest unit (the clock a day, a weekday a week, a day of the month a month, anything of the year a year). 24:00 is the next day's first instant. A reading the clock skips is where a shift lands it, and a 29th of February is the next there is. A placed interval is in the calendar and zone of the window.
+
+* **A length before an end** (`PT12H/T09`) is the interval its readings make, `T21/T09`. It started three hours before midnight, off the clock, so that it walked from `T-3H` and did not overlap `T22`, and no window placed it. A window places it by its end and holds it where it holds its start; in a zone the length is elapsed time, so on the night of a change it starts at another reading.
+
+* **A length of more than a turn** (`T09/PT25H`) cannot be said by two readings, and was cut to what they could say: an hour. It is kept as a start and a length, and is all of the clock, once, to a set operation. The other choice was an error naming the year it needs; its length, its walk and its place in a window are all known without one.
+
+* **How it was checked.** Sixteen intervals, each beside the same one said another way, through 69 calls of the API: 434 of 1,104 answers differed, and those that do now are a zone's change of clock, a start at 24:00 (which is the next day's), and errors that name the interval as it was written. Every public function of one or two arguments was run over them for a raise.
+
+* **State.** Built: `on_the_cycle/2`, `end_after/3`, `ends_within/4` and `past_a_turn?/3` in `Tempo.Spans`; `cut/2` in `Tempo.Algebra`; `covered/3` in `Tempo.Measure`.

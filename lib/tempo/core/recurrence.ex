@@ -1402,6 +1402,17 @@ defmodule Tempo.Recurrence do
     base
   end
 
+  # A length of more than a turn of the clock, with no date, is kept as the
+  # length it is (`T9H/PT25H`), and its start alone is moved.
+  defp occurrence(
+         %Tempo{form: {:span, from, %Duration{} = length}} = base,
+         _ends,
+         {step, _next, _previous},
+         recurrence
+       ) do
+    %{base | form: {:span, moved_value(from, step, :start, base, recurrence), length}}
+  end
+
   defp occurrence(
          %Tempo{form: {:span, from, to}} = base,
          {_, %Duration{} = duration},

@@ -1260,6 +1260,25 @@ defmodule Tempo.Select do
     end
   end
 
+  # A length before an end is placed as a window places it, by its end.
+  defp apply_selector(
+         %Tempo{form: {:span, %Duration{}, %Tempo{form: {:value, units}}}} = selector,
+         period,
+         options
+       ) do
+    if Unit.anchored?(units) do
+      {:error, not_a_selector(selector)}
+    else
+      with {:ok, spans} <-
+             selector
+             |> span_in(period.calendar)
+             |> Spans.placed(Keyword.put(options, :within, period)),
+           {:ok, spans} <- Limit.take(spans, selector) do
+        {:ok, Enum.map(spans, &%{&1.span | metadata: period.metadata})}
+      end
+    end
+  end
+
   defp apply_selector(%Tempo{form: {:span, _, _}} = selector, _period, _options) do
     {:error, not_a_selector(selector)}
   end
