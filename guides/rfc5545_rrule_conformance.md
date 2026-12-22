@@ -269,6 +269,8 @@ iex> refused.(~o"R/2026-01-01/P1Y/FL(easter)eN")
 
 * **A cadence of several units**, and a recurrence of another calendar, as above.
 
+* **A step that is not a whole number of its start's unit**, in a recurrence with no rule. `R/2026-01-01T09/PT90M` is written to the hour, so it starts at 9, 10 and 12, where `FREQ=MINUTELY;INTERVAL=90` starts at 9:00, 10:30 and 12:00. From `T09:00` it is that rule.
+
 * **A repeat of two ends that no `FREQ` steps by.** `R/2026-01-01T09/2026-01-01T10` is `FREQ=HOURLY`, since it steps by its length; `R/2026-01/2026-01` steps by 31 days and is written to the month, and one that selects in an interval of several units selects in all of it, where a rule selects in one.
 
 * **A recurrence counted back from its end** (`R3/P1D/2026-01-05`), since an RRULE counts on from its start.

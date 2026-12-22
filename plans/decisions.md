@@ -1490,6 +1490,18 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **Found with it, and fixed.** The length of a first repeat was cut to whole seconds, so one shorter than a second stepped by nothing and `Tempo.members/1` never returned. It is exact.
 
-* **Found, not changed.** A written duration finer than its start is exported though its starts are not the rule's: `R3/2026-01-01T09/PT90M` starts at 9, 10 and 12, and is written `FREQ=MINUTELY;INTERVAL=90;COUNT=3`, which starts at 9:00, 10:30 and 12:00.
+* **Found.** A written duration finer than its start was exported though its starts are not the rule's (decision 143).
 
 * **State.** Built: `rule_step/4` in `Tempo.RRule`, over `Tempo.Recurrence.step/1`.
+
+## 143. A step that is no whole number of its start's unit has no RRULE
+
+* **Question.** `R3/2026-01-01T09/PT90M` starts at 9, 10 and 12, since an occurrence is written to the unit its start is, and was written `FREQ=MINUTELY;INTERVAL=90;COUNT=3`, which from 9:00 starts at 9:00, 10:30 and 12:00.
+
+* **Decision (2026-12-22, the user's).** It is an error, `{:no_rrule, {:start, unit}}`. The test is that the step is a whole number of the start's unit, not that it is coarser: 60 minutes from `T09` is a rule, 24 hours from a date is one but in a named zone, whose days are not all 24 hours, and a month from a week is none. A recurrence that selects is as it was, since its periods are aligned to the step.
+
+* **How it was checked.** Every start of 21 against every step of 18, each rule read back from the exact start RFC 5545 has and its occurrences compared: what is refused is what differed.
+
+* **Found, not changed.** A rule of years, months or weeks that names only a time of day selects it on every day (`R/2026-01-05/P1Y/FLT10HN` is each day at 10), and is written `FREQ=YEARLY;BYHOUR=10`, which RFC 5545 reads as once a year.
+
+* **State.** Built: `whole_step?/3` in `Tempo.RRule`, which a repeat of two ends (decision 142) asks too.

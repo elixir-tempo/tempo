@@ -26,7 +26,8 @@ defmodule Tempo.RRule do
 
   alias Tempo.Build
   alias Tempo.Calendar, as: Calendars
-  alias Tempo.{ConversionError, Duration, Options, Recurrence, Scale, Spans, Unit, Validate, Walk}
+  alias Tempo.{ConversionError, Duration, Options, Recurrence, Scale, Spans, Unit, Validate}
+  alias Tempo.{Walk, Zone}
 
   @skips %{"OMIT" => :omit, "BACKWARD" => :backward, "FORWARD" => :forward}
   @weekdays %{"MO" => 1, "TU" => 2, "WE" => 3, "TH" => 4, "FR" => 5, "SA" => 6, "SU" => 7}
@@ -927,6 +928,10 @@ defmodule Tempo.RRule do
     `{:until, until}`. One counted back from its end (`R3/P1D/2026-06-01`)
     is `:counted_back`, and one that repeats an interval of two ends whose
     occurrences no `FREQ` gives is `:two_ends`.
+    One with no rule that steps by less than the unit its start is written
+    to, or by a part of one, is `{:start, unit}`: `R/2026-06-01T09/PT90M`
+    starts at 9, 10 and 12, and a rule at 9:00, 10:30 and 12:00. Write the
+    start to the unit it steps by (`T09:00`).
 
   * `{:error, %Tempo.ConversionError{reason: :open}}` for a recurrence whose
     first repeat has no end, and so nothing to step by.
@@ -994,11 +999,20 @@ defmodule Tempo.RRule do
     end
   end
 
-  # What a rule steps by. A first repeat of two ends steps by its length,
-  # which a rule says only where every start is a whole number of steps on as
-  # the first is written: `T09/T10` an hour, but not `T09/T10:30`, whose
-  # starts are written to the hour. One that selects does so in all of the
+  # What a rule steps by. An occurrence is written to the unit its start is,
+  # and a rule counts from an exact start, so with nothing selected the two
+  # agree only where each step is a whole number of that unit: `T09` by 60
+  # minutes, but not by 90, whose occurrences are 9, 10 and 12. A first repeat
+  # of two ends steps by its length; one that selects does so in all of the
   # interval, and a rule does in one unit, so the interval must be one.
+  defp rule_step(%Tempo{} = from, %Duration{units: [{_unit, _n} = step]} = cadence, nil, r) do
+    if whole_step?(step, resolution(from), r) do
+      {:ok, cadence}
+    else
+      {:error, no_rrule(r, {:start, resolution(from)})}
+    end
+  end
+
   defp rule_step(_from, %Duration{} = cadence, _parts, _r) do
     {:ok, cadence}
   end
@@ -1009,9 +1023,9 @@ defmodule Tempo.RRule do
 
   defp rule_step(from, _to, parts, r) do
     with {:ok, step} <- Recurrence.step(r) do
-      %Duration{units: [{_unit, _n} = length | _]} = step = in_coarsest_unit(step)
+      %Duration{units: [length | _]} = step = in_coarsest_unit(step)
 
-      if stepped_whole?(length, resolution(from), parts) do
+      if as_a_rule?(length, resolution(from), parts, r) do
         {:ok, step}
       else
         {:error, no_rrule(r, :two_ends)}
@@ -1028,7 +1042,7 @@ defmodule Tempo.RRule do
     step
   end
 
-  # A day of the week or of the year is a day; a start in a list has no one unit.
+  # A day of the week or of the year is a day.
   defp resolution(%Tempo{form: {:value, units}}) do
     case Unit.resolution(units) do
       unit when unit in [:day_of_week, :day_of_year] -> :day
@@ -1036,20 +1050,80 @@ defmodule Tempo.RRule do
     end
   end
 
-  defp stepped_whole?({unit, 1}, unit, _parts) do
+  defp as_a_rule?(length, resolution, nil, r) do
+    whole_step?(length, resolution, r)
+  end
+
+  defp as_a_rule?(length, resolution, _parts, _r) do
+    length == {resolution, 1}
+  end
+
+  # Whether a step is a whole number of the unit a start is written to. A
+  # date or a time of day steps by any calendar unit.
+  defp whole_step?({unit, _n}, resolution, _r)
+       when unit in [:year, :month, :week, :day] and
+              resolution in [:day, :hour, :minute, :second, :microsecond] do
     true
   end
 
-  defp stepped_whole?({:day, n}, :week, nil) do
-    rem(n, 7) == 0
+  defp whole_step?({:year, n}, resolution, _r) do
+    case resolution do
+      :century -> rem(n, 100) == 0
+      :decade -> rem(n, 10) == 0
+      _year_or_finer -> resolution != :week
+    end
   end
 
-  defp stepped_whole?({unit, _n}, resolution, nil) do
-    resolution in [:day, :hour, :minute, :second, :microsecond] and
-      Unit.compare(unit, resolution) != :gt
+  defp whole_step?({:month, n}, :year, r) do
+    case Calendars.months_in_year_bounds(r.calendar) do
+      {months, months} -> rem(n, months) == 0
+      _years_of_different_months -> false
+    end
   end
 
-  defp stepped_whole?(_length, _resolution, _parts) do
+  defp whole_step?({:month, n}, :quarter, _r) do
+    rem(n, 3) == 0
+  end
+
+  defp whole_step?({:month, _n}, resolution, _r) do
+    resolution in [:month, :traditional_month, :season]
+  end
+
+  defp whole_step?({:week, _n}, resolution, _r) do
+    resolution == :week
+  end
+
+  defp whole_step?({:day, n}, resolution, r) do
+    resolution == :week and rem(n, Calendars.days_in_week(r.calendar)) == 0
+  end
+
+  # A named zone's day is not always 24 hours.
+  defp whole_step?({_clock_unit, _n} = step, :day, r) do
+    not named_zone?(r) and rem(ticks(step), @day) == 0
+  end
+
+  defp whole_step?({_clock_unit, _n} = step, resolution, _r)
+       when resolution in [:hour, :minute, :second] do
+    rem(ticks(step), Unit.ticks(resolution)) == 0
+  end
+
+  defp whole_step?(_clock_step, resolution, _r) do
+    resolution == :microsecond
+  end
+
+  defp ticks({:microsecond, {microseconds, _precision}}) do
+    microseconds
+  end
+
+  defp ticks({unit, n}) do
+    n * Unit.ticks(unit)
+  end
+
+  defp named_zone?(%Tempo{zone: %Zone{name: name}}) do
+    is_binary(name)
+  end
+
+  defp named_zone?(_recurrence) do
     false
   end
 

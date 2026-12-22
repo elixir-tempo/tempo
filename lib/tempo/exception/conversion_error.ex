@@ -164,6 +164,10 @@ defmodule Tempo.ConversionError do
     "counts back from its end, where an RRULE counts on from its start"
   end
 
+  defp describe({:no_rrule, {:start, unit}}) do
+    "has a start written to the #{unit} and does not step by whole #{unit}s, so an RRULE from that start gives other occurrences; write the start to a finer unit"
+  end
+
   defp describe({:no_rrule, :two_ends}) do
     "repeats an interval of two ends, whose occurrences no FREQ gives; write what it steps by as a duration"
   end

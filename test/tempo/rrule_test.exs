@@ -486,6 +486,47 @@ defmodule Tempo.RRuleTest do
       end
     end
 
+    test "a step that is no whole number of its start's unit is an error" do
+      for {recurrence, unit} <- [
+            {~o"R3/2026-01-01T09/PT90M", :hour},
+            {~o"R3/2026-01-01T09:15/PT90S", :minute},
+            {~o"R3/2026-01-01/PT12H", :day},
+            # A day in a named zone may be 23 or 25 hours.
+            {~o"R3/2026-03-28/PT24H[Europe/Paris]", :day},
+            {~o"R3/2026-W02/P1D", :week},
+            {~o"R3/2026-W02/P1M", :week},
+            {~o"R3/2026-01/P1D", :month},
+            {~o"R3/2026/P1M", :year}
+          ] do
+        assert {:error, %Tempo.ConversionError{} = error} = RRule.to_string(recurrence)
+        assert {recurrence, error.reason} == {recurrence, {:no_rrule, {:start, unit}}}
+        assert Exception.message(error) =~ "a start written to the #{unit}"
+      end
+    end
+
+    test "a whole number of its start's unit is a rule, in whatever unit it is written" do
+      # Each start beside the exact one an RRULE counts from.
+      for {recurrence, rule, from} <- [
+            {~o"R3/2026-01-01T09/PT60M", "FREQ=MINUTELY;INTERVAL=60;COUNT=3",
+             ~o"2026-01-01T09:00"},
+            {~o"R3/2026-01-01T09:00/PT90M", "FREQ=MINUTELY;INTERVAL=90;COUNT=3",
+             ~o"2026-01-01T09:00:00"},
+            {~o"R3/2026-01-01/PT24H", "FREQ=HOURLY;INTERVAL=24;COUNT=3", ~o"2026-01-01T00:00"},
+            {~o"R3/2026-W02/P7D", "FREQ=DAILY;INTERVAL=7;COUNT=3", ~o"2026-01-05"},
+            {~o"R3/2026-01/P1M", "FREQ=MONTHLY;COUNT=3", ~o"2026-01-01"},
+            {~o"R3/2026Y34M/P3M", "FREQ=MONTHLY;INTERVAL=3;COUNT=3", ~o"2026-04-01"},
+            {~o"R3/2026/P12M", "FREQ=MONTHLY;INTERVAL=12;COUNT=3", ~o"2026-01-01"}
+          ] do
+        assert {recurrence, RRule.to_string(recurrence)} == {recurrence, {:ok, rule}}
+
+        assert first_instants(recurrence) == first_instants(RRule.parse!(rule, from: from))
+      end
+    end
+
+    test "a start in a wider period than its step is no error where the rule selects" do
+      assert RRule.to_string(~o"R/2026-06/P1W/FL1KN") == {:ok, "FREQ=WEEKLY;BYDAY=MO"}
+    end
+
     test "a range of weekdays is each of its days" do
       assert RRule.to_string(~o"R/2026-01-01/P1W/FL{1..5}KN") ==
                {:ok, "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}

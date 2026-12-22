@@ -42,6 +42,8 @@
 
 * `Tempo.RRule.to_string/1` no longer raises for a repeat written with two ends, a recurrence counted back from its end or a range of weekdays: each is written as the rule it is, or is a named error (decision 142).
 
+* `Tempo.RRule.to_string/1` returns an error for a step that is no whole number of its start's unit, such as `~o"R/2026-01-01T09/PT90M"`, whose rule started at other times. Write the start to a finer unit (decision 143).
+
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).
