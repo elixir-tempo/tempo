@@ -13,6 +13,8 @@ defmodule Tempo.ClockSelectionTest do
   # library: each wall time of the day it is asked for is the moment, or the
   # first of the two, or none, it gives.
 
+  import Tempo.Sigils
+
   alias Tempo.{Interval, IntervalSet, RRule}
 
   @days [
@@ -36,6 +38,19 @@ defmodule Tempo.ClockSelectionTest do
     {[hour: 1, minute: 45], [{1, 45, 0}]},
     {[second: 30], for(hour <- 0..23, minute <- 0..59, do: {hour, minute, 30})}
   ]
+
+  # Nights the clock goes back, Havana's at an hour past midnight.
+  @nights [
+    {"Europe/Paris", ~D[2026-10-25]},
+    {"America/New_York", ~D[2026-11-01]},
+    {"America/Havana", ~D[2026-11-01]},
+    {"America/Santiago", ~D[2026-04-05]},
+    {"Asia/Beirut", ~D[2026-10-25]},
+    {"Australia/Lord_Howe", ~D[2026-04-05]},
+    {"Pacific/Chatham", ~D[2026-04-05]}
+  ]
+
+  @clock for hour <- [0, 1, 2, 3, 23], minute <- [0, 15, 30, 45], do: {hour, minute}
 
   # The moment the zone's clock first shows each wall time of a day.
   defp shown(zone, day, times) do
@@ -149,5 +164,92 @@ defmodule Tempo.ClockSelectionTest do
   defp unix(occurrence) do
     {:ok, moment} = Tempo.to_datetime(Interval.from(occurrence))
     DateTime.to_unix(moment)
+  end
+
+  # Decision 157: each end of an interval is a time of day, and so its first
+  # showing. An end that came before the start is the next day's, and never
+  # the second showing of the same night.
+  describe "an interval on a night the clock goes back" do
+    for {zone, day} <- @nights do
+      test "ends at the first showing of its end after its start in #{zone}" do
+        zone = unquote(zone)
+        day = unquote(Macro.escape(day))
+        {:ok, night} = Tempo.new(year: day.year, month: day.month, day: day.day, zone: zone)
+
+        for from <- @clock, to <- @clock, from != to do
+          expected = [{first_showing(day, from, zone), end_after(day, from, to, zone)}]
+          interval = Interval.new!(from: time(from), to: time(to))
+
+          assert {from, to, moments(Tempo.select(night, interval))} == {from, to, expected}
+
+          assert {from, to, moments(Tempo.to_interval(interval, within: night))} ==
+                   {from, to, expected}
+        end
+      end
+    end
+  end
+
+  describe "a period that holds the second showing of a time and not the first" do
+    test "gives the second, of a time and of an interval that starts at one" do
+      for period <- [
+            ~o"2026-10-25T02+01:00[Europe/Paris]",
+            ~o"2026-10-25T02+01:00/T05+01:00[Europe/Paris]"
+          ],
+          {selector, expected} <- [
+            {~o"T02:15", ~o"2026-10-25T02:15+01:00[Europe/Paris]"},
+            {~o"T02:15/T02:45", ~o"2026-10-25T02:15+01:00/T02:45+01:00[Europe/Paris]"},
+            {~o"T02:15/T04", ~o"2026-10-25T02:15+01:00/2026-10-25T04:00+01:00[Europe/Paris]"},
+            {~o"T02:15/PT1H", ~o"2026-10-25T02:15+01:00/T03:15+01:00[Europe/Paris]"},
+            {~o"T02:30/T02:15", ~o"2026-10-25T02:30+01:00/2026-10-26T02:15+01:00[Europe/Paris]"}
+          ] do
+        assert {:ok, selected} = Tempo.select(period, selector)
+        assert Tempo.equal?(selected, expected), "#{inspect(selector)} in #{inspect(period)}"
+        assert Tempo.equal?(selected, Tempo.to_interval!(selector, within: period))
+        assert {:ok, ^selected} = Tempo.from_iso8601(Tempo.to_iso8601!(selected))
+      end
+    end
+
+    test "an hourly rule of every hour of the day is the hourly rule" do
+      from = ~o"2026-10-25T00:00[Europe/Paris]"
+      hours = Enum.map_join(0..23, ",", &Integer.to_string/1)
+
+      {:ok, hourly} = RRule.parse("FREQ=HOURLY;COUNT=30", from: from)
+      {:ok, named} = RRule.parse("FREQ=HOURLY;BYHOUR=#{hours};COUNT=30", from: from)
+
+      assert Tempo.members(named) == Tempo.members(hourly)
+    end
+  end
+
+  defp time({hour, minute}) do
+    Tempo.new!(hour: hour, minute: minute)
+  end
+
+  defp moments({:ok, placed}) do
+    {:ok, members} = Tempo.members(placed)
+
+    Enum.map(members, fn member ->
+      {:ok, from} = member |> Interval.from() |> Tempo.to_datetime()
+      {:ok, to} = member |> Interval.to() |> Tempo.to_datetime()
+      {DateTime.to_unix(from), DateTime.to_unix(to)}
+    end)
+  end
+
+  defp end_after(day, from, to, zone) do
+    same_day = first_showing(day, to, zone)
+
+    if same_day > first_showing(day, from, zone) do
+      same_day
+    else
+      day
+      |> Date.add(1)
+      |> first_showing(to, zone)
+    end
+  end
+
+  defp first_showing(day, {hour, minute}, zone) do
+    case DateTime.new(day, Time.new!(hour, minute, 0), zone) do
+      {:ok, moment} -> DateTime.to_unix(moment)
+      {:ambiguous, first, _second} -> DateTime.to_unix(first)
+    end
   end
 end

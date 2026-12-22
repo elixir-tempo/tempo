@@ -320,7 +320,7 @@ defmodule Tempo.Select do
 
   defp picked({:times, values}, period, extent, moves, _options) do
     values
-    |> Enum.flat_map(&met(&1, period, extent))
+    |> Enum.flat_map(&met_at_a_showing(&1, period, extent))
     |> positioned(moves.instance)
   end
 
@@ -672,6 +672,22 @@ defmodule Tempo.Select do
     met(candidate, nil, period, extent)
   end
 
+  # A time of day is its first showing where the period holds that, and the
+  # second where it holds only the second (decision 36).
+  defp met_at_a_showing(value, period, extent) do
+    with [] <- met(value, period, extent) do
+      met_again(second_showing(value), value, period, extent)
+    end
+  end
+
+  defp met_again(value, value, _period, _extent) do
+    []
+  end
+
+  defp met_again(second, _first, period, extent) do
+    met(second, period, extent)
+  end
+
   # A candidate whose extent its expansion gave is not placed again.
   defp met(%Tempo{} = candidate, nil, period, extent) do
     case Spans.extent(candidate) do
@@ -990,6 +1006,29 @@ defmodule Tempo.Select do
     end
   end
 
+  # A span placed in a period, where the period holds its start: at the first
+  # showing of a time the clock shows twice, or at the second where the
+  # period holds only that.
+  defp shown_within(%Tempo{form: {:span, from, _to}} = span, selector, extent) do
+    if starts_within?(span, extent) do
+      Spans.shown(span, selector)
+    else
+      shown_again_within(span, second_showing(from), selector, extent)
+    end
+  end
+
+  defp shown_again_within(%Tempo{form: {:span, from, _to}}, from, _selector, _extent) do
+    []
+  end
+
+  defp shown_again_within(span, second, selector, extent) do
+    if starts_within?(second, extent) do
+      Spans.from_second_showing(span, second, selector)
+    else
+      []
+    end
+  end
+
   defp in_years?(_value, nil) do
     true
   end
@@ -1257,8 +1296,7 @@ defmodule Tempo.Select do
           period
           |> containers(unit, extent)
           |> Enum.map(&Spans.placed_in(selector, &1))
-          |> Enum.filter(&starts_within?(&1, extent))
-          |> Enum.flat_map(&Spans.shown(&1, selector))
+          |> Enum.flat_map(&shown_within(&1, selector, extent))
 
         {:ok, Enum.map(placed, &%{&1 | metadata: period.metadata})}
       end

@@ -74,6 +74,8 @@
 
 * An interval that starts at a reading the clock skips begins as the clock comes back: `T02:30/T04` on the night Paris goes forward is 03:00 to 04:00, which `difference/2` left free. One that ends at such a reading ends where a shift lands it (decision 153).
 
+* On the night the clock goes back, a window ends `T02:30/T02:15` the next day, as `select/2` does, and a period that holds only the second showing of a time gives that one. `FREQ=HOURLY;BYHOUR=2` gives both hours of two o'clock (decision 157).
+
 * `Tempo.shift/2` by no units (`[]`) is the expression as it was, and `Tempo.every/2` and `Tempo.Builder.ending/2` return an error for an end that is not a value, where each raised.
 
 * A recurrence whose first repeat has two ends steps by its exact length, where part of a second was dropped and a repeat shorter than one never ended (decision 142).

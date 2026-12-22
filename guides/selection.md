@@ -245,7 +245,7 @@ The [RFC 5545 RRULE conformance guide](rfc5545_rrule_conformance.md) goes throug
 
 ## In a time zone
 
-A time of day selected in a zone is the moment the zone's clock shows it. Where the clock goes back and shows a time twice, the time is its first showing, as a value written to that time is read; where the clock goes forward past a time, there is none (decision 36), and an interval that starts at one begins as the clock comes back (decision 153):
+A time of day selected in a zone is the moment the zone's clock shows it. Where the clock goes back and shows a time twice, the time is its first showing, as a value written to that time is read; where the clock goes forward past a time, there is none (decision 36), and an interval that starts at one begins as the clock comes back (decision 153). A period that holds only the second showing gives the second (decision 157):
 
 ```elixir
 iex> {:ok, half_past_one} = Tempo.selection(hour: 1, minute: 30)

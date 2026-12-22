@@ -1130,10 +1130,28 @@ defmodule Tempo.Spans do
         [placed]
 
       true ->
-        placed
-        |> placed_from(from, end_after(last, from, first))
-        |> Enum.map(&ended_as(&1, to))
+        ended_anew(placed, from, to, {first, last})
     end
+  end
+
+  @doc """
+  A span a selection placed, from the second showing of its start: where the
+  period selected in holds that and not the first, as a time of day selected
+  there is the second (decision 36). Its end is the next after it.
+  """
+  @spec from_second_showing(Tempo.t(), Tempo.t(), Tempo.t()) :: [Tempo.t()]
+  def from_second_showing(
+        %Tempo{form: {:span, _first_showing, to}} = placed,
+        %Tempo{} = from,
+        %Tempo{form: {:span, first, last}}
+      ) do
+    ended_anew(placed, from, to, {first, last})
+  end
+
+  defp ended_anew(placed, from, to, {first, last}) do
+    placed
+    |> placed_from(from, end_after(last, from, first))
+    |> Enum.map(&ended_as(&1, to))
   end
 
   # An end found anew is a date, and is written as the selection placed it:
@@ -1240,9 +1258,28 @@ defmodule Tempo.Spans do
 
   defp first_reading(to, position, turn, start) do
     case readings(to, stretch(position, position, turn, to, start), []) do
-      {:ok, ends} -> Enum.find(ends, &ends_after?(&1, position))
+      {:ok, ends} -> Enum.find(ends, &(ends_after?(&1, position) and said_from?(&1, start)))
       {:error, _exception} -> nil
     end
+  end
+
+  # A time of day is its first showing (decision 36), so an end is one too,
+  # and the second showing of a reading that came before the start is not it:
+  # 02:15 after the first 02:30 is the next day's. From a start at a second
+  # showing the clock goes on from there, and shows the end there too.
+  defp said_from?(reading, start) do
+    not second_showing?(reading) or second_showing?(start)
+  end
+
+  # Whether a value is at the second showing of its reading.
+  defp second_showing?(%Tempo{zone: %Zone{} = zone, shift: shift} = value)
+       when not is_nil(shift) do
+    first_or_only = %{shift: nil}
+    Zone.at_showing(first_or_only, zone, start_position(value)) != first_or_only
+  end
+
+  defp second_showing?(_first_or_only) do
+    false
   end
 
   # A day or a week is a length to step by; a month or a year may not have

@@ -615,7 +615,7 @@ iex> Tempo.duration(second_showing)
 
 * Every moment the clock shows it, everywhere, so that a daily rule has two occurrences that day.
 
-**Tempo's choice.** The first. A reading the clock skips is no value. An interval that starts at one is what the clock shows of it: from half past two to four begins at three on the night the clock goes from two to three (decision 153). The second showing is kept only where a period holds it and not the first, as an hour of an hourly rule does, so an hourly rule still gives each hour that passes.
+**Tempo's choice.** The first. A reading the clock skips is no value. An interval that starts at one is what the clock shows of it: from half past two to four begins at three on the night the clock goes from two to three (decision 153). Each end of an interval is a time of day too: from half past two to a quarter past two ends the next day, on the night two o'clock comes twice as on any other (decision 157). The second showing is kept only where a period holds it and not the first, as an hour of an hourly rule does, so an hourly rule still gives each hour that passes.
 
 ```elixir
 iex> {:ok, half_past_one} = Tempo.selection(hour: 1, minute: 30)

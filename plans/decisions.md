@@ -1646,7 +1646,7 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **Found with it, and fixed.** On a day that begins at a skipped midnight (Santiago, Beirut), `T01/T00` selected ended at 01:00 the next day: a turn was stepped from where the clock came back. The end of one ending at a skipped reading is written as the selection's is, a week date beside a week date.
 
-* **How it was checked.** 1,456 intervals over eight days in seven zones, selected and placed by a window, against the moments `DateTime` gives their readings: 642 of the 2,912 answers differed, and 3 do. Those are one question, not changed: on the night the clock goes back, a window ends `T02:30/T02:15` at the second showing of 02:15, and a selection the next day.
+* **How it was checked.** 1,456 intervals over eight days in seven zones, selected and placed by a window, against the moments `DateTime` gives their readings: 642 of the 2,912 answers differed, and 3 did after, all on the night the clock goes back, which decision 157 settles.
 
 * **State.** Built: `begun_after_skip/4`, `skipped_in/2` and `shown_stop/2` in `Tempo.Spans`, `skips/3` in `Tempo.Zone`.
 
@@ -1685,3 +1685,17 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Decision (2026-12-22, Claude's, for review).** It is an `IntervalEndpointsError`, "ends before it starts", as `2026-06-15/2026-06-10` is, for an interval and for the cadence of a recurrence. A length with parts of either sign is told by what it comes to: `P1DT-3H` is 21 hours and an interval, `P1M-40D` is not. The other choice was to read it as the three hours before nine, `T06/T09`, which is written `PT3H/T09`. A negative duration is still a length to shift by, and a selection's window still runs back from the date it is opened at (§12.10).
 
 * **State.** Built: `runs_forward/4` in `Tempo.Validate`.
+
+## 157. An interval on the night the clock goes back
+
+* **Question.** On 2026-10-25 Paris shows 02:15 twice. `~o"T02:30/T02:15"` placed by a window ended at the second 02:15, 45 minutes on, and `Tempo.select/2` ended it at 02:15 the next day. The user asked for the two to be reconciled before the release, and whether it was `select/2` to change.
+
+* **Context.** The offset does say which showing is meant, and Tempo writes it on a second one (`T02:15+01:00`), but `T02:15` in a selector has no offset. Decision 36 says what it is then: the first showing. A window kept to that for `T02:30/T02:30`, which it ended the next day, and not for `T02:30/T02:15`. Beside it, a period that holds the second showing and not the first gave the second for a time of day where the period ran into another day and nothing where it did not, and `select/2` left out an interval that starts there, which a window placed.
+
+* **Decision (2026-12-22, Claude's, for review).** Decision 36, for each end of an interval as for a time on its own. An end is the first showing of its reading that comes after the start, so `T02:30/T02:15` ends the next day, as on every other night. Where the period holds only the second showing of the start, the interval starts there, and an end the clock still has to show that night is the second showing too: `T02:15/T02:45` in the second hour is its own half hour. A caller who means the 45 minutes writes both offsets, or a length (`T02:30/PT45M`).
+
+* **What it changes in a rule.** `FREQ=HOURLY;BYHOUR=2` gives both hours of two o'clock, as `FREQ=HOURLY` does: `BYHOUR` limits an hourly rule (RFC 5545 §3.3.10), and both hours are its own. It gave the first alone. A daily rule is as it was, one occurrence a day.
+
+* **How it was checked.** Every pair of twenty times of day on seven nights the clock goes back, selected and placed by a window, against `DateTime`: 2,660 intervals, in `test/tempo/clock_selection_test.exs`.
+
+* **State.** Built: `said_from?/2` and `from_second_showing/3` in `Tempo.Spans`; `met_at_a_showing/3` and `shown_within/3` in `Tempo.Select`.
