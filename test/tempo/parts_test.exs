@@ -29,6 +29,78 @@ defmodule Tempo.PartsTest do
     assert Tempo.quarter_of_year(~o"2026-06-15") == 2
   end
 
+  # What is counted in a quarter or a group is numbered from its start, and
+  # the calendar's number for it is another (decision 138).
+  describe "a unit counted in a quarter or a group is the calendar's" do
+    test "every part of every month and day of a quarter is its date's" do
+      parts = [
+        &Tempo.year/1,
+        &Tempo.month/1,
+        &Tempo.day/1,
+        &Tempo.week/1,
+        &Tempo.day_of_week/1,
+        &Tempo.day_of_year/1,
+        &Tempo.quarter_of_year/1
+      ]
+
+      for calendar <- [Calendar.ISO, Calendrical.Hebrew, Calendrical.Coptic, Calendrical.NRF],
+          quarter <- 1..4,
+          unit <- [:month, :day] do
+        units = [year: 2026, quarter: quarter, calendar: calendar]
+        {:ok, walked} = Tempo.walk(Tempo.new!(units), unit)
+
+        for {date, number} <- Enum.with_index(walked, 1) do
+          counted = Tempo.new!([{unit, number} | units])
+
+          assert {counted, Enum.map(parts, & &1.(counted))} ==
+                   {counted, Enum.map(parts, & &1.(date))}
+
+          assert Tempo.days_in_month(counted) == Tempo.days_in_month(date)
+        end
+      end
+    end
+
+    test "a group answers as its quarter does" do
+      for value <- [~o"2026Y34M1M", ~o"2026Y2G3MU1M"] do
+        assert Tempo.month(value) == 4
+        assert Tempo.days_in_month(value) == {:ok, 30}
+        assert Tempo.quarter_of_year(value) == 2
+      end
+
+      for value <- [~o"2026Y34M50D", ~o"2026Y2G3MU50D"] do
+        assert {Tempo.month(value), Tempo.day(value)} == {5, 20}
+        assert Tempo.days_in_month(value) == {:ok, 31}
+      end
+
+      assert Tempo.week(~o"2026Y34M1W") == 15
+      assert Tempo.week(~o"2026Y2G3MU1W") == 15
+      assert Tempo.month(~o"2026Y2G3MU-1M") == 6
+      assert {Tempo.month(~o"2018Y3G60DU6D"), Tempo.day(~o"2018Y3G60DU6D")} == {5, 6}
+      assert Tempo.day(~o"2026Y6M2G10DU3D") == 13
+    end
+
+    test "the units after it do not change its number" do
+      assert Tempo.month(~o"2026Y34M1M{1,2}D") == 4
+      # The last week of April runs into May.
+      assert Tempo.month(~o"2026Y34M1M4W") == 4
+      assert Tempo.hour(~o"2026Y34M50DT9H") == 9
+    end
+
+    test "an hour or a minute in a group of the clock's is the clock's" do
+      assert Tempo.hour(~o"2018Y20GT12HU3H") == 15
+      assert Tempo.hour(~o"T3GT8HU0H30M") == 16
+      assert Tempo.minute(~o"T3GT8HU0H30M") == 30
+      assert Tempo.minute(~o"T16H2GT15MU5M") == 20
+    end
+
+    test "and is nil with no year to place it, or where it names several" do
+      assert is_nil(Tempo.month(~o"34M1M"))
+      assert is_nil(Tempo.month(~o"2G3MU1M"))
+      assert is_nil(Tempo.month(~o"2026Y34M{1,2}M"))
+      assert is_nil(Tempo.month(~o"2026Y34M"))
+    end
+  end
+
   test "an expression that names several or none answers nil" do
     assert is_nil(Tempo.year(~o"202XY6M15D"))
     assert is_nil(Tempo.day(~o"2026Y6MXD"))

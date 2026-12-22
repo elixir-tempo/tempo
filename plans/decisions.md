@@ -1433,3 +1433,15 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Measured.** `Calendar.ISO`: the days of a year 16.5 to 0.16 µs, its months 4.8 to 0.64 µs, the days of a month 2.1 to 0.2 µs. Hebrew: the days of a year 47 to 1.4 µs.
 
 * **State.** Built: `count_in_year/3` and `count_in_month/3` in `Tempo.Calendar`, `by_calendar/2` in `Tempo.Children`. `test/tempo/count_test.exs` holds each calendar of the census to what `Tempo.walk/3` steps.
+
+## 138. A part counted in a quarter or a group is read as the calendar's
+
+* **Question.** `~o"2026Y34M1M"` is April (decision 136), and `Tempo.month/1` answered 1 and `Tempo.days_in_month/1` January's 31. `Tempo.to_date(~o"2026Y34M1M15D")`, which reads those parts, was the 15th of January.
+
+* **Decision (2026-12-22, the user's, for `month/1` and `days_in_month/1`).** A month counted in a quarter or a group is the calendar's month: 4, of 30 days.
+
+* **Claude's, for the user's review.** The same is so of a day (`~o"2026Y34M50D"` is day 20 of month 5) and a week (`~o"2026Y34M1W"` is week 15), and of an hour or a minute in a group of the clock's (`~o"T3GT8HU0H"` is hour 16), since one rule read them all. With no year to place it (`~o"34M1M"`) such a part is `nil`. A week of a month (`~o"2026Y6M1W"`) is still 1, as written.
+
+* **Not done.** `Tempo.new/1` refuses a week beside a group of months, as it does one beside a month, though both are read from text.
+
+* **State.** Built: `held/3`, `counted/3` and `counts?/2` in `Tempo.Parts`, which `Tempo.Interop` reads its clock units through as well as its dates. A group's size was also dropped as an annotation there, so a day in a group had no month. `test/tempo/parts_test.exs` and `interop_test.exs` hold it.

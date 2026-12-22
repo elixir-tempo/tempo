@@ -4190,8 +4190,10 @@ defmodule Tempo do
 
     A unit the value is written in is read as written. One the value is not
     written in, but lies within one period of, is read through the calendar:
-    the day of the month of a week date, the week of a date. An interval or a
-    set answers when every end or member answers the same.
+    the day of the month of a week date, the week of a date. So is one counted
+    in a quarter or a group: the first month of the second quarter,
+    `~o"2026Y34M1M"`, is month 4. An interval or a set answers when every end
+    or member answers the same.
 
     ### Arguments
 

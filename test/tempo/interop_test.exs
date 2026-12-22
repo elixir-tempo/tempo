@@ -289,4 +289,19 @@ defmodule Tempo.InteropTest do
       assert_raise Tempo.ConversionError, fn -> Tempo.from_elixir!(:nonsense) end
     end
   end
+
+  test "a date or a time counted in a quarter or a group is the one it names" do
+    for value <- [~o"2026Y34M50D", ~o"2026Y2G3MU50D", ~o"2026Y34M2M20D"] do
+      assert Tempo.to_date(value) == {:ok, ~D[2026-05-20]}
+      assert Tempo.to_elixir(value) == {:ok, ~D[2026-05-20]}
+      assert Tempo.to_naive_datetime(value) == {:ok, ~N[2026-05-20 00:00:00]}
+    end
+
+    assert Tempo.to_elixir(~o"2026Y34M1M1D/10D") ==
+             {:ok, Date.range(~D[2026-04-01], ~D[2026-04-10])}
+
+    assert Tempo.to_datetime(~o"2026Y34M50DT9HZ") == {:ok, ~U[2026-05-20 09:00:00Z]}
+    assert Tempo.to_time(~o"T3GT8HU1H30M") == {:ok, ~T[17:30:00]}
+    assert Tempo.to_naive_datetime(~o"2018Y9M2DT3GT8HU0H30M") == {:ok, ~N[2018-09-02 16:30:00]}
+  end
 end

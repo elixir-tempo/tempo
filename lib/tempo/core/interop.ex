@@ -9,7 +9,7 @@ defmodule Tempo.Interop do
   # struct its units fill: a date, a time, a date and time, in its zone when
   # it has one.
 
-  alias Tempo.{Clock, ConversionError, Duration, Shift, Spans, Unit, Validate, Zone}
+  alias Tempo.{Clock, ConversionError, Duration, Parts, Shift, Spans, Unit, Validate, Zone}
 
   @doc "A Tempo value from an Elixir struct, at a resolution when one is asked."
   @spec from(term(), keyword()) :: {:ok, Tempo.t() | Duration.t()} | {:error, Exception.t()}
@@ -217,7 +217,7 @@ defmodule Tempo.Interop do
 
   def to_time(%Tempo{form: {:value, units}} = value) do
     if Keyword.has_key?(units, :hour) and Unit.concrete?(Unit.clock_units(units)) do
-      {h, m, s, us} = clock_parts(units)
+      {h, m, s, us} = clock_parts(value, units)
 
       Time.new(h, m, s, us)
       |> named(value)
@@ -239,7 +239,7 @@ defmodule Tempo.Interop do
 
   def to_naive(%Tempo{form: {:value, units}, calendar: calendar} = value) do
     with {:ok, y, mo, d} <- date_parts(value) do
-      {h, m, s, us} = clock_parts(units)
+      {h, m, s, us} = clock_parts(value, units)
 
       NaiveDateTime.new(y, mo, d, h, m, s, us, calendar)
       |> named(value)
@@ -357,9 +357,21 @@ defmodule Tempo.Interop do
     {:error, ConversionError.exception(value: other, reason: :not_an_elixir_value)}
   end
 
-  defp clock_parts(units) do
-    {Keyword.get(units, :hour, 0), Keyword.get(units, :minute, 0), Keyword.get(units, :second, 0),
-     Keyword.get(units, :microsecond, {0, 0})}
+  # The clock's units, one counted in a group read from the clock
+  # (`T3GT8HU0H` is 16:00), and one not written as zero.
+  defp clock_parts(value, units) do
+    {clock_part(value, units, :hour), clock_part(value, units, :minute),
+     clock_part(value, units, :second), Keyword.get(units, :microsecond, {0, 0})}
+  end
+
+  defp clock_part(value, units, unit) do
+    written = Keyword.get(units, unit, 0)
+
+    if is_integer(written) and Keyword.has_key?(units, :group) do
+      Parts.part(value, unit) || written
+    else
+      written
+    end
   end
 
   defp named({:ok, struct}, _value) do

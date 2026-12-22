@@ -9,6 +9,9 @@ defmodule Tempo.Parts do
 
   @day 86_400_000_000
 
+  # The units of a date that a quarter or a group numbers from its start.
+  @counted [:month, :week, :day]
+
   # The days a week may be counted from, in ISO 8601's order, Monday first.
   @named_days [:monday, :tuesday, :wednesday, :thursday, :friday, :saturday, :sunday]
 
@@ -68,7 +71,47 @@ defmodule Tempo.Parts do
     end
   end
 
+  # A month, a week or a day counted in a quarter or a group, and an hour, a
+  # minute or a second in a group of the clock's, is numbered from the start
+  # of it (`2026Y34M1M` is April): its number is the calendar's or the
+  # clock's, read from the units down to it alone, so a week that runs into
+  # the next month leaves its month one.
   defp held(value, units, unit) do
+    case counted(units, unit, []) do
+      {:ok, prefix} -> computed(value, prefix, unit)
+      :written -> written(value, units, unit)
+    end
+  end
+
+  defp counted([container, {unit, _held} = part | _finer], unit, before) do
+    if counts?(container, unit) do
+      {:ok, Enum.reverse([part, container | before])}
+    else
+      :written
+    end
+  end
+
+  defp counted([part | rest], unit, before) do
+    counted(rest, unit, [part | before])
+  end
+
+  defp counted([], _unit, _before) do
+    :written
+  end
+
+  defp counts?({:quarter, _nth}, unit) do
+    unit in @counted
+  end
+
+  defp counts?({:group, {_nth, [{grouped, _size} | _]}}, unit) do
+    unit in @counted or (Unit.clock?(grouped) and Unit.clock?(unit))
+  end
+
+  defp counts?(_container, _unit) do
+    false
+  end
+
+  defp written(value, units, unit) do
     case Keyword.get(units, unit) do
       n when is_integer(n) and n >= 0 -> n
       {n, _annotation} when is_integer(n) -> n
@@ -148,6 +191,7 @@ defmodule Tempo.Parts do
 
   defp plain(units) do
     Enum.map(units, fn
+      {:group, held} -> {:group, held}
       {unit, {n, :leap}} when is_integer(n) -> {unit, {n, :leap}}
       {unit, {n, _annotation}} when is_integer(n) -> {unit, n}
       other -> other

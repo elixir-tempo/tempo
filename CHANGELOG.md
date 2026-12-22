@@ -22,7 +22,7 @@
 
 ### Added
 
-* `Tempo.new/1` takes a month, a week or a day beside a quarter or a group: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
+* `Tempo.new/1` takes a month or a day beside a quarter or a group, and a week beside a quarter: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
 
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.
 
@@ -31,6 +31,8 @@
 * `Tempo.to_string/2` never returned for a month or a clock time in a quarter (`~o"2026Y33M2M"`). A month, a week or a day after a quarter is counted within it (ISO 8601-2 §5.4.2): `~o"2026Y34M1M"` is April (decision 136).
 
 * A day past 31 in a group (`~o"2018Y2G3MU50D"`, the standard's example) was refused, and an hour in a group of hours (`~o"2018Y20GT12HU3H"`) had no value (decision 136).
+
+* `Tempo.month/1`, `day/1`, `week/1`, `hour/1` and `days_in_month/1`, and `to_date/1` and the other conversions, read a unit counted in a quarter or a group as the calendar's own: `~o"2026Y34M1M15D"` is `~D[2026-04-15]`, where it was January (decision 138).
 
 * `Tempo.to_string/2` left the week out of a value with no year (`~o"6M2W"` was "Jun") and returned Localize's error for `~o"1W"` and `~o"100O"`; each is now `:needs_a_year` (decision 135).
 
