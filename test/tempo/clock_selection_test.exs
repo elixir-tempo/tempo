@@ -50,6 +50,10 @@ defmodule Tempo.ClockSelectionTest do
     {"Pacific/Chatham", ~D[2026-04-05]}
   ]
 
+  # The clock went back from 00:01 to 23:01, so that the day the change is on
+  # shows an hour of the day before.
+  @over_midnight [{"America/St_Johns", ~D[2010-11-06]}, {"America/St_Johns", ~D[2010-11-07]}]
+
   @clock for hour <- [0, 1, 2, 3, 23], minute <- [0, 15, 30, 45], do: {hour, minute}
 
   # The moment the zone's clock first shows each wall time of a day.
@@ -218,6 +222,47 @@ defmodule Tempo.ClockSelectionTest do
 
       assert Tempo.members(named) == Tempo.members(hourly)
     end
+  end
+
+  test "a list of times names each once, its first showing, as the time alone does" do
+    for {zone, day} <- @days ++ @nights ++ @over_midnight,
+        hours <- [2, [0, 1, 2, 3, 22, 23]],
+        minutes <- [[30], [0, 15, 45, 50]] do
+      list =
+        Tempo.new!(
+          year: day.year,
+          month: day.month,
+          day: day.day,
+          hour: hours,
+          minute: minutes,
+          zone: zone
+        )
+
+      times = for hour <- List.wrap(hours), minute <- minutes, do: {hour, minute, 0}
+      {:ok, members} = Tempo.members(list)
+
+      moments =
+        Enum.map(members, fn member ->
+          {:ok, moment} = Tempo.to_datetime(member)
+          DateTime.to_unix(moment)
+        end)
+
+      assert {list, moments} == {list, shown(zone, day, times)}
+    end
+  end
+
+  test "a list of times with the later shift is their second showings" do
+    assert Tempo.members(~o"2026Y10M25DT2H{0,50}MZ1H[Europe/Paris]") ==
+             {:ok,
+              [
+                ~o"2026Y10M25DT2H0MZ1H[Europe/Paris]",
+                ~o"2026Y10M25DT2H50MZ1H[Europe/Paris]"
+              ]}
+  end
+
+  test "a list of days gives a time on each once, and a walk of the day has both hours" do
+    assert Enum.count(~o"2026Y10M{24,25}DT2H30M[Europe/Paris]") == 2
+    assert Enum.count(~o"2026-10-25[Europe/Paris]") == 25
   end
 
   defp time({hour, minute}) do

@@ -16,6 +16,8 @@
 
 * An interval from several months to a season in a calendar that has no seasons returns the error, where `Tempo.members/1` raised a `MatchError` (decision 163).
 
+* A list of times on the night a clock goes back names each time once, its first showing, as the time written alone does: `~o"2026Y10M25DT2H{0,50}M[Europe/Paris]"` had four members, two of them twice (decision 164).
+
 ## [v2.13.0] — 2026-12-23
 
 ### Changed

@@ -1766,6 +1766,18 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **What went with it (Claude's, for review).** The error is given as the interval is read or built, by holding the earliest start or the latest end to the other end. An interval with no year is as it was, since its end runs on through the cycle. The value is kept as written, with the entries that make no member still in its list. No more than `Tempo.Limit.values/0` ends are passed over in search of the first that makes an interval; past that it is `:too_many_values`, as it was. An end with no place, a season in the Hebrew calendar, is the `:season` error, where `Tempo.members/1` raised.
 
-* **Known.** A list on an hour a clock shows twice names each reading twice with nothing to tell them apart: the members of `~o"2026Y10M25DT2H{0,50}M[Europe/Paris]"` are 2:00, 2:50, 2:00 and 2:50, the second pair without its own time shift. It is older than this decision and not part of it.
+* **Found with it.** A list on an hour a clock shows twice names each reading twice; decision 164 settles it.
 
 * **State.** Built: `forward_of/3` in `Tempo.Spans`, `some_in_order/2` in `Tempo.Validate`, `Tempo.Expand.earliest/2` and `latest/2`. Held by `test/tempo/interval_test.exs`, and checked once over 1,152 pairs of ends against the interval written with each value alone.
+
+## 164. A list of times on the night the clock goes back
+
+* **Question.** `~o"2026Y10M25DT2H{0,50}M[Europe/Paris]"` had four members: 2:00, 2:50, 2:00 and 2:50. The second pair carried no time shift, so each was placed at the first showing again. `~o"2026Y10M{24,25}DT2H30M[Europe/Paris]"` gave the 25th twice. The user asked for it to be fixed before 2.13.1.
+
+* **Decision (2026-12-23, Claude's, for review).** Decision 36, for a list as for a time on its own: each time it names is its first showing, once. `Tempo.select/2` of the same times in the day already answered so. The second showing is written with its time shift (`~o"2026Y10M25DT2H{0,50}MZ1H[Europe/Paris]"`). The other way, both showings with a shift on the second, would have made a list of one time differ from that time.
+
+* **What is as it was.** A walk of the day has its 25 hours, and an hourly rule both hours of two o'clock (decision 157).
+
+* **Found with it, and fixed.** In St John's to 2011 the clock went back from 00:01 to 23:01, and the 23:01 that ends the 6th was taken for 23:00 of the 7th: `~o"2010Y11M7DT{22,23}H[America/St_Johns]"` gave 23:00 before 22:00. An hour of the day before is no hour of a day's own.
+
+* **State.** Built: `expand/2` and `on_its_date/5` in `Tempo.Expand`; `placed/2` still gives both showings, for a selection to choose from. Held by `test/tempo/clock_selection_test.exs`, which compares lists of times on ordinary days and nights the clock changes with the moments `DateTime` gives each.

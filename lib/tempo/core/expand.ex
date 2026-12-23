@@ -421,7 +421,33 @@ defmodule Tempo.Expand do
   end
 
   defp walked(prefix, unit, held, frame) do
-    with {:ok, children} <- children(prefix, unit, frame), do: {:ok, select(held, children)}
+    with {:ok, children} <- children(prefix, unit, frame) do
+      {:ok, on_its_date(select(held, children), children, List.last(prefix), unit, frame)}
+    end
+  end
+
+  # A clock that goes back over midnight (from 00:01 to 23:01, in St John's to
+  # 2011) shows an hour of the day before within the day, which is no hour of
+  # the day's own: 23:00 on the 7th is not the 23:01 that ends the 6th.
+  defp on_its_date(
+         chosen,
+         [{_, {opens, _}} | _],
+         {date, _},
+         :hour,
+         %{zone: %Zone{name: name}} = frame
+       )
+       when date in [:day, :day_of_week, :day_of_year] and is_binary(name) and is_integer(opens) do
+    midnight = wall(opens, frame)
+    Enum.filter(chosen, fn {_hour, {start, _stop}} -> wall(start, frame) >= midnight end)
+  end
+
+  defp on_its_date(chosen, _children, _parent, _unit, _frame) do
+    chosen
+  end
+
+  defp wall(tick, %{zone: zone, shift: shift}) do
+    {wall, _offset} = Zone.wall_of_utc(zone, shift, tick)
+    wall
   end
 
   # The readings named n under a prefix, placed here unless its extent is
@@ -1206,15 +1232,52 @@ defmodule Tempo.Expand do
   unit first; a value the calendar has no room for drops out, as RFC 5545
   drops a date that does not exist. The first unit, which has no prefix to
   take children from, is read from what it holds.
+
+  A reading a zone's clock shows twice is given once, its first showing, as
+  a value written to it is read (RFC 5545 section 3.3.5); `placed/2` gives
+  both.
   """
   @spec expand(Unit.units(), frame()) ::
           {:ok, Enumerable.t()} | {:error, ConversionError.reason()}
   def expand(units, frame) do
-    with {:ok, placed} <- placed(units, frame), do: {:ok, Stream.map(placed, &elem(&1, 0))}
+    with {:ok, placed} <- placed(units, frame) do
+      values = Stream.map(placed, &elem(&1, 0))
+
+      if shown_twice?(units, frame) do
+        {:ok, Stream.transform(values, [], &first_showing/2)}
+      else
+        {:ok, values}
+      end
+    end
+  end
+
+  # Only a clock of a named zone goes back, and a shift written beside the
+  # zone has said which showing is meant.
+  defp shown_twice?(units, %{zone: %Zone{name: name}, shift: nil}) when is_binary(name) do
+    Enum.any?(units, fn {unit, _held} -> Unit.clock?(unit) end)
+  end
+
+  defp shown_twice?(_units, _frame) do
+    false
+  end
+
+  # The readings of a date come in order, so one no later than the last given
+  # is the clock gone back over readings it has shown.
+  defp first_showing(units, last) do
+    if units > last or date_of(units) != date_of(last) do
+      {[units], units}
+    else
+      {[], last}
+    end
+  end
+
+  defp date_of(units) do
+    Enum.take_while(units, fn {unit, _value} -> not Unit.clock?(unit) end)
   end
 
   @doc """
-  The values `expand/2` gives, each with its extent on the frame where
+  The values `expand/2` gives and the second showing of a reading a zone's
+  clock shows twice, each with its extent on the frame where
   finding it gave one (a reading of a clock that keeps one offset there),
   else `nil`: the caller that places each value then need not place it
   again.

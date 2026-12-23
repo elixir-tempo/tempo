@@ -636,9 +636,11 @@ iex> Tempo.duration(second_showing)
 
 * Every moment the clock shows it, everywhere, so that a daily rule has two occurrences that day.
 
-**Tempo's choice.** The first. A reading the clock skips is no value. An interval that starts at one is what the clock shows of it: from half past two to four begins at three on the night the clock goes from two to three (decision 153). Each end of an interval is a time of day too: from half past two to a quarter past two ends the next day, on the night two o'clock comes twice as on any other (decision 157). The second showing is kept only where a period holds it and not the first, as an hour of an hourly rule does, so an hourly rule still gives each hour that passes.
+**Tempo's choice.** The first. A reading the clock skips is no value. An interval that starts at one is what the clock shows of it: from half past two to four begins at three on the night the clock goes from two to three (decision 153). Each end of an interval is a time of day too: from half past two to a quarter past two ends the next day, on the night two o'clock comes twice as on any other (decision 157). The second showing is kept only where a period holds it and not the first, as an hour of an hourly rule does, so an hourly rule still gives each hour that passes. A value with a list of times names each of them once, as the time written alone does (decision 164).
 
 ```elixir
+iex> Tempo.members(~o"2026Y11M1DT1H{0,30}M[America/Chicago]")
+{:ok, [~o"2026Y11M1DT1H0M[America/Chicago]", ~o"2026Y11M1DT1H30M[America/Chicago]"]}
 iex> {:ok, half_past_one} = Tempo.selection(hour: 1, minute: 30)
 iex> Tempo.select(~o"2026-11-01[America/Chicago]", half_past_one)
 {:ok, ~o"{2026Y11M1DT1H30M}[America/Chicago]"}
