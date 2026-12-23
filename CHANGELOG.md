@@ -6,6 +6,12 @@
 
 * An explicit time shift with a plus sign, as Tempo 1.x wrote it (`2018Y1M15DT12H0MZ+5H0M`), is read again, and written without the sign, as ISO 8601-2 §7.4 has it.
 
+* `Tempo.shift/2` of an interval or a recurrence by a step finer than its end is written to keeps its last period: the 15th through the 17th an hour on is 72 hours, where it was 48 (decision 162).
+
+* `Tempo.at_resolution/2` of an interval keeps its last period too: June to August in days ends on August 31, where it ended on August 1 (decision 162).
+
+* `Tempo.shift/2` moves a quarter by a month or by the clock: Q1 of 2026 a month on is `~o"2026-02"`, where it was Q1 again, and an hour on is one o'clock on January 1 (decision 162).
+
 ## [v2.13.0] — 2026-12-23
 
 ### Changed

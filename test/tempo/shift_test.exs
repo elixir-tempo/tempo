@@ -4,15 +4,80 @@ defmodule Tempo.ShiftTest do
   import Tempo.Sigils
 
   alias Tempo.ConversionError
+  alias Tempo.Duration
+  alias Tempo.Interval
   alias Tempo.IntervalSet
+  alias Tempo.Spans
 
   # Shifting: one arithmetic over values, spans, sets and masks, with and
   # without a year, and through free time (`plans/architecture-redesign.md`,
   # section 7.5 and section 17).
 
+  # Spans whose ends are written to each calendar unit, in a year of the
+  # calendar's own, and steps of a fixed length.
+  @ends [
+    {[], [year: 1]},
+    {[month: 3], [month: 4]},
+    {[quarter: 1], [quarter: 2]},
+    {[week: 12], [week: 13]},
+    {[day_of_year: 60], [day_of_year: 88]},
+    {[month: 3, day: 27], [month: 3, day: 29]},
+    {[month: 3, day: 27, hour: 9], [month: 3, day: 29]}
+  ]
+
+  @steps [[hour: 1], [hour: -1], [minute: 30], [second: 1]]
+
   defp shifted(value, by) do
     Tempo.shift(value, by)
     |> ok()
+  end
+
+  defp span(from, to, calendar, zone) do
+    Interval.new(from: value(from, calendar, zone), to: value(to, calendar, zone))
+    |> ok()
+  end
+
+  # `[year: 1]` is a year on from the calendar's year.
+  defp value([year: later], calendar, zone) when later < 10 do
+    placed([year: year(calendar) + later], calendar, zone)
+  end
+
+  defp value(units, calendar, zone) do
+    placed(Keyword.put_new(units, :year, year(calendar)), calendar, zone)
+  end
+
+  defp placed(units, calendar, nil) do
+    Tempo.new([calendar: calendar] ++ units)
+    |> ok()
+  end
+
+  defp placed(units, calendar, zone) do
+    Tempo.new([calendar: calendar, zone: zone] ++ units)
+    |> ok()
+  end
+
+  defp year(Calendrical.Hebrew) do
+    5786
+  end
+
+  defp year(_gregorian) do
+    2026
+  end
+
+  defp extent(span) do
+    span
+    |> Spans.extent()
+    |> ok()
+  end
+
+  defp moved({start, stop}, step) do
+    ticks =
+      step
+      |> Duration.new!()
+      |> Duration.to_microseconds()
+      |> ok()
+
+    {start + ticks, stop + ticks}
   end
 
   defp ok({:ok, value}) do
@@ -175,6 +240,95 @@ defmodule Tempo.ShiftTest do
 
     test "and a set are moved member by member" do
       assert shifted(~o"{2026-01,2026-03}", month: 1) == ~o"{2026-02,2026-04}"
+
+      assert shifted(~o"{2026-01-10/2026-01-12,2026-03-10/2026-03-12}", hour: 1) ==
+               ~o"{2026-01-10T01/2026-01-13T01,2026-03-10T01/2026-03-13T01}"
+    end
+
+    # An end written to a calendar unit is read through it (law 9), so a step
+    # finer than that unit moves the moment it closes at.
+    test "keeps its last day, week or month under a finer step" do
+      assert shifted(~o"2026-06-15/2026-06-17", hour: 1) == ~o"2026-06-15T01/2026-06-18T01"
+      assert shifted(~o"2026-06-15/2026-06-17", hour: -1) == ~o"2026-06-14T23/2026-06-17T23"
+      assert shifted(~o"2026-06-15/2026-06-15", hour: 1) == ~o"2026-06-15T01/2026-06-16T01"
+      assert shifted(~o"2026-06-15T09/2026-06-17", hour: 1) == ~o"2026-06-15T10/2026-06-18T01"
+      assert shifted(~o"2026-06/2026-08", day: 1) == ~o"2026-06-02/2026-09-01"
+      assert shifted(~o"2026-06/2026-08", month: 1, day: 1) == ~o"2026-07-02/2026-10-01"
+      assert shifted(~o"2026-W25/2026-W26", day: 1) == ~o"2026-W25-2/2026-W27-1"
+      assert shifted(~o"2026/2027", month: 1) == ~o"2026-02/2028-01"
+      assert shifted(~o"2026Y1q/2026Y2q", month: 1) == ~o"2026-02/2026-07"
+      assert shifted(~o"6M/8M", day: 1) == ~o"6M2D/9M1D"
+    end
+
+    test "with several values at an end keeps the last period of each" do
+      assert shifted(~o"2018Y5M1D/2018Y5M{20,25}D", hour: 1) ==
+               ~o"2018Y5M1DT1H/2018Y5M{21,26}DT1H"
+
+      assert shifted(~o"2018Y5M1D/2018Y5M{20,25}D", month: 1) ==
+               ~o"{2018-06-01/2018-06-20,2018-06-01/2018-06-25}"
+    end
+
+    test "of a length from several values is moved as it is written" do
+      assert shifted(~o"2026Y6M{1,15}D/P1M", month: 1) == ~o"2026Y7M{1,15}D/P1M"
+      assert shifted(~o"R3/2026Y6MXXD/P1M", month: 1) == ~o"R3/2026Y7MXXD/P1M"
+      assert {:ok, _several} = Tempo.shift(~o"R/2026Y6M{1,15}D/P1M/2026-12", day: -1)
+    end
+
+    test "keeps its length under an exact step, whatever its ends are written to" do
+      for calendar <- [Calendar.ISO, Calendrical.Hebrew],
+          zone <- [nil, "Europe/Paris", "Australia/Lord_Howe"],
+          {from, to} <- @ends,
+          step <- @steps do
+        span = span(from, to, calendar, zone)
+
+        assert {step, extent(shifted(span, step))} ==
+                 {step, moved(extent(span), step)}
+      end
+    end
+
+    test "of weeks keeps its days a month and a day on" do
+      span = span([year: 5786, week: 12], [year: 5786, week: 13], Calendrical.Hebrew, nil)
+
+      assert Tempo.duration(shifted(span, month: 1, day: 1)) == ~o"P14D"
+    end
+  end
+
+  describe "a quarter" do
+    test "moved by months is a quarter where one begins, and else a month" do
+      assert shifted(~o"2026Y1q", month: 3) == ~o"2026Y2q"
+      assert shifted(~o"2026Y1q", month: 1) == ~o"2026-02"
+      assert shifted(~o"2026Y1q", month: -1) == ~o"2025-12"
+      assert shifted(~o"2026Y1q", year: 1) == ~o"2027Y1q"
+      assert shifted(~o"1q", month: 1) == ~o"2M"
+    end
+
+    test "moved by the clock is an hour of its first day" do
+      assert shifted(~o"2026Y2q", hour: 1) == ~o"2026-04-01T01"
+      assert shifted(~o"2026Y2q", month: 1, hour: 1) == ~o"2026-05-01T01"
+    end
+
+    test "of a leap year may hold four months, all of them kept at a span's end" do
+      assert shifted(~o"5784Y1q/5784Y2q[u-ca=hebrew]", day: 1) ==
+               ~o"5784Y1M2D/5784Y8M1D[u-ca=hebrew]"
+    end
+  end
+
+  describe "a recurrence" do
+    test "keeps its occurrences under a step finer than its end" do
+      for {recurrence, step} <- [
+            {~o"R/2026-06-15/P1D/2026-06-20", [hour: 1]},
+            {~o"R/2026-06/P1M/2026-08", [day: 1]},
+            {~o"R/2026-06-15/P1D/2026-06", [day: 1]},
+            {~o"R/2026-06-15T00/PT6H/2026-06-20", [minute: 30]},
+            {~o"R/2026-06-15T00:00/PT30M/2026-06-20", [hour: 1]},
+            {~o"R/2026-06-15T00:00/PT30M/2026-06-20", [minute: -45]}
+          ] do
+        expected = Enum.map(recurrence, &shifted(&1, step))
+        occurrences = Enum.to_list(shifted(recurrence, step))
+
+        assert Enum.count(occurrences) == Enum.count(expected)
+        assert Tempo.equal?(List.last(occurrences), List.last(expected))
+      end
     end
   end
 
@@ -297,6 +451,19 @@ defmodule Tempo.ShiftTest do
 
       assert {:error, %ConversionError{reason: :several}} =
                Tempo.at_resolution(~o"2026Y{6,7}M", :week)
+    end
+
+    test "a span written at a finer unit keeps the last of it in its end" do
+      summer = ~o"2026-06/2026-08"
+
+      assert Tempo.at_resolution(summer, :day) == {:ok, ~o"2026-06-01/2026-08-31"}
+      assert Tempo.at_resolution(summer, :hour) == {:ok, ~o"2026-06-01T00/2026-09-01T00"}
+      assert Tempo.at_resolution(summer, :week) == {:ok, ~o"2026-W23/2026-W36"}
+      assert Tempo.at_resolution(~o"2026/2027", :quarter) == {:ok, ~o"2026Y1q/2027Y4q"}
+      assert Tempo.at_resolution(~o"6M/8M", :day) == {:ok, ~o"6M1D/8M31D"}
+
+      assert Tempo.at_resolution(~o"R/2026-06/P1M/2026-08", :day) ==
+               {:ok, ~o"R/2026-06-01/P1M/2026-08-31"}
     end
 
     test "a season or a traditional month is named only by a value written in one" do

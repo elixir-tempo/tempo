@@ -1743,3 +1743,17 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Left.** `Tempo.new/1` still refuses a month beside a day of the week or a day of the year: the first is a selection (`Tempo.on/2`), and the second names a date two ways. A list before the shorthand `q` or `h` (`{1,2}q`) is not read; it is written `{33,34}M`.
 
 * **State.** Built: `months_named/1` in `Tempo.Reader.Value`, `any_holding/2` in `Tempo.Validate`, `Tempo.Season.dated/3`. Held by `test/tempo/build_test.exs`, `season_test.exs` and `sub_year_groupings_test.exs`.
+
+## 162. A finer step moves the close of an end that is read through
+
+* **Question.** An end written to a calendar unit is read through it (law 9), but `Tempo.shift/2` by a step finer than that unit moved where the end's period starts. `~o"2026-06-15/2026-06-17"` an hour on was 48 hours, not 72, and June to August a day on was 62 days, not 92. Agenda found it.
+
+* **Decision (2026-12-23, the user's).** The step moves the end's close, so the interval keeps its length: `~o"2026-06-15T01/2026-06-18T01"` and `~o"2026-06-02/2026-09-01"`.
+
+* **What went with it (Claude's, for review).** The same fault, and so the same rule, was in a recurrence's end (`R/2026-06-15/P1D/2026-06` a day on had no occurrences) and in `Tempo.at_resolution/2`, where June to August in days ended on the 1st of August. A recurrence's end holds what starts by it, so on the clock it is written as the last hour, minute or second an occurrence may start in before the close. An end that holds several values is moved by a month as each interval it names, where it was an error. A span of weeks keeps its days under a step with a month in it, as a span of days does.
+
+* **A quarter.** A quarter moved by one or two months was the quarter it had been, and moved by an hour was that hour of each of its days. It is now the month, or the hour of its first day, and stays a quarter where a quarter begins. The period after a quarter is found where the quarter ends, since one of a Hebrew leap year holds four months.
+
+* **Left.** A season has no move but by years (`:season_moved`), at an interval's end too. `Tempo.at_resolution/2` of a quarter at the month answers the quarter, as `trunc/2` does.
+
+* **State.** Built: `moved_through/3` in `Tempo.Shift`. Held by `test/tempo/shift_test.exs`, and checked once over 9,120 spans, calendars, zones and steps.

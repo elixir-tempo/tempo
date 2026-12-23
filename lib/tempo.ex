@@ -3486,7 +3486,12 @@ defmodule Tempo do
   A value stays on its own axis: a week date a day on is a week date. An
   interval is moved end by end, and keeps its length when the duration has
   a month or a year; a set is moved member by member; a recurrence by its
-  first span and its end.
+  first span and its end. An end written to a day, a week, a month or a year
+  is read through it, so a finer step moves the moment it closes at: the
+  15th through the 17th an hour on ends at one o'clock on the 18th.
+
+  A quarter moved by months is a quarter where one begins, and else the
+  month it begins in: January to March a month on is February.
 
   A value with no year is shifted when the answer is the same in every
   year: the thirty-first of January a day on is the first of February, but a
@@ -3557,6 +3562,9 @@ defmodule Tempo do
 
       iex> Tempo.shift(~o"2026-W25", day: 1)
       {:ok, ~o"2026Y25W2K"}
+
+      iex> Tempo.shift(~o"2026-06-15/2026-06-17", ~o"PT1H")
+      {:ok, ~o"2026-06-15T01/2026-06-18T01"}
 
       iex> evening = ~o"2026-10-25T21:30[Europe/Amsterdam]"
       iex> Tempo.shift(evening, day: -1)
@@ -3909,7 +3917,9 @@ defmodule Tempo do
   truncates, and extended to a finer one with the first value of each unit
   between. A finer unit on another axis than the value's, a week of a month
   or a day of a quarter, is the period of it the value starts in, as
-  `trunc/2` names one.
+  `trunc/2` names one. An interval's end is the last of the finer unit it
+  holds, so the interval keeps its extent: June to August in days ends on
+  the 31st of August.
 
   ### Arguments
 
@@ -3936,6 +3946,9 @@ defmodule Tempo do
 
       iex> Tempo.at_resolution(~o"2026-W25", :hour)
       {:ok, ~o"2026Y25W1KT0H"}
+
+      iex> Tempo.at_resolution(~o"2026-06/2026-08", :day)
+      {:ok, ~o"2026-06-01/2026-08-31"}
 
   """
   @spec at_resolution(t(), unit()) :: {:ok, t()} | {:error, error()}

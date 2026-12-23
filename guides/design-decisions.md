@@ -747,6 +747,25 @@ iex> Tempo.Duration.canonical(~o"PT1500M", largest: :hour)
 
 **Why.** Years, months, weeks and days are the calendar's and are counted by stepping the calendar from the start, as a shift steps it, so a day is a day however long its clock runs and a month on from 31 January is 28 February; hours, minutes and seconds are the elapsed time left. Weeks are counted only when asked for, as Temporal counts them. Truncating below the smallest is what Temporal and Jiff do for a difference by default; rounding one can be added with the words `Tempo.round/3` uses.
 
+### A step finer than an interval's end (decision 162)
+
+**The question.** `~o"2026-06-15/2026-06-17"` is three days, read through the 17th. An hour on, does it end an hour after the 17th begins or an hour after it closes?
+
+**The decision.** An hour after it closes: the step moves the moment the end closes at, so the interval keeps its length. It is the same for a month moved by a day, for a recurrence's end, and for an interval written at a finer unit. A quarter moved by a month is the month it begins in, since no quarter begins there.
+
+```elixir
+iex> Tempo.shift(~o"2026-06-15/2026-06-17", hour: 1)
+{:ok, ~o"2026Y6M15DT1H/18DT1H"}
+iex> Tempo.shift(~o"2026-06/2026-08", day: 1)
+{:ok, ~o"2026Y6M2D/9M1D"}
+iex> Tempo.at_resolution(~o"2026-06/2026-08", :day)
+{:ok, ~o"2026Y6M1D/8M31D"}
+iex> Tempo.shift(~o"2026Y1q", month: 1)
+{:ok, ~o"2026Y2M"}
+```
+
+**Why.** Moving an interval changes where it is and not how long it is. Moving the start of its last day dropped that day: three days an hour on were 48 hours.
+
 ### The end of a recurrence takes its start's time shift (decision 140)
 
 **The question.** A recurrence starts at 00:30 at `+02:00` and ends on the 5th. The end says no offset. Which 5th is it: the one where the recurrence starts, or the one at UTC, which ends two hours later?

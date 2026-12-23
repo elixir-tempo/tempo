@@ -110,21 +110,16 @@ defmodule Tempo.Shift do
   end
 
   def shift(%Tempo{form: {:span, from, to}} = span, %Duration{} = by, mode) do
-    case shift_span(span, from, to, by, mode) do
-      {:ok, %Tempo{form: {:span, %Tempo{form: {kind, _}}, _}}} when kind != :value ->
-        shift_spans(span, by, mode)
-
-      {:ok, %Tempo{form: {:span, _, %Tempo{form: {kind, _}}}}} when kind != :value ->
-        shift_spans(span, by, mode)
-
-      result ->
-        result
+    if not Duration.exact?(by) and several_lengths?(from, to) do
+      shift_spans(span, by, mode)
+    else
+      shift_ends(span, from, to, by, mode)
     end
   end
 
   def shift(%Tempo{form: {:every, first, bound, rule}} = recurrence, %Duration{} = by, mode) do
     with {:ok, first} <- shift(first, by, mode),
-         {:ok, bound} <- shift_bound(bound, by, mode) do
+         {:ok, bound} <- shift_bound(bound, by, mode, starts_in(first, rule)) do
       {:ok, %{recurrence | form: {:every, first, bound, rule}}}
     end
   end
@@ -262,12 +257,77 @@ defmodule Tempo.Shift do
     end
   end
 
-  defp shift_bound(%Tempo{} = until, by, mode) do
-    shift(until, by, mode)
+  defp shift_bound(%Tempo{} = until, by, mode, starts_in) do
+    moved_through(until, &shift(&1, by, mode), {:recurrence, starts_in})
   end
 
-  defp shift_bound(count_or_infinity, _by, _mode) do
+  defp shift_bound(count_or_infinity, _by, _mode, _starts_in) do
     {:ok, count_or_infinity}
+  end
+
+  # The finest unit an occurrence of a recurrence may start in: of its first,
+  # its period and its rule.
+  defp starts_in(%Tempo{form: {:span, from, to}}, rule) do
+    selected =
+      rule
+      |> List.wrap()
+      |> Keyword.get(:selection, [])
+      |> written_in()
+
+    [from, to]
+    |> Enum.flat_map(&written_in/1)
+    |> Enum.concat(selected)
+    |> Enum.max_by(&Unit.rank/1, fn -> :day end)
+  end
+
+  # A first span that names several, shifted, may be a set of them.
+  defp starts_in(%Tempo{form: {:all, [first | _]}}, rule) do
+    starts_in(first, rule)
+  end
+
+  defp starts_in(%Tempo{}, _rule) do
+    :day
+  end
+
+  defp written_in(%Tempo{form: {:value, units}}) do
+    [Unit.resolution(units)]
+  end
+
+  defp written_in(%Duration{units: units}) do
+    Keyword.keys(units)
+  end
+
+  defp written_in(selection) when is_list(selection) do
+    selection
+    |> Keyword.keys()
+    |> Enum.filter(&Unit.clock?/1)
+  end
+
+  defp written_in(_open) do
+    []
+  end
+
+  defp shift_ends(span, from, to, by, mode) do
+    case shift_span(span, from, to, by, mode) do
+      {:ok, %Tempo{form: {:span, %Tempo{form: {kind, _}}, _}}} when kind != :value ->
+        shift_spans(span, by, mode)
+
+      {:ok, %Tempo{form: {:span, _, %Tempo{form: {kind, _}}}}} when kind != :value ->
+        shift_spans(span, by, mode)
+
+      result ->
+        result
+    end
+  end
+
+  # A span between two values, one of them several, is several lengths, and a
+  # step with a month in it keeps each.
+  defp several_lengths?(%Tempo{form: {:value, from}}, %Tempo{form: {:value, to}}) do
+    not (Unit.concrete?(from) and Unit.concrete?(to))
+  end
+
+  defp several_lengths?(_from, _to) do
+    false
   end
 
   # A span whose ends shift to no one value is each span it names shifted.
@@ -320,8 +380,27 @@ defmodule Tempo.Shift do
 
     with {:ok, {start, _stop}} <- extent(plain(extended), frame, value),
          {:ok, moved} <- Spans.shifted(start, by, frame, value, mode) do
+      extended = begun_at(moved, extended, by, frame)
       {:ok, rezoned(%{value | form: {:value, rewritten(moved, extended, frame)}}, value, moved)}
     end
+  end
+
+  # A quarter moved by months is a quarter only where one begins: a month on
+  # from January to March is no quarter, and is written as the month it
+  # begins in, as a year a month on is a month.
+  defp begun_at(moved, [year: _, quarter: _] = extended, %Duration{units: by}, frame) do
+    [year: year, quarter: quarter] = rewritten(moved, extended, frame)
+    begins = Expand.extent([year: year, quarter: quarter], frame)
+
+    if Keyword.has_key?(by, :month) and not match?({:ok, {^moved, _stop}}, begins) do
+      [year: 1, month: 1]
+    else
+      extended
+    end
+  end
+
+  defp begun_at(_moved, extended, _by, _frame) do
+    extended
   end
 
   # Annotated units as their stated values: `2018±2Y` is shifted as 2018. A
@@ -384,6 +463,7 @@ defmodule Tempo.Shift do
     if Unit.compare(unit, Unit.grain(Unit.resolution(units))) == :gt do
       units
       |> as_years(calendar)
+      |> as_months(calendar)
       |> filled_down_to(unit)
     else
       units
@@ -432,6 +512,20 @@ defmodule Tempo.Shift do
   end
 
   defp as_years(units, _calendar) do
+    units
+  end
+
+  # A quarter as the month it begins in: an hour written after a quarter is
+  # that hour of each of its days, not of its first.
+  defp as_months([year: year, quarter: quarter] = units, calendar)
+       when is_integer(year) and is_integer(quarter) do
+    case Expand.day_span(calendar, units) do
+      {:ok, {first, _}} -> Walk.at_day(first, :month, calendar)
+      {:error, _} -> units
+    end
+  end
+
+  defp as_months(units, _calendar) do
     units
   end
 
@@ -840,7 +934,7 @@ defmodule Tempo.Shift do
   # or a year in the duration the span keeps its length, its end moved by it.
   defp shift_span(span, from, to, by, mode) do
     with {:ok, from_moved} <- shift_end(from, by, mode),
-         {:ok, to_moved} <- shift_end(to, by, mode),
+         {:ok, to_moved} <- shift_close(to, by, mode),
          {:ok, to_moved} <- kept_length(span, from, to, from_moved, to_moved, by) do
       {:ok, %{span | form: {:span, from_moved, to_moved}}}
     end
@@ -854,8 +948,88 @@ defmodule Tempo.Shift do
     {:ok, other}
   end
 
+  defp shift_close(%Tempo{} = to, by, mode) do
+    moved_through(to, &shift(&1, by, mode), :span)
+  end
+
+  defp shift_close(other, _by, _mode) do
+    {:ok, other}
+  end
+
+  # An end written to a calendar unit is read through it (law 9), so an end
+  # a shift writes to a finer unit is found from its close: the period after
+  # it is shifted, and the end is the one that closes where that begins. The
+  # 17th an hour on is 01:00 on the 18th, and August a day on is the 1st of
+  # September.
+  defp moved_through(%Tempo{form: {:value, units}} = to, operation, of) do
+    resolution = Unit.resolution(units)
+
+    with {:ok, moved} <- operation.(to) do
+      if Unit.clock?(resolution) or not finer_value?(moved, resolution) do
+        {:ok, moved}
+      else
+        closed(to, resolution, operation, of)
+      end
+    end
+  end
+
+  defp moved_through(%Tempo{} = to, operation, _of) do
+    operation.(to)
+  end
+
+  defp finer_value?(%Tempo{form: {:value, units}}, resolution) do
+    Unit.compare(Unit.resolution(units), resolution) == :gt
+  end
+
+  defp finer_value?(%Tempo{}, _resolution) do
+    false
+  end
+
+  defp closed(to, resolution, operation, of) do
+    with {:ok, next} <- period_after(to, resolution),
+         {:ok, %Tempo{form: {:value, units}} = close} <- operation.(next) do
+      ended(close, Unit.resolution(units), of)
+    end
+  end
+
+  # The period a value's own ends at the start of. A quarter of a leap year
+  # may hold four months, so it is found where the value ends, not by a count.
+  defp period_after(%Tempo{form: {:value, units}} = value, resolution) do
+    if Unit.anchored?(units) and Unit.concrete?(units) do
+      with {:ok, {_start, stop}} <- Spans.extent(value),
+           do: {:ok, Spans.value_at(stop, value, :start, value)}
+    else
+      shift(value, one(resolution))
+    end
+  end
+
+  # A span's end on the clock is the moment it closes at, and one on a date
+  # the last day, week or month before it. A recurrence's end holds what
+  # starts by it, on the clock as on a date, so on the clock it is the last
+  # hour, minute or second an occurrence may start in before the close.
+  defp ended(close, unit, of) do
+    case {Unit.clock?(unit), of} do
+      {false, _of} -> last_before(close, unit)
+      {true, :span} -> {:ok, close}
+      {true, {:recurrence, starts_in}} -> last_start(close, unit, starts_in)
+    end
+  end
+
+  defp last_start(close, unit, starts_in) do
+    if Unit.compare(starts_in, unit) == :gt do
+      with {:ok, close} <- at_resolution(close, starts_in),
+           do: last_before(close, starts_in)
+    else
+      last_before(close, unit)
+    end
+  end
+
+  defp last_before(close, unit) do
+    shift(close, Duration.negate(one(unit)))
+  end
+
   defp kept_length(span, %Tempo{} = from, %Tempo{} = to, from_moved, to_moved, by) do
-    if Duration.exact?(by) or Unit.compare(finer_resolution(from, to), :day) == :lt do
+    if Duration.exact?(by) or Unit.compare(finer_resolution(from, to), :week) == :lt do
       {:ok, to_moved}
     else
       frame = Spans.frame_of(span)
@@ -864,13 +1038,22 @@ defmodule Tempo.Shift do
            {:ok, {moved_start, _}} <- Spans.extent(%{span | form: {:span, from_moved, to}}) do
         length = Walk.wall(stop, frame) - Walk.wall(start, frame)
         stop = utc_of_wall(Walk.wall(moved_start, frame) + length, frame)
-        {:ok, rezoned(Spans.at_position(stop, to, :end, span.calendar, span.zone), to, stop)}
+        model = finer_written(to, to_moved)
+        {:ok, rezoned(Spans.at_position(stop, model, :end, span.calendar, span.zone), to, stop)}
       end
     end
   end
 
   defp kept_length(_span, _from, _to, _from_moved, to_moved, _by) do
     {:ok, to_moved}
+  end
+
+  defp finer_written(%Tempo{form: {:value, units}} = to, to_moved) do
+    if finer_value?(to_moved, Unit.resolution(units)) do
+      to_moved
+    else
+      to
+    end
   end
 
   # ── Shifting through free time ────────────────────────────────────────
@@ -1520,12 +1703,52 @@ defmodule Tempo.Shift do
     end
   end
 
+  def at_resolution(%Tempo{form: {:span, from, to}} = span, unit) do
+    with {:ok, from} <- end_part(from, &at_resolution(&1, unit)),
+         {:ok, to} <- end_part(to, &end_at_resolution(&1, unit, :span)) do
+      {:ok, %{span | form: {:span, from, to}}}
+    end
+  end
+
+  def at_resolution(%Tempo{form: {:every, first, bound, rule}} = recurrence, unit) do
+    with {:ok, first} <- at_resolution(first, unit),
+         {:ok, bound} <-
+           end_part(bound, &end_at_resolution(&1, unit, {:recurrence, starts_in(first, rule)})) do
+      {:ok, %{recurrence | form: {:every, first, bound, rule}}}
+    end
+  end
+
   def at_resolution(%Tempo{} = expression, unit) do
     each_part(expression, &at_resolution(&1, unit))
   end
 
   def at_resolution(%Duration{} = duration, _unit) do
     {:error, conversion(duration, :bare_duration)}
+  end
+
+  # A span's end at a finer unit is the last of that unit in it, and on the
+  # clock the moment it closes at; a recurrence's is the last on both.
+  defp end_at_resolution(%Tempo{form: {:value, units}} = to, unit, of) do
+    if Unit.clock?(Unit.resolution(units)) or Unit.clock?(unit) do
+      moved_through(to, &at_resolution(&1, unit), of)
+    else
+      with {:ok, moved} <- at_resolution(to, unit),
+           do: last_at_resolution(to, moved, unit, Unit.resolution(units))
+    end
+  end
+
+  defp end_at_resolution(%Tempo{} = to, unit, _of) do
+    at_resolution(to, unit)
+  end
+
+  # June to August in weeks ends in the week the 31st of August is in.
+  defp last_at_resolution(to, moved, unit, resolution) do
+    if finer_value?(moved, resolution) do
+      with {:ok, last_day} <- moved_through(to, &at_resolution(&1, :day), :span),
+           do: at_resolution(last_day, unit)
+    else
+      {:ok, moved}
+    end
   end
 
   # Units extended on their own axis with first values; a unit on another
