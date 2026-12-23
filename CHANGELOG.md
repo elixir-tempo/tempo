@@ -1,6 +1,6 @@
 # Changelog
 
-## [v2.13.1] — Unreleased
+## [v2.13.1] — 2026-12-24
 
 ### Fixed
 

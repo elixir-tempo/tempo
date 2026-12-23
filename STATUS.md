@@ -1,5 +1,5 @@
 # Status
 
-**Status:** active, 2026-12-22
+**Status:** active, 2026-12-24
 
-Under development; functional work is tracked in `TODO.md` and designed in `plans/`. 2.13.0 (2026-12-22) says quarters, months and weekdays as they are written, answers set operations as one value with a list where it can, and corrects recurrences and RRULEs against RFC 5545 and ISO 8601-2. 2.12.0 (2026-12-21) is the latest on hex.
+Under development; functional work is tracked in `TODO.md` and designed in `plans/`. 2.13.1 (2026-12-24) corrects shifts of intervals by a finer step, intervals that would end before they start, lists of times on the night a clock goes back, and the reading of `Z+5H0M`. 2.13.0 (2026-12-23) is the latest on hex.
