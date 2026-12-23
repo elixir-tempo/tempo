@@ -39,6 +39,15 @@ defmodule Tempo.Reader.WrittenFormsTest do
     {"2026-06-15T10:30.5", "2026Y6M15DT10H30M30S"},
     {"T10.25H", "T10H15M"},
     {"2026-06-15T10:30:15.25", "2026Y6M15DT10H30M15.25S"},
+    # An explicit shift ahead of UTC with a `+`, as Tempo 1.x wrote one.
+    {"2018Y1M15DT12H0MZ+5H0M", "2018Y1M15DT12H0MZ5H0M"},
+    {"2018Y1M15DT12H0MZ+5H30M[Asia/Kolkata]", "2018Y1M15DT12H0MZ5H30M[Asia/Kolkata]"},
+    {"T12HZ+5H", "T12HZ5H"},
+    {"2018Y1M15DZ+5H", "2018Y1M15DZ5H"},
+    {"T12HZ+0H", "T12HZ0H0M"},
+    {"2018Y1M15DT9HZ+5H/T10HZ+5H", "2018Y1M15DT9HZ5H/T10HZ5H"},
+    {"{T9HZ+5H,T10HZ+5H}", "{T9HZ5H,T10HZ5H}"},
+    {"R/2018Y1M15DT9HZ+5H/P1D", "R/2018Y1M15DT9HZ5H/P1D"},
     # Divisions of a year: a quarter is its own unit, a third and a half are groups.
     {"2026-33", "2026Y33M"},
     {"2026-37", "2026Y1G4MU"},
@@ -79,6 +88,19 @@ defmodule Tempo.Reader.WrittenFormsTest do
 
   test "a signed run of five digits alone is no year: the standard's six-digit agreement makes it a decade" do
     assert {:error, %ParseError{}} = Tempo.from_iso8601("+12345")
+  end
+
+  test "an explicit shift is a sign and clock units, and nothing else" do
+    for text <- [
+          "T12HZ+",
+          "T12HZ-",
+          "T12HZ++5H",
+          "T12HZ+-5H",
+          "T12HZ+05:00",
+          "2018-01-15T12:00Z+05"
+        ] do
+      assert {:error, %ParseError{}} = Tempo.from_iso8601(text)
+    end
   end
 
   describe "a suffix that cannot be read" do

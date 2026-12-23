@@ -310,18 +310,20 @@ defmodule Tempo.Reader.Value do
 
   # ── The shift ─────────────────────────────────────────────────────────
 
-  # `Z` alone is UTC; `Z8H`, `Z-5H`, `Z7H33M14S` are clock units after it, the sign on the first.
-  defp shift(<<"Z", rest::binary>>) do
-    {sign, rest} =
-      case rest do
-        <<"-", rest::binary>> -> {-1, rest}
-        _ -> {1, rest}
-      end
-
+  # `Z` alone is UTC; `Z8H`, `Z-5H`, `Z7H33M14S` are clock units after it, the
+  # sign on the first. The standard writes none ahead of UTC, and Tempo 1.x
+  # wrote a `+`, which is read and not written.
+  defp shift(<<"Z", sign, rest::binary>>) when sign in [?+, ?-] do
     case shift_units(rest, []) do
-      {[], rest} when sign == 1 -> {:ok, [hour: 0], rest}
       {[], _rest} -> :error
-      {units, rest} -> {:ok, Zone.numeric(units, sign == -1), rest}
+      {units, rest} -> {:ok, Zone.numeric(units, sign == ?-), rest}
+    end
+  end
+
+  defp shift(<<"Z", rest::binary>>) do
+    case shift_units(rest, []) do
+      {[], rest} -> {:ok, [hour: 0], rest}
+      {units, rest} -> {:ok, Zone.numeric(units, false), rest}
     end
   end
 

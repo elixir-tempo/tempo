@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2.13.1] — Unreleased
+
+### Fixed
+
+* An explicit time shift with a plus sign, as Tempo 1.x wrote it (`2018Y1M15DT12H0MZ+5H0M`), is read again, and written without the sign, as ISO 8601-2 §7.4 has it.
+
 ## [v2.13.0] — 2026-12-23
 
 ### Changed

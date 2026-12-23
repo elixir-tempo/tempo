@@ -273,7 +273,7 @@ A set holds expressions of different precisions (§6.1 Example 2) and durations 
 ```abnf
 dateE           = yearE [monthE [dayE]] / yearE dayoE / yearE [weekE [daykE]] / decE / centE   ; §7.2, §7.8, §7.9, with reduced precision (§7.13)
 timeE           = "T" [hourE] [minE] [secE]                  ; §7.3: T23H20M50S, T23H20M, T30M
-shiftE          = "Z" [["-"] [hourE] [minE] [secE]]          ; §7.4: Z, Z-5H, Z8H, Z7H33M14S
+shiftE          = "Z" [["-"] [hourE] [minE] [secE]]          ; §7.4: Z, Z-5H, Z8H, Z7H33M14S (Tempo also reads Z+8H, and writes Z8H)
 datetimeE       = dateE [timeE] [shiftE] / timeE [shiftE] / dateE shiftE   ; §7.5 to §7.7: 1985Y4M12DT23H20M30SZ8H, 1985Y4M12DZ-5H
 ```
 
