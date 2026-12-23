@@ -870,7 +870,7 @@ defmodule Tempo.Validate do
     if floating_beside_shifted?(a, b) do
       {:error, FrameError.exception(a: a, b: b, reason: :floating_and_zoned)}
     else
-      in_order(a, b)
+      some_in_order(a, b)
     end
   end
 
@@ -950,6 +950,35 @@ defmodule Tempo.Validate do
 
   defp floating_beside_shifted?(_a, _b) do
     false
+  end
+
+  # An end that names several values is held to one of them: the earliest
+  # start or the latest end. Where that one runs backwards they all do, and
+  # the interval names nothing; else those that do are left out as its
+  # members are found (`Tempo.Spans.placed/2`).
+  defp some_in_order(a, b) do
+    case {Spans.singular?(a), Spans.singular?(b)} do
+      {false, true} -> held_in_order(one_of(a, &Expand.earliest/2), b, a, b)
+      {true, false} -> held_in_order(a, one_of(b, &Expand.latest/2), a, b)
+      _one_span_or_paired -> in_order(a, b)
+    end
+  end
+
+  defp one_of(%Tempo{form: {:value, units}} = value, choice) do
+    if Unit.anchored?(units) do
+      case choice.(units, Spans.frame_of(value)) do
+        nil -> value
+        chosen -> %{value | form: {:value, chosen}}
+      end
+    else
+      value
+    end
+  end
+
+  defp held_in_order(from, to, a, b) do
+    with {:error, %IntervalEndpointsError{reason: :order}} <- in_order(from, to) do
+      backward(a, b, :order)
+    end
   end
 
   defp in_order(%Tempo{form: {:value, from}} = a, %Tempo{form: {:value, to}} = b) do

@@ -1757,3 +1757,15 @@ Each entry has the same parts: the question, the context it arose in (with what 
 * **Left.** A season has no move but by years (`:season_moved`), at an interval's end too. `Tempo.at_resolution/2` of a quarter at the month answers the quarter, as `trunc/2` does.
 
 * **State.** Built: `moved_through/3` in `Tempo.Shift`. Held by `test/tempo/shift_test.exs`, and checked once over 9,120 spans, calendars, zones and steps.
+
+## 163. An interval with several values at one end leaves out those that run backwards
+
+* **Question.** `2015-02-27/2015-02-X8` and `~o"2018Y5M{1,20}D/2018Y5M11D"` had members that ended before they started. Their duration was wrong, their text was not read back, and an intersection with May gave the 20th to the 31st, days not in the interval. A recurrence of one stepped back without end. tempo_sql found it.
+
+* **Decision (2026-12-23, the user's).** Those members are left out, as a date that does not exist is. Where none is left the interval is an `:order` error, as `2018-05-20/2018-05-11` is.
+
+* **What went with it (Claude's, for review).** The error is given as the interval is read or built, by holding the earliest start or the latest end to the other end. An interval with no year is as it was, since its end runs on through the cycle. The value is kept as written, with the entries that make no member still in its list. No more than `Tempo.Limit.values/0` ends are passed over in search of the first that makes an interval; past that it is `:too_many_values`, as it was. An end with no place, a season in the Hebrew calendar, is the `:season` error, where `Tempo.members/1` raised.
+
+* **Known.** A list on an hour a clock shows twice names each reading twice with nothing to tell them apart: the members of `~o"2026Y10M25DT2H{0,50}M[Europe/Paris]"` are 2:00, 2:50, 2:00 and 2:50, the second pair without its own time shift. It is older than this decision and not part of it.
+
+* **State.** Built: `forward_of/3` in `Tempo.Spans`, `some_in_order/2` in `Tempo.Validate`, `Tempo.Expand.earliest/2` and `latest/2`. Held by `test/tempo/interval_test.exs`, and checked once over 1,152 pairs of ends against the interval written with each value alone.

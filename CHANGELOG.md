@@ -12,6 +12,10 @@
 
 * `Tempo.shift/2` moves a quarter by a month or by the clock: Q1 of 2026 a month on is `~o"2026-02"`, where it was Q1 again, and an hour on is one o'clock on January 1 (decision 162).
 
+* An interval with several values at one end leaves out those that would end before they start, and is refused where all would: `~o"2018Y5M{1,20}D/2018Y5M11D"` is May 1 to 11 alone (decision 163).
+
+* An interval from several months to a season in a calendar that has no seasons returns the error, where `Tempo.members/1` raised a `MatchError` (decision 163).
+
 ## [v2.13.0] — 2026-12-23
 
 ### Changed

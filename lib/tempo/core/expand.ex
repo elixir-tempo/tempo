@@ -1247,6 +1247,45 @@ defmodule Tempo.Expand do
     end
   end
 
+  @doc """
+  The first of the values `expand/2` gives, or `nil` where there is none.
+  """
+  @spec earliest(Unit.units(), frame()) :: Unit.units() | nil
+  def earliest(units, frame) do
+    case expand(units, frame) do
+      {:ok, values} -> Enum.at(values, 0)
+      {:error, _reason} -> nil
+    end
+  end
+
+  @doc """
+  The last of the values `expand/2` gives, or `nil` where there is none:
+  the last of each unit in turn, so that the last day of `XXXX-XX-XX` is
+  found without the days before it.
+  """
+  @spec latest(Unit.units(), frame()) :: Unit.units() | nil
+  def latest(units, frame) do
+    latest_under([], units, frame)
+  end
+
+  defp latest_under(prefix, [], _frame) do
+    prefix
+  end
+
+  # A month with no such day has none to be the last, and the one before it
+  # is asked.
+  defp latest_under(prefix, [part | rest], frame) do
+    case expand(prefix ++ [part], frame) do
+      {:ok, values} ->
+        values
+        |> Enum.reverse()
+        |> Enum.find_value(&latest_under(&1, rest, frame))
+
+      {:error, _reason} ->
+        nil
+    end
+  end
+
   # Each prefix carries the frame its children are found in: a reading a
   # zone's clock shows twice is the showing it was found in, so that the
   # minutes of the second showing of an hour are found in that showing.

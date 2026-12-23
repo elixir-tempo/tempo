@@ -94,6 +94,69 @@ defmodule Tempo.IntervalTest do
 
   # ISO 8601-1 §5.5.1 (and its Amendment 1, 2022): a time shift written on the
   # start applies to an end written without one.
+  describe "an end that names several values" do
+    test "makes no member that would end before it starts" do
+      assert Tempo.members(~o"2015-02-27/2015-02-X8") == {:ok, [~o"2015-02-27/2015-02-28"]}
+      assert Tempo.members(~o"2018Y5M{1,20}D/2018Y5M11D") == {:ok, [~o"2018-05-01/2018-05-11"]}
+      assert Tempo.members(~o"2018Y5M20D/2018Y5M{11,25}D") == {:ok, [~o"2018-05-20/2018-05-25"]}
+      assert Tempo.members(~o"2018Y{3,9}M/2018Y5M") == {:ok, [~o"2018-03/2018-05"]}
+
+      assert Tempo.members(~o"2018Y5M1DT12H/2018Y5M1DT{9,12,17}H") ==
+               {:ok, [~o"2018-05-01T12/2018-05-01T17"]}
+    end
+
+    test "is as long, and covers what, its members do" do
+      interval = ~o"2018Y5M{1,20}D/2018Y5M11D"
+
+      assert Tempo.duration(~o"2018Y5M20D/2018Y5M{11,25}D") == ~o"P6D"
+      assert Tempo.intersection(interval, ~o"2018-05") == {:ok, ~o"{2018-05-01/2018-05-11}"}
+
+      {:ok, members} = Tempo.to_interval(interval)
+      assert {:ok, ^members} = Tempo.from_iso8601(Tempo.to_iso8601!(members))
+    end
+
+    test "is an error where every member would end before it starts, as one is" do
+      for text <- [
+            "2018Y5M20D/2018Y5M{1..11}D",
+            "2018Y5M{12..20}D/2018Y5M11D",
+            "2018-1X/2018-05",
+            "2018-05-20/2017-XX-XX",
+            "2018Y{23,24}M/2018Y22M",
+            "2018Y5M1DT12H/2018Y5M1DT{9,12}H",
+            "R3/2018Y5M{12,20}D/2018Y5M11D"
+          ] do
+        assert {^text, {:error, %IntervalEndpointsError{reason: :order}}} =
+                 {text, Tempo.from_iso8601(text)}
+      end
+
+      assert {:error, %IntervalEndpointsError{reason: :order}} =
+               Interval.new(~o"2018Y5M20D", ~o"2018Y5M{1..11}D")
+    end
+
+    test "with no year runs on through the cycle, as one does" do
+      assert Tempo.members(~o"T{9,17}H/T12H") == {:ok, [~o"T9H/T12H", ~o"T17H/T12H"]}
+      assert Tempo.members(~o"10M/{2,12}M") == {:ok, [~o"10M/2M", ~o"10M/12M"]}
+    end
+
+    test "steps a recurrence forward only" do
+      assert Enum.to_list(~o"R3/2018Y5M20D/2018Y5M{11,25}D") ==
+               [~o"2018-05-20/2018-05-25", ~o"2018-05-26/2018-05-31", ~o"2018-06-01/2018-06-06"]
+    end
+
+    test "of any year is asked only as far as a set may hold" do
+      assert {:ok, [first | _]} = Tempo.members(~o"XXXX-XX-XX/0000")
+      assert first == ~o"0000-01-01/0000"
+
+      assert {:error, %ConversionError{reason: :too_many_values}} =
+               Tempo.members(~o"2018/XXXX-XX-XX")
+    end
+
+    test "beside an end with no place in the calendar is an error, and does not raise" do
+      assert {:error, %ConversionError{reason: :season}} =
+               Tempo.members(~o"5778Y{4,5}M/5778Y26M[u-ca=hebrew]")
+    end
+  end
+
   describe "a time shift written on the start" do
     test "is the shift of an end written with none" do
       assert ~o"2018-01-15T12:00:00+05:00/2018-02-20T12:00:00" ==

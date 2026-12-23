@@ -22,6 +22,7 @@ defmodule Tempo.Spans do
   alias Tempo.Exclusions
   alias Tempo.Expand
   alias Tempo.FrameError
+  alias Tempo.IntervalEndpointsError
   alias Tempo.Limit
   alias Tempo.Placed
   alias Tempo.Recurrence
@@ -1946,11 +1947,74 @@ defmodule Tempo.Spans do
     false
   end
 
-  # An end that holds a set is each of its values, with the other end as written (`2026Y6M{1,15}D/P1D`).
+  # An end that holds a set is each of its values, with the other end as
+  # written (`2026Y6M{1,15}D/P1D`). A value that would end the span before it
+  # starts makes none, as a date the calendar has no room for makes none:
+  # `2018Y5M{1,20}D/2018Y5M11D` is the 1st through the 11th (decision 163).
   defp each_end(span, side, plural, options) do
-    with {:ok, values} <- members(plural, options) do
-      {:ok, Stream.map(values, &end_span(span, side, &1, options))}
+    with {:ok, values} <- members(plural, options),
+         :ok <- other_end_placed(span, side) do
+      values
+      |> Stream.map(&end_span(span, side, &1, options))
+      |> forward_of(side, span)
     end
+  end
+
+  # The end written as one value is the same for each, so one with no place (a
+  # season in a calendar that has none) is found before any is made.
+  defp other_end_placed(%Tempo{form: {:span, _from, %Tempo{} = to}}, :from) do
+    with {:ok, _extent} <- extent(to), do: :ok
+  end
+
+  defp other_end_placed(%Tempo{form: {:span, %Tempo{} = from, _to}}, :to) do
+    with {:ok, _extent} <- extent(from), do: :ok
+  end
+
+  defp other_end_placed(_a_length_or_open, _side) do
+    :ok
+  end
+
+  # The values come in the order of time, so the starts that are too late are
+  # the last of them, and the ends that are too early the first, of which no
+  # more are passed over than a set may hold.
+  defp forward_of(spans, :from, span) do
+    forward = Stream.take_while(spans, &forward?/1)
+
+    if Enum.empty?(forward) and not Enum.empty?(spans) do
+      backward(span)
+    else
+      {:ok, forward}
+    end
+  end
+
+  defp forward_of(spans, :to, span) do
+    limit = Limit.values()
+
+    passed =
+      spans
+      |> Stream.take(limit + 1)
+      |> Enum.take_while(&(not forward?(&1)))
+      |> Enum.count()
+
+    rest = Stream.drop(spans, passed)
+
+    cond do
+      passed > limit -> {:error, conversion(span, :too_many_values)}
+      passed > 0 and Enum.empty?(rest) -> backward(span)
+      true -> {:ok, Stream.filter(rest, &forward?/1)}
+    end
+  end
+
+  defp backward(%Tempo{form: {:span, from, to}}) do
+    {:error, IntervalEndpointsError.exception(from: from, to: to, reason: :order)}
+  end
+
+  defp forward?(%Placed{start: start, stop: stop}) when is_integer(start) and is_integer(stop) do
+    start < stop
+  end
+
+  defp forward?(%Placed{}) do
+    true
   end
 
   defp end_span(%Tempo{form: {:span, from, to}} = span, side, value, options) do

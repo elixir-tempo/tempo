@@ -42,6 +42,9 @@ defmodule Tempo.Interval do
   * `:to` is the end: a value, a duration (when `:from` is a value), or
     `:open`. A date end is the date the interval runs through.
 
+    One end may name several values (`~o"2018Y5M{1,20}D"`), and the interval
+    is one from each, less those that would end before they start.
+
   * `:metadata` is a map the caller keeps on the interval. The default is `%{}`.
 
   ### Returns

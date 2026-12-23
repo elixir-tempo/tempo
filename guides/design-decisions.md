@@ -1213,6 +1213,22 @@ iex> Tempo.from_iso8601("53W")
 
 **Why.** A value that no year can place selects nothing and is in no window, and says so only by its silence. The thirtieth of February with no year was already refused for that reason.
 
+### An interval from several starts, some too late (decision 163)
+
+**The question.** `~o"2018Y5M{1,20}D/2018Y5M11D"` starts on the 1st or the 20th and ends on the 11th. `2018-05-20/2018-05-11` is refused as it is read, since it ends before it starts. What is the interval with both starts?
+
+**The decision.** The starts that make an interval: the 1st through the 11th. Where none does, the interval is an error, as the single one is.
+
+```elixir
+iex> Tempo.members(~o"2018Y5M{1,20}D/2018Y5M11D")
+{:ok, [~o"2018Y5M1D/11D"]}
+iex> Tempo.members(~o"2015-02-27/2015-02-X8")
+{:ok, [~o"2015Y2M27D/28D"]}
+iex> {:error, %Tempo.IntervalEndpointsError{reason: :order}} = Tempo.from_iso8601("2018Y5M{12..20}D/2018Y5M11D")
+```
+
+**Why.** A list or an unspecified digit names the values that exist: the 31st of each month is only of the months that have one. An interval that runs backwards does not exist either, and one kept as a member was counted, measured and intersected as though it did.
+
 ### What a value says of itself (decisions 49, 50 and 51)
 
 **The question.** A value can be uncertain or approximate, hold a group ("the second three months"), or leave a unit unspecified. Which of these are steps of the builder?
