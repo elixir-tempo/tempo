@@ -189,6 +189,12 @@ defmodule Tempo.Reader.Value do
     {:ok, :group, {held - 39, [month: 6]}, rest}
   end
 
+  # A list of them is a list of the season or the division they all are.
+  defp designated([_ | _] = held, <<"M", rest::binary>>, :date) do
+    {unit, held} = months_named(held)
+    {:ok, unit, held, rest}
+  end
+
   # Tempo's own shorthand for a quarter and a half of the year, lowercase as
   # its designators are: `2q` is ISO 8601-2's `34M` and `1h` its `40M`, each
   # held and written back as the standard's.
@@ -212,6 +218,30 @@ defmodule Tempo.Reader.Value do
 
   defp designated(_held, _rest, _context) do
     :error
+  end
+
+  defp months_named(held) do
+    cond do
+      all_within?(held, 21..32) -> {:season, held}
+      all_within?(held, 33..36) -> {:quarter, counted_from(held, 32)}
+      all_within?(held, 37..39) -> {:group, {counted_from(held, 36), [month: 4]}}
+      all_within?(held, 40..41) -> {:group, {counted_from(held, 39), [month: 6]}}
+      true -> {:month, held}
+    end
+  end
+
+  defp all_within?(held, months) do
+    Enum.all?(held, fn
+      %Range{first: first, last: last} -> first in months and last in months
+      month -> month in months
+    end)
+  end
+
+  defp counted_from(held, before) do
+    Enum.map(held, fn
+      first..last//step -> (first - before)..(last - before)//step
+      month -> month - before
+    end)
   end
 
   # A fraction of a clock unit is the units below it: half an hour is thirty

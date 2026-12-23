@@ -326,7 +326,7 @@ Tempo marks the designators it adds with a lowercase letter, so that they are se
 | Extension | Example | Meaning |
 |---|---|---|
 | A step in a range | `{1990..1999//2}Y`, `2023Y{1..-1//2}W` | every second year; every second week |
-| A week of a month | `2026Y6M2W` | the second week of June, as the calendar numbers a month's weeks |
+| A week of a month | `2026Y6M2W` | the second week of June, as the calendar numbers a month's weeks; a week the month has not is an error |
 | A time under a period | `2026-06T17`, `6MT10H` | that time on each day of the period |
 | An end after a cadence | `R/2026-06-01/P1D/2026-06-10` | a recurrence's last date, RFC 5545's `UNTIL` |
 | A computed event, `e` | `L(easter)eN`, `L(march-equinox@+09:00)eN` | a day a rule computes |

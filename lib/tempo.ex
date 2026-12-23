@@ -723,7 +723,10 @@ defmodule Tempo do
 
       iex> {:error, %Tempo.InvalidDateError{}} = Tempo.new(year: 2026, month: 13)
 
-      iex> {:error, %ArgumentError{}} = Tempo.new(year: 2026, month: 6, week: 24)
+      iex> Tempo.new(year: 2026, month: 6, week: 2)
+      {:ok, ~o"2026Y6M2W"}
+
+      iex> {:error, %ArgumentError{}} = Tempo.new(year: 2026, day: 6, week: 24)
 
       iex> {:error, %Tempo.ZoneError{}} = Tempo.new(year: 2026, zone: "Mars/Olympus")
 

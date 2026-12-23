@@ -191,6 +191,42 @@ defmodule Tempo.SeasonTest do
     end
   end
 
+  describe "a list of seasons" do
+    test "is each of them, in the order of time" do
+      assert Tempo.members(~o"2026Y{25,26}M") == {:ok, [~o"2026Y25M", ~o"2026Y26M"]}
+      assert Enum.to_list(~o"2026Y{26,25}M") == [~o"2026Y25M", ~o"2026Y26M"]
+      # The southern autumn of a year comes before its spring.
+      assert Enum.to_list(~o"2026Y{29,31}M") == [~o"2026Y31M", ~o"2026Y29M"]
+      assert Enum.to_list(~o"{2026,2027}Y25M") == [~o"2026Y25M", ~o"2027Y25M"]
+      assert Tempo.equal?(~o"2026Y{25,26}M", ~o"2026Y25M/2026Y26M")
+    end
+
+    test "is selected in a year" do
+      assert Tempo.select(~o"2026", ~o"{25,26}M") == {:ok, ~o"{2026Y25M,2026Y26M}"}
+    end
+
+    test "has its months in a territory" do
+      assert Tempo.in_territory(~o"2026Y{21,23}M", :GB) == {:ok, ~o"{2026Y3M/5M,2026Y9M/11M}"}
+      assert Tempo.in_territory(~o"2026Y{21,25}M", :GB) == {:ok, ~o"{2026Y3M/5M,2026Y25M}"}
+      assert Tempo.in_territory(~o"2026Y{25,26}M", :GB) == {:ok, ~o"2026Y{25,26}M"}
+      assert {:error, %ConversionError{}} = Tempo.in_territory(~o"2026Y{21,23}M", :BR)
+    end
+
+    test "needs a year, the Gregorian calendar, and nothing counted in it" do
+      assert {:error, %ConversionError{reason: :needs_a_year}} = Tempo.to_interval(~o"{25,26}M")
+      assert {:error, %ConversionError{reason: :season}} = Tempo.to_interval(~o"2026Y{25,26}M5D")
+
+      assert {:error, %ConversionError{reason: :season}} =
+               Tempo.to_interval(~o"5786Y{25,26}M[u-ca=hebrew]")
+    end
+
+    test "holds no months" do
+      for text <- ["{6,25}M", "{6,34}M", "{25,34}M", "2026Y{12..25}M"] do
+        assert {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601(text)
+      end
+    end
+  end
+
   # CLDR's thin and narrow spaces are made plain for reading.
   defp words(expression) do
     expression

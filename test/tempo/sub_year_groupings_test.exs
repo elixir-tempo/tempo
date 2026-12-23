@@ -162,4 +162,60 @@ defmodule Tempo.SubYearGroupingsTest do
       assert {:error, %Tempo.ConversionError{reason: :needs_a_year}} = Tempo.to_interval(value)
     end
   end
+
+  test "a list of groupings is each of them" do
+    assert ~o"2026Y{33,34}M" == Tempo.new!(year: 2026, quarter: [1, 2])
+    assert Enum.to_list(~o"2026Y{33,34}M") == [~o"2026Y1q", ~o"2026Y2q"]
+    assert Enum.to_list(~o"2026Y{40,41}M") == [~o"2026Y1h", ~o"2026Y2h"]
+    assert Tempo.select(~o"2026", ~o"{33,35}M") == {:ok, ~o"{2026Y1q,2026Y3q}"}
+  end
+
+  # What no year has is no date, whether or not a year is written.
+  describe "a unit past the end of what it is counted in, with no year" do
+    test "is refused as it is with one" do
+      for text <- [
+            "34M4M",
+            "34M10M",
+            "34M10M5D",
+            "34M120D",
+            "34M20W",
+            "34M1M31D",
+            "1G3MU5M",
+            "1h7M",
+            "1h200D",
+            "6M6W",
+            "6M-6W",
+            "54W",
+            "34M5M[u-ca=hebrew]"
+          ] do
+        assert {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601(text)
+        assert {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601("5784Y" <> text)
+      end
+    end
+
+    test "is read where any year has it" do
+      # Q1 has 91 days in a leap year, and Hebrew leap years a longer quarter.
+      for text <- [
+            "33M91D",
+            "34M3M",
+            "35M92D",
+            "34M13W",
+            "1h182D",
+            "6M5W",
+            "53W",
+            "34M4M[u-ca=hebrew]",
+            "385O[u-ca=hebrew]"
+          ] do
+        assert {:ok, value} = Tempo.from_iso8601(text)
+        assert Tempo.to_iso8601(value) == {:ok, String.replace(text, "1h", "1G6MU")}
+      end
+    end
+
+    test "is a week the month has, where the year is known" do
+      assert {:ok, _} = Tempo.from_iso8601("2026Y10M5W")
+      assert {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601("2026Y6M5W")
+      assert {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601("2026Y10M25W")
+      assert {:error, %Tempo.InvalidDateError{}} = Tempo.new(year: 2026, month: 6, week: 24)
+    end
+  end
 end

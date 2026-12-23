@@ -61,6 +61,45 @@ defmodule Tempo.Season do
     end
   end
 
+  @doc "The seasons a unit names, each of a list and of its ranges."
+  @spec named(term()) :: [term()]
+  def named(held) do
+    held
+    |> List.wrap()
+    |> Enum.flat_map(fn
+      %Range{} = seasons -> Enum.to_list(seasons)
+      season -> [season]
+    end)
+  end
+
+  @doc """
+  The seasons a unit names in a year, each with its span of days, in the
+  order of time: a southern spring comes before the northern winter of its
+  year. An error where one of them has no dates.
+  """
+  @spec dated(module(), integer(), term()) ::
+          {:ok, [{21..32, Calendar.span()}]} | {:error, term()}
+  def dated(calendar, year, held) do
+    held
+    |> named()
+    |> Enum.uniq()
+    |> Enum.reduce_while({:ok, []}, fn season, {:ok, dated} ->
+      case day_span(calendar, year, season) do
+        {:ok, span} -> {:cont, {:ok, [{season, span} | dated]}}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
+    |> in_time()
+  end
+
+  defp in_time({:ok, dated}) do
+    {:ok, Enum.sort_by(dated, fn {season, span} -> {span, season} end)}
+  end
+
+  defp in_time({:error, _reason} = error) do
+    error
+  end
+
   @doc """
   The first and the last month of a meteorological season of a year in a
   territory, each with its year: `{{year, month}, {year, month}}`.
@@ -94,6 +133,20 @@ defmodule Tempo.Season do
       when is_integer(year) and season in @meteorological do
     with {:ok, {first, last}} <- months_of(value, territory) do
       {:ok, %{value | form: {:span, month(value, first), month(value, last)}}}
+    end
+  end
+
+  def in_territory(%Tempo{form: {:value, [year: year, season: seasons]}} = value, territory)
+      when is_list(seasons) or is_list(year) do
+    seasons = named(seasons)
+
+    if Enum.any?(seasons, &meteorological?/1) do
+      members =
+        for y <- named(year), s <- seasons, do: %{value | form: {:value, [year: y, season: s]}}
+
+      in_territory(%{value | form: {:all, members}}, territory)
+    else
+      {:ok, value}
     end
   end
 

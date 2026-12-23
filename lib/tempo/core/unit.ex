@@ -247,7 +247,7 @@ defmodule Tempo.Unit do
       iex> Tempo.Unit.ordered(day: 15, year: 2026, month: 6)
       {:ok, [year: 2026, month: 6, day: 15]}
 
-      iex> {:error, %ArgumentError{}} = Tempo.Unit.ordered(year: 2026, month: 6, week: 24)
+      iex> {:error, %ArgumentError{}} = Tempo.Unit.ordered(year: 2026, day: 6, week: 24)
 
   """
   @spec ordered(keyword()) :: {:ok, units()} | {:error, Exception.t()}
@@ -371,7 +371,8 @@ defmodule Tempo.Unit do
 
   # A year is divided one way: into months and days, weeks and weekdays,
   # days of the year or seasons. A quarter is divided as a year is, its
-  # months, weeks and days counted in it (`2026Y34M1M`).
+  # months, weeks and days counted in it (`2026Y34M1M`), and so is a month
+  # into its days or its weeks (`2026Y6M2W`).
   defp one_axis?(keys) do
     axes = [
       [:month, :day, :traditional_month],
@@ -380,9 +381,18 @@ defmodule Tempo.Unit do
       [:season]
     ]
 
+    keys = of_a_week(keys)
     divided = Enum.count(axes, fn axis -> Enum.any?(keys, &(&1 in axis)) end)
 
     divided <= 1 and not (:quarter in keys and :season in keys)
+  end
+
+  defp of_a_week(keys) do
+    if :week in keys and :day not in keys do
+      keys -- [:month, :traditional_month]
+    else
+      keys
+    end
   end
 
   @doc "The unit enumerated to find a label; a unit that is no label is its own grain."

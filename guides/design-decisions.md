@@ -1179,6 +1179,21 @@ iex> {:error, %Tempo.FrameError{reason: :two_ways}} = Tempo.at(~o"2026-02", ~o"2
 
 The last is refused because a month written after a quarter is counted in it: `~o"2026Y2q2M"` is May, and `~o"2026-02"` is February.
 
+### What no year has is refused (decision 161)
+
+**The question.** `~o"2026Y34M10M"`, the tenth month of the second quarter of 2026, was refused as it was read, and `~o"34M10M"` was not: with no year, a unit was held to what a whole year has. Is a value with no year held to what it is counted in?
+
+**The decision.** It is. A value is read where any year of its calendar has it and refused where none does. The week 53 and the 91st day of a first quarter are read, since some years have them; the week 54, the tenth month of a quarter and a sixth week of June are errors. A week of a month whose year is known is one the month has.
+
+```elixir
+iex> {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601("34M10M")
+iex> {:error, %Tempo.InvalidDateError{}} = Tempo.from_iso8601("54W")
+iex> Tempo.from_iso8601("53W")
+{:ok, ~o"53W"}
+```
+
+**Why.** A value that no year can place selects nothing and is in no window, and says so only by its silence. The thirtieth of February with no year was already refused for that reason.
+
 ### What a value says of itself (decisions 49, 50 and 51)
 
 **The question.** A value can be uncertain or approximate, hold a group ("the second three months"), or leave a unit unspecified. Which of these are steps of the builder?

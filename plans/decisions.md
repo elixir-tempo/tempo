@@ -1728,6 +1728,18 @@ Each entry has the same parts: the question, the context it arose in (with what 
 
 * **What went with it (Claude's, for review).** A unit both name and agree on is written once. The rule holds beside a year too, so `~o"2026-01-04T09:30"` at `~o"T10:30"` is an error where the set operations guide said it took the new time. Two zones or two shifts that differ, two calendars where both begin with one unit of a date, and a date named by its month and by its week are errors. A unit that would change what another is counted in is refused: February of 2026 is not placed in a quarter, where it would be read as May. A group (`~o"1h"`), which was dropped, is kept, and so is a qualification of the finer value. An interval, a recurrence or a set takes the calendar and the zone of its placed parts. A month in a decade is `:needs_a_year`, where it raised. The metadata kept is the coarser value's.
 
-* **Known.** With no year, a month past the end of a quarter (`~o"34M10M"`) is not refused, as it is not when read from text; it is once the year is given.
+* **Known.** With no year, a month past the end of a quarter (`~o"34M10M"`) was not refused, as it was not when read from text; decision 161 refuses it in both.
 
 * **State.** Built: `Tempo.Compose`, `Tempo.Unit.place/1`. Held by a matrix of values in both orders in `test/tempo/placing_test.exs`.
+
+## 161. What is built is what is read, and what no year has is refused
+
+* **Question.** Three faults known before 2.13.0. `Tempo.new(season: [25, 26])` built a value whose text was refused, and so did a list of quarters or of groups. `~o"34M10M"`, the tenth month of a quarter, was read until a year was given. `Tempo.new/1` refused a week beside a month, which text reads (`~o"2026Y6M2W"`).
+
+* **Decision (2026-12-23, the user's).** All three are fixed before 2.13.0 is published.
+
+* **What went with it (Claude's, for review).** A list or a range in the month's place that is all seasons, all quarters, all quadrimesters or all halves is a list of that; one that mixes them, or holds a month, stays an error. A list of seasons has dates, each season's, in the order of time, where it was a `:season` error. With no year, a unit is held to 28 years of its calendar from 2000 and refused where none of them has it, so `~o"54W"`, `~o"34M120D"` and `~o"6M6W"` are refused, and `~o"53W"`, `~o"6M5W"` and `~o"34M4M[u-ca=hebrew]"` are read. A week after a month is held to the weeks of that month, so `~o"2026Y6M5W"` is refused as it is read. The day of a Hebrew year, once held to 366 with no year, is held to 385.
+
+* **Left.** `Tempo.new/1` still refuses a month beside a day of the week or a day of the year: the first is a selection (`Tempo.on/2`), and the second names a date two ways. A list before the shorthand `q` or `h` (`{1,2}q`) is not read; it is written `{33,34}M`.
+
+* **State.** Built: `months_named/1` in `Tempo.Reader.Value`, `any_holding/2` in `Tempo.Validate`, `Tempo.Season.dated/3`. Held by `test/tempo/build_test.exs`, `season_test.exs` and `sub_year_groupings_test.exs`.

@@ -1316,21 +1316,12 @@ defmodule Tempo.Select do
         [year: year] = Shift.period_units(start, :year, frame(period))
 
         parts[:season]
-        |> List.wrap()
-        |> Enum.flat_map(&seasons_named/1)
+        |> Season.named()
         |> Enum.find_value(:ok, &undated(&1, calendar_of(period), year, selector))
       end
     else
       :ok
     end
-  end
-
-  defp seasons_named(_first.._last//_step = seasons) do
-    Enum.to_list(seasons)
-  end
-
-  defp seasons_named(season) do
-    [season]
   end
 
   defp undated(season, calendar, year, selector) do

@@ -381,6 +381,12 @@ defmodule Tempo.Expand do
     end
   end
 
+  # A season is no child of its year, whose seasons overlap: each kind
+  # divides it, and each hemisphere's.
+  def candidates([year: year], :season, held, frame) when is_integer(year) do
+    Season.dated(frame.calendar, year, held)
+  end
+
   # A year is named by its number, never counted from the end: `-12J-125Y`
   # is the year -125 of the decade -129 to -120 (decision 71).
   def candidates(prefix, :year, n, frame) when is_integer(n) do
@@ -1224,6 +1230,7 @@ defmodule Tempo.Expand do
     [{first, held} | rest] = units
 
     with :ok <- expandable(units),
+         :ok <- seasons_dated(units, frame),
          {:ok, firsts} <- first_values(first, held, frame) do
       descended = length(rest)
 
@@ -1263,25 +1270,51 @@ defmodule Tempo.Expand do
   end
 
   defp expandable(units) do
-    Enum.find_value(units, :ok, fn
-      {:season, _} -> {:error, :season}
-      {:selection, _} -> {:error, :selection}
-      _ -> nil
-    end)
+    if Keyword.has_key?(units, :selection) do
+      {:error, :selection}
+    else
+      :ok
+    end
+  end
+
+  # The seasons of a year are found where each has dates, which a
+  # meteorological one has in a hemisphere alone. Nothing is counted in one.
+  defp seasons_dated([{:season, _held} | _], _frame) do
+    {:error, :needs_a_year}
+  end
+
+  defp seasons_dated([year: held, season: seasons], frame) do
+    with {:ok, [first | _] = years} <- years_held(held),
+         {:ok, _dated} <- Season.dated(frame.calendar, first, seasons),
+         {:ok, _dated} <- Season.dated(frame.calendar, List.last(years), seasons) do
+      :ok
+    end
+  end
+
+  defp seasons_dated(units, _frame) do
+    if Keyword.has_key?(units, :season) do
+      {:error, :season}
+    else
+      :ok
+    end
   end
 
   # The first unit's values: a year, a century or a decade from its own shape;
   # a unit with no year from the calendar's counts.
   defp first_values(unit, held, _frame) when unit in [:century, :decade, :year] do
-    case literal_values(held) do
-      {:ok, values} -> {:ok, values}
-      :error -> {:error, :unbounded}
-    end
+    years_held(held)
   end
 
   defp first_values(unit, held, frame) do
     with {:ok, candidates} <- candidates([], unit, held, frame) do
       {:ok, Enum.map(candidates, &elem(&1, 0))}
+    end
+  end
+
+  defp years_held(held) do
+    case literal_values(held) do
+      {:ok, values} -> {:ok, values}
+      :error -> {:error, :unbounded}
     end
   end
 

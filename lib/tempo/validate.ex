@@ -31,6 +31,10 @@ defmodule Tempo.Validate do
   # The annotations a number takes after it, read on a year alone.
   @annotations [:exponent, :significant, :margin]
 
+  # The years a value with none is held to: enough of them that a calendar's
+  # years of every length, and its weeks begun on every day, are among them.
+  @years 0..27
+
   @doc "Checks an expression; a duration has nothing to check."
   @spec run(Tempo.t() | Duration.t()) ::
           {:ok, Tempo.t() | Duration.t()} | {:error, Exception.t()}
@@ -471,12 +475,13 @@ defmodule Tempo.Validate do
   end
 
   # A month, a week or a day after a quarter or a group is counted within it
-  # (ISO 8601-2 §5.4.2), so its bounds are what that quarter or group holds:
-  # `2018Y2G3MU50D` is a day, and `2018Y2G3MU92D` is none.
+  # (ISO 8601-2 §5.4.2), and a week after a month within that, so its bounds
+  # are what the quarter, the group or the month holds: `2018Y2G3MU50D` is a
+  # day, and `2018Y2G3MU92D` is none.
   defp counted_bounds(unit, held, units, calendar) when unit in [:month, :week, :day] do
     before = Enum.take_while(units, fn {key, _held} -> key != unit end)
 
-    if Keyword.has_key?(before, :quarter) or Keyword.has_key?(before, :group) do
+    if Enum.any?(before, &counts?(&1, unit)) do
       counted_within(unit, held, before, units, calendar)
     else
       bounds(unit, held, units, calendar)
@@ -487,25 +492,93 @@ defmodule Tempo.Validate do
     bounds(unit, held, units, calendar)
   end
 
-  defp counted_within(unit, held, before, units, calendar) do
-    case held_by(before, unit, calendar) do
-      {:ok, [_ | _] = children} ->
-        {1,
-         children
-         |> Enum.map(&elem(&1, 0))
-         |> Enum.max()}
+  defp counts?({:quarter, _held}, _unit) do
+    true
+  end
 
-      _unplaced ->
-        loose_bounds(unit, held, before, units, calendar)
+  defp counts?({:group, _held}, _unit) do
+    true
+  end
+
+  defp counts?({container, _held}, unit) do
+    unit == :week and container in [:month, :traditional_month]
+  end
+
+  defp counted_within(unit, held, before, units, calendar) do
+    before
+    |> placed(calendar)
+    |> Stream.map(&held_by(&1, unit, calendar))
+    |> any_holding(held) || loose_bounds(unit, held, before, units, calendar)
+  end
+
+  defp placed(before, calendar) do
+    if Unit.anchored?(before) and Unit.concrete?(before) do
+      [before]
+    else
+      placed_in_years(before, calendar)
     end
   end
 
+  # The last of a unit that concrete units hold, if they are any.
   defp held_by(before, unit, calendar) do
-    if Unit.anchored?(before) and Unit.concrete?(before) do
-      Expand.children(before, unit, %{calendar: calendar, zone: nil, shift: nil})
-    else
-      {:error, :needs_a_year}
+    case Expand.children(before, unit, %{calendar: calendar, zone: nil, shift: nil}) do
+      {:ok, [_ | _] = children} ->
+        children
+        |> Enum.map(&elem(&1, 0))
+        |> Enum.max()
+
+      _none_or_unplaced ->
+        nil
     end
+  end
+
+  # Units with no one year, or with a list in them, as each value they name
+  # in its year, or in the years a value with none is held to.
+  defp placed_in_years(before, calendar) do
+    units = Keyword.drop(before, [:century, :decade, :year])
+
+    before
+    |> whole(:year)
+    |> years_or(calendar)
+    |> Stream.flat_map(fn year -> each_named([{:year, year} | units], calendar) end)
+  end
+
+  defp each_named(units, calendar) do
+    case Expand.expand(units, %{calendar: calendar, zone: nil, shift: nil}) do
+      {:ok, named} -> named
+      {:error, _reason} -> []
+    end
+  end
+
+  defp years_or(nil, calendar) do
+    {year, _month, _day} =
+      Calendar.date(calendar, Calendar.iso_days(Elixir.Calendar.ISO, 2000, 1, 1))
+
+    Stream.map(@years, &(year + &1))
+  end
+
+  defp years_or(year, _calendar) do
+    [year]
+  end
+
+  # The bounds of the first that holds what a unit does, or of the one that
+  # holds the most: a value with no year is one where any year has it.
+  defp any_holding(counts, held) do
+    Enum.reduce_while(counts, nil, fn count, most ->
+      cond do
+        not is_integer(count) -> {:cont, most}
+        within(held, 1, count) == :ok -> {:halt, {1, count}}
+        true -> {:cont, {1, max(count, most_of(most))}}
+      end
+    end)
+  end
+
+  defp most_of(nil) do
+    0
+  end
+
+  defp most_of({1, count}) do
+    count
   end
 
   # With no one year or quarter to count in, what any could hold.
@@ -565,22 +638,24 @@ defmodule Tempo.Validate do
     end
   end
 
-  defp bounds(:week, _held, units, calendar) do
-    case whole(units, :year) do
-      nil -> {1, 54}
-      year -> weeks_bounds(Calendar.weeks_in_year(calendar, year))
-    end
+  defp bounds(:week, held, units, calendar) do
+    units
+    |> whole(:year)
+    |> years_or(calendar)
+    |> Stream.map(&Calendar.weeks_in_year(calendar, &1))
+    |> any_holding(held) || {1, 54}
   end
 
   defp bounds(:day_of_week, _held, _units, calendar) do
     {1, Calendar.days_in_week(calendar)}
   end
 
-  defp bounds(:day_of_year, _held, units, calendar) do
-    case whole(units, :year) do
-      nil -> {1, 366}
-      year -> days_bounds(Calendar.days_in_year(calendar, year))
-    end
+  defp bounds(:day_of_year, held, units, calendar) do
+    units
+    |> whole(:year)
+    |> years_or(calendar)
+    |> Stream.map(&Calendar.days_in_year(calendar, &1))
+    |> any_holding(held) || {1, 366}
   end
 
   defp bounds(:quarter, _held, _units, _calendar) do
@@ -707,22 +782,6 @@ defmodule Tempo.Validate do
       end
     end)
     |> Enum.max()
-  end
-
-  defp weeks_bounds({:error, _}) do
-    {1, 54}
-  end
-
-  defp weeks_bounds(weeks) do
-    {1, weeks}
-  end
-
-  defp days_bounds({:error, _}) do
-    {1, 366}
-  end
-
-  defp days_bounds(days) do
-    {1, days}
   end
 
   # The whole number a unit holds, if it holds one.

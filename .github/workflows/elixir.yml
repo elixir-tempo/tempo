@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Weekly, so a new release of a dependency that breaks Tempo fails the
+  # dependencies job below between pushes.
+  schedule:
+    - cron: "0 6 * * 1"
 
 env:
   MIX_ENV: test
@@ -164,6 +168,66 @@ jobs:
         env:
           MIX_ENV: dev
         run: mix dialyzer
+
+  # The rows above run the versions `mix.lock` pins. Someone who adds Tempo
+  # gets the newest its requirements allow, so this job resolves them afresh
+  # and runs the suite on those. It keeps no cache of them: resolving afresh
+  # is the point.
+  dependencies:
+    name: "Latest dependencies / Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}"
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - elixir: "1.20.5-otp-29"
+            otp: "29.2.1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+
+      - name: Resolve dependencies afresh
+        run: |
+          mix deps.unlock --all
+          mix deps.get
+          git diff --stat -- mix.lock
+
+      - name: Cache Astro ephemeris
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/astro
+          key: astro-ephemeris-de440s
+
+      - name: Pre-fetch Astro ephemeris
+        run: |
+          mkdir -p ~/.cache/astro
+          if [ ! -f ~/.cache/astro/de440s.bsp ]; then
+            curl -fSL --retry 5 --retry-all-errors --retry-delay 5 \
+              -o ~/.cache/astro/de440s.bsp \
+              https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
+          fi
+
+      - name: Download the locales the tests read
+        run: |
+          for attempt in 1 2 3; do
+            mix localize.download_locales fr de && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: Compile (warnings as errors)
+        run: mix compile --warnings-as-errors
+
+      - name: Run tests
+        run: mix test
 
   # The Lynx laws of plans/formal-verification.md, proven by Lean. They run on
   # Elixir 1.21 alone: on 1.20 `Enum.group_by/3` names a module that does not

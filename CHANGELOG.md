@@ -26,9 +26,13 @@
 
 * `Tempo.at/2` and `Tempo.on/2` of two values that name one unit, a zone or a shift differently are a `Tempo.FrameError`, where a part was dropped: `~o"10M5D"` on `~o"11M"`, and `~o"2026-01-04T09:30"` at `~o"T10:30"` (decision 160).
 
+* A value with no year that no year has is refused as it is read: `~o"34M10M"`, `~o"54W"`, `~o"6M6W"`. So is a week its month has not, `~o"2026Y6M5W"`, once an error only when placed (decision 161).
+
 ### Added
 
-* `Tempo.new/1` takes a month or a day beside a quarter or a group, and a week beside a quarter: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decision 136).
+* `Tempo.new/1` takes a month or a day beside a quarter or a group, and a week beside a quarter, a group or a month: `Tempo.new(year: 2026, quarter: 2, day: 50)` is the 20th of May (decisions 136 and 161).
+
+* A list of seasons, quarters, quadrimesters or halves is read, as it was built and written: `~o"2026Y{25,26}M"` is the spring and the summer of 2026, and `~o"2026Y{33,34}M"` its first two quarters (decision 161).
 
 * `Tempo.count!/2,3`, `Tempo.day_start!/1` and raising forms of the workday functions (`count_workdays!`, `add_workdays!`, `next_workday!`, `previous_workday!`, `nearest_workday!`, `roll_to_workday!`), for pipelines.
 

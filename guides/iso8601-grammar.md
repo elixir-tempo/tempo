@@ -241,7 +241,7 @@ ydivision       = "21" / "22" / ... / "41"                   ; §4.8.2 b): 25 to
 year-season     = (year / year-x) "-" (season / ydivision)   ; §4.8.3: 2001-21, 2001-34; the month slot carries the grouping
 ```
 
-In the explicit form the same values are written in the month's place (`2026Y21M`, `2026Y34M`); the `A` designator of §4.8.2 c) is not read. A quarter, a quadrimester and a half are groups of months (3.8) and are held as such. What is written after one is counted within it, as after a group (§5.4.2): `2026Y34M1M` is April and `2026Y34M50D` the 20th of May.
+In the explicit form the same values are written in the month's place (`2026Y21M`, `2026Y34M`); the `A` designator of §4.8.2 c) is not read. A quarter, a quadrimester and a half are groups of months (3.8) and are held as such. What is written after one is counted within it, as after a group (§5.4.2): `2026Y34M1M` is April and `2026Y34M50D` the 20th of May. A list of one kind is read as a list of it, `2026Y{33,34}M` or `2026Y{25,26}M`; one that mixes them is an error.
 
 ### 3.8 Grouped units (§5)
 

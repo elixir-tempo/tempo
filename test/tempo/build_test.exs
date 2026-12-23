@@ -14,6 +14,17 @@ defmodule Tempo.BuildTest do
      quote(do: Tempo.every(~o"P1D", from: ~o"2026-01-01T00:30+02:00", until: ~o"2026-01-05"))},
     {"2026Y34M1M5D", quote(do: Tempo.new(year: 2026, quarter: 2, month: 1, day: 5))},
     {"2026Y34M50D", quote(do: Tempo.new(year: 2026, quarter: 2, day: 50))},
+    {"6M2W", quote(do: Tempo.new(month: 6, week: 2))},
+    {"2026Y6M2W", quote(do: Tempo.new(year: 2026, month: 6, week: 2))},
+    {"2026Y6M2W3K", quote(do: Tempo.new(year: 2026, month: 6, week: 2, day_of_week: 3))},
+    {"2026Y{6,7}M1W", quote(do: Tempo.new(year: 2026, month: [6, 7], week: 1))},
+    {"2026Y2G3MU1W", quote(do: Tempo.new(year: 2026, group: {2, [month: 3]}, week: 1))},
+    {"{25,26}M", quote(do: Tempo.new(season: [25, 26]))},
+    {"2026Y{21,25}M", quote(do: Tempo.new(year: 2026, season: [21, 25]))},
+    {"2026Y{25..28}M", quote(do: Tempo.new(year: 2026, season: 25..28))},
+    {"{33,34}M", quote(do: Tempo.new(quarter: [1, 2]))},
+    {"2026Y{33..35}M1M", quote(do: Tempo.new(year: 2026, quarter: 1..3, month: 1))},
+    {"2026Y{40,41}M", quote(do: Tempo.new(year: 2026, group: {[1, 2], [month: 6]}))},
     {"R4/2018-01-01/P1D/F3M",
      quote(
        do:
